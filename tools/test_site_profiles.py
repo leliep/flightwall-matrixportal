@@ -12,6 +12,8 @@ code=r'''
 #include "ManualAircraftSelection.hpp"
 #include "Geo.hpp"
 #include "RadarSweep.hpp"
+#include "RadarIdle.hpp"
+#include "LargeMatrixLayout.hpp"
 #include <esp_heap_caps.h>
 #include <cassert>
 #include <cstdlib>
@@ -36,7 +38,7 @@ struct Prefs {
  bool fail=false;int writes=0;std::string blob;std::map<std::string,double> numbers;std::map<std::string,std::string> texts;
  size_t putBytes(const char*,const void*p,size_t n){if(fail)return 0;++writes;blob.assign(static_cast<const char*>(p),n);return n;}
  void putString(const char*k,const String&v){texts[k]=v.c_str();++writes;}
- void putBool(const char*,bool){++writes;}
+ void putBool(const char*k,bool v){numbers[k]=v;++writes;}
  void putUChar(const char*k,int v){numbers[k]=v;++writes;}
  void putUShort(const char*k,int v){numbers[k]=v;++writes;}
  void putUInt(const char*k,unsigned v){numbers[k]=v;++writes;}
@@ -123,6 +125,16 @@ int main(){
  auto post=[&]{std::string json;serializeJson(request,json);webServer.args["plain"]=String(json.c_str());handleConfigurationRestore();};
  post();assert(webServer.status==200&&preferences.numbers["siteLat"]==52.0&&preferences.numbers["observerElevM"]==-10);
  SiteProfiles saved;assert(saved.decode(preferences.blob.c_str(),preferences.blob.size())&&saved.active()==1);
+#if FLIGHTWALL_HAS_MATRIX
+ // Actual restore persists true/false, rejects malformed values before writes,
+ // and retains the existing selection for old backups without the new field.
+ request["settings"]["matrix_rain_enabled"]=true;post();assert(webServer.status==200&&preferences.numbers["matrixRain"]==1);
+ request["settings"].remove("matrix_rain_enabled");post();assert(webServer.status==200&&preferences.numbers["matrixRain"]==1);
+ int rainWrites=preferences.writes;manualRebootAt=0;
+ request["settings"]["matrix_rain_enabled"]="true";post();assert(webServer.status==400&&preferences.writes==rainWrites&&!manualRebootAt);
+ request["settings"]["matrix_rain_enabled"]=false;post();assert(webServer.status==200&&preferences.numbers["matrixRain"]==0);
+ request["settings"].remove("matrix_rain_enabled");
+#endif
  // New MQTT configuration is validated before any write; older backups retain it.
  request["settings"]["mqtt_temperature_topic"]="zons/weather/outTemp_C";
  request["settings"]["mqtt_weather_elevation_m"]=40;
@@ -156,4 +168,6 @@ with tempfile.TemporaryDirectory(prefix='flightwall-profiles-') as folder:
  p=Path(folder);(p/'test.cpp').write_text(code)
  args=['c++','-std=c++11','-Wall','-Wextra','-pedantic','-pthread','-fsanitize=address,undefined','-DARDUINOJSON_ENABLE_ARDUINO_STRING=0','-DARDUINOJSON_ENABLE_ARDUINO_STREAM=0','-DARDUINOJSON_ENABLE_ARDUINO_PRINT=0','-I'+str(root/'tools/test_support'),'-I'+str(root/'include'),'-I'+str(root/'.pio/libdeps/adafruit_matrixportal_esp32s3/ArduinoJson/src')]
  args += [str(p/'test.cpp')]+[str(root/'src'/file) for file in ['SiteProfiles.cpp','TemporaryPsram.cpp','Geo.cpp','AirportCoordinates.generated.cpp','AirportNames.generated.cpp']]+['-o',str(p/'test')]
- subprocess.run(args,check=True);subprocess.run([str(p/'test')],check=True)
+ for matrix,height in ((0,32),(1,32),(1,64)):
+  subprocess.run(args+[f'-DFLIGHTWALL_HAS_MATRIX={matrix}',f'-DFLIGHTWALL_MATRIX_HEIGHT={height}'],check=True)
+  subprocess.run([str(p/'test')],check=True)

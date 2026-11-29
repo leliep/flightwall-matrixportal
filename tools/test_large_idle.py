@@ -7,15 +7,20 @@ a=s.index('void drawIdleDisplay() {');f=s[a:s.index('\n}\n',a)+3]
 code=r'''
 #include <Arduino.h>
 #include "RadarIdle.hpp"
+#include "MatrixRain.hpp"
 #include <atomic>
 #include <cassert>
 #include <cmath>
 using std::isfinite;
+std::atomic<bool>matrixRainEnabled{false};
+MatrixRain::Animation matrixRainAnimation;
+uint32_t millis(){return 100;}
+int16_t matrixLayoutWidth(){return 125;}
 std::atomic<uint8_t>matrixIdleRadar{RadarIdle::Lower};
 bool radarFullHeight=false,environmentIdleDisplayEnabled=true,environmentSensorAvailable=true;
 float ambientTemperatureC=20,relativeHumidityPercent=50,airPressureHpa=1013;
 bool pageEnabled[8]={};int climate=0,radar=0,lower=0,pixel=0,shown=0;
-struct Display{void fillScreen(int){climate=radar=lower=pixel=shown=0;}}matrix;
+struct Display{int rain=0;int height(){return FLIGHTWALL_MATRIX_HEIGHT;}void drawPixel(int x,int y,uint16_t){assert(x>=0&&x<125&&y>=0&&y<height());++rain;}void fillScreen(int){climate=radar=lower=pixel=shown=0;}}matrix;
 bool mqttWeatherAvailable(){return false;}
 void drawCompactClimateDisplay(bool,bool){++climate;}
 void drawRadarPage(){++radar;
@@ -34,6 +39,14 @@ void drawIdleIndicator(){if(!climate&&!radar&&!lower)++pixel;}
 void showMatrix(){++shown;}
 '''+f+r'''
 int main(){
+#if FLIGHTWALL_HAS_MATRIX
+ matrixRainEnabled=true;
+ for(bool weather:{false,true})for(uint8_t m=0;m<3;++m){
+  environmentIdleDisplayEnabled=weather;matrixIdleRadar=m;matrix.rain=0;
+  drawIdleDisplay();assert(shown==1&&matrix.rain>0&&!climate&&!radar&&!lower&&!pixel);
+ }
+ matrixRainEnabled=false;
+#endif
  uint8_t mode=RadarIdle::Lower;
  assert(!RadarIdle::parse("bad",mode)&&mode==RadarIdle::Lower);
  assert(!RadarIdle::parse(nullptr,mode));

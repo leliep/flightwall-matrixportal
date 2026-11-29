@@ -46,6 +46,9 @@ static_assert(FLIGHTWALL_MATRIX_HEIGHT == 32 || FLIGHTWALL_MATRIX_HEIGHT == 64,
 #include "RadarTrailStorage.hpp"
 #include "RadarSweep.hpp"
 #include "RadarIdle.hpp"
+#if FLIGHTWALL_HAS_MATRIX
+#include "MatrixRain.hpp"
+#endif
 #include "LargeMatrixLayout.hpp"
 #include "RouteClient.hpp"
 #include "StatusLed.hpp"
@@ -76,8 +79,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.74";
-constexpr char BUILD_TIMESTAMP[] = "2026-11-28 full idle radar when weather is disabled";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.75";
+constexpr char BUILD_TIMESTAMP[] = "2026-11-29 optional Matrix rain idle display";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -517,6 +520,10 @@ volatile uint8_t pendingButtonEvents = 0;
 bool displayEnabled = true;
 bool uiEnglish = false;
 bool environmentIdleDisplayEnabled = true;
+#if FLIGHTWALL_HAS_MATRIX
+std::atomic<bool> matrixRainEnabled{false};
+MatrixRain::Animation matrixRainAnimation;
+#endif
 bool mqttWeatherEnabled = true;
 String mqttHost = DEFAULT_MQTT_HOST;
 uint16_t mqttPort = DEFAULT_MQTT_PORT;
@@ -2351,6 +2358,15 @@ void drawIdleIndicator() {
 
 void drawIdleDisplay() {
   matrix.fillScreen(0);
+#if FLIGHTWALL_HAS_MATRIX
+  if (matrixRainEnabled.load(std::memory_order_relaxed)) {
+    matrixRainAnimation.draw(millis(), matrixLayoutWidth(), matrix.height(),
+        [](int x, int y, uint16_t color) { matrix.drawPixel(x, y, color); });
+    showMatrix();
+    return;
+  }
+  matrixRainAnimation.reset();
+#endif
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
   // Called only when no eligible aircraft is inside the configured display radius.
   const uint8_t mode = matrixIdleRadar.load(std::memory_order_relaxed);
@@ -2764,6 +2780,9 @@ void drawDisplay() {
     drawIdleDisplay();
     return;
   }
+#if FLIGHTWALL_HAS_MATRIX
+  matrixRainAnimation.reset();
+#endif
   if (lastSuccessfulPoll == 0 || millis() - lastSuccessfulPoll > STALE_AFTER_MS) {
     resetPageTransition();
     drawStatus(uiText("DATEN VERALTET", "STALE DATA"), lastError);
@@ -4457,6 +4476,7 @@ PsramBuffer configurationJson() {
   settings["altitude_filter"] = altitudeFilterEnabled;
   settings["maximum_altitude_ft"] = maximumAltitudeFt;
 #if FLIGHTWALL_HAS_MATRIX
+  settings["matrix_rain_enabled"] = matrixRainEnabled.load(std::memory_order_relaxed);
   settings["boot_show_ip"] = bootShowIp.load(std::memory_order_relaxed);
   settings["matrix_reduced_width"] = matrixReducedWidth.load(std::memory_order_relaxed);
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -4522,6 +4542,11 @@ void handleConfigurationRestore() {
     return;
   }
   JsonObjectConst s = document["settings"].as<JsonObjectConst>();
+#if FLIGHTWALL_HAS_MATRIX
+  if (!s["matrix_rain_enabled"].isUnbound() && !s["matrix_rain_enabled"].is<bool>()) {
+    webServer.send(400, "text/plain", "Invalid Matrix rain setting"); return;
+  }
+#endif
   for(const char*field:{"mqtt_temperature_topic","mqtt_humidity_topic","mqtt_pressure_topic","mqtt_dew_point_topic"})if(!s[field].isNull() &&
       (!s[field].is<const char*>() || !validMqttClimateTopic(s[field].as<String>()))){
     webServer.send(400,"text/plain","Invalid MQTT climate topic");return;
@@ -4586,6 +4611,9 @@ void handleConfigurationRestore() {
   putString("wifiSsid", "wifi_ssid"); putString("wifiPass", "wifi_password");
   putString("otaPass", "ota_password"); putBool("uiEnglish", "ui_english");
   if (!s["status_led"].isNull()) preferences.putUChar("statusLed", constrain(s["status_led"].as<int>(), 0, 2));
+#if FLIGHTWALL_HAS_MATRIX
+  putBool("matrixRain", "matrix_rain_enabled");
+#endif
   putBool("displayOn", "display_enabled"); putBool("envIdle", "environment_idle");
   putBool("mqttOn", "mqtt_enabled"); putString("mqttHost", "mqtt_host");
   if (!s["mqtt_port"].isNull()) preferences.putUShort("mqttPort", constrain(s["mqtt_port"].as<int>(), 1, 65535));
@@ -5254,7 +5282,14 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += checked(displayEnabled);
   html += F("> Display eingeschaltet</label><label class='check'><input type='checkbox' name='environmentIdle' value='1'");
   html += checked(environmentIdleDisplayEnabled);
-  html += F("> Wetterdaten anzeigen, wenn kein Flugzeug in der Nähe ist</label><label class='third'>Status-LED<select name='statusLedBrightness'><option value='0'");
+  html += F("> Wetterdaten anzeigen, wenn kein Flugzeug in der Nähe ist</label>");
+  html += "<label class='check'><input type='checkbox' name='matrixRain' value='1'" +
+      String(checked(matrixRainEnabled.load(std::memory_order_relaxed))) + "> " +
+      uiText("Matrix-Regen als Ruhebild", "Matrix rain idle display") + "</label>";
+  html += "<p class='muted'>" + String(uiText(
+      "Ersetzt ohne angezeigtes Flugzeug Wetter und Radar durch grünen Zeichenregen. Nachtruhe und Display-Aus haben Vorrang.",
+      "Replaces idle weather and radar with green digital rain. Quiet hours and display off take priority.")) + "</p>";
+  html += F("<label class='third'>Status-LED<select name='statusLedBrightness'><option value='0'");
   html += selected(statusLedBrightnessMode == 0);
   html += F(">aus</option><option value='1'");
   html += selected(statusLedBrightnessMode == 1);
@@ -6238,6 +6273,7 @@ bool applyWebSettings() {
 #if FLIGHTWALL_HAS_MATRIX
     displayEnabled = webServer.hasArg("display");
     environmentIdleDisplayEnabled = webServer.hasArg("environmentIdle");
+    matrixRainEnabled.store(webServer.hasArg("matrixRain"), std::memory_order_relaxed);
 #endif
     statusLedBrightnessMode = constrain(
         webServer.arg("statusLedBrightness").toInt(), 0, 2);
@@ -6385,6 +6421,7 @@ bool applyWebSettings() {
     preferences.putBool("uiEnglish", uiEnglish);
 #if FLIGHTWALL_HAS_MATRIX
     preferences.putBool("envIdle", environmentIdleDisplayEnabled);
+    preferences.putBool("matrixRain", matrixRainEnabled.load(std::memory_order_relaxed));
 #endif
     preferences.putBool("mqttOn", mqttWeatherEnabled);
     preferences.putString("mqttHost", mqttHost);
@@ -7120,6 +7157,10 @@ void handleStatusApi() {
   json += jsonNumberOrNull(chipTemperatureC());
   json += ",\"bme280_available\":";
   json += String(environmentSensorAvailable ? "true" : "false");
+#if FLIGHTWALL_HAS_MATRIX
+  json += ",\"matrix_rain_enabled\":";
+  json += matrixRainEnabled.load(std::memory_order_relaxed) ? "true" : "false";
+#endif
   json += ",\"environment_idle_display_enabled\":";
   json += String(environmentIdleDisplayEnabled ? "true" : "false");
   json += ",\"temperature_age_seconds\":";json += resolvedClimate.updated[0]?String((millis()-resolvedClimate.updated[0])/1000):String("null");
@@ -8858,6 +8899,7 @@ void setup() {
   uiEnglish = preferences.getBool("uiEnglish", false);
 #if FLIGHTWALL_HAS_MATRIX
   environmentIdleDisplayEnabled = preferences.getBool("envIdle", true);
+  matrixRainEnabled.store(preferences.getBool("matrixRain", false), std::memory_order_relaxed);
 #else
   environmentIdleDisplayEnabled = false;
 #endif
@@ -9050,6 +9092,7 @@ uint32_t displayDrawIntervalMs() {
 #endif
   if (!aircraftIsInsideDisplayRadius()) {
 #if FLIGHTWALL_HAS_MATRIX
+    if (matrixRainEnabled.load(std::memory_order_relaxed)) return 50;
     if (!environmentIdleDisplayEnabled && pageEnabled[7]) {
       if (!radarSweepIntervalSeconds) return 500;
       if (!radarSweepStarted) return 25;

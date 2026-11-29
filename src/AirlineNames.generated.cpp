@@ -190,6 +190,7 @@ const AirlineName names[] = {
   {"HEY", "ZONDAJET.COM SP. Z O.O."},
   {"HGO", "One Air"},
   {"HHN", "Hahn Air"},
+  {"HKC", "HONG KONG AIR CARGO CARRIER"},
   {"HKH", "AIR-INVEST LTD"},
   {"HKY", "Betreiber HKY"},
   {"HLF", "Central Airlines"},

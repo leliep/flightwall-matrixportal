@@ -61,7 +61,7 @@ unterschiedlichen Firmwareimages und WLAN-Rückfallmodus weiter unten.
 
 | Merkmal | Stand |
 |---|---|
-| Firmware | `3.6.1-dual-target.74` |
+| Firmware | `3.6.1-dual-target.75` |
 | Controller | Adafruit MatrixPortal S3 oder ESP32-S3 DevKitC-1 N16R8 |
 | Anzeige Matrixcontroller | 2 × 64×32 HUB75 (128×32 Pixel) oder eigener 128×64-Build, optional 125 nutzbare Spalten, und Web-Display |
 | Anzeige Headless-Controller | responsives Web-Display |
@@ -769,6 +769,24 @@ Lux-Schwellen. Manuelle Bedienung:
 - **DOWN:** manueller Modus, dunkler
 - **UP + DOWN:** Automatik aktivieren
 
+### Matrix-Regen als Ruhebild
+
+Ab `.75` kann unter **Display → Matrix-Regen als Ruhebild** ein grüner
+Zeichenregen für beide physischen Matrixvarianten eingeschaltet werden. Die
+Option ist standardmäßig aus. Ohne angezeigtes Flugzeug ersetzt sie Wetter
+und Radar über die gesamte Fläche; 125 nutzbare Spalten werden berücksichtigt.
+Sobald ein Flugzeug angezeigt wird, gelten wieder die normalen Seiten.
+Nachtruhe, Display-Aus, Einrichtungs-, Test- und OTA-Anzeigen behalten Vorrang.
+MQTT-Empfang läuft unabhängig weiter. Die bisherigen Wetter-/Radaroptionen
+bleiben gespeichert und gelten nach Abschalten des Regens wieder.
+
+`matrix_rain_enabled` ist nur in Matrix-Builds verfügbar, gehört zu Status-API
+und Konfigurationssicherung und wird dauerhaft gespeichert. Alte Sicherungen
+ohne dieses Feld erhalten die vorhandene Auswahl. Die Headless-Webanzeige
+erhält keinen Regeneffekt. Die Animation verwendet festen kleinen Zustand je
+Spalte, ohne zusätzlichen Bildpuffer oder dynamische Speicherbelegung.
+
+
 ## Wetterseite
 
 Ist „Wetterdaten anzeigen, wenn kein Flugzeug in der Nähe ist“ aktiviert,
@@ -1053,6 +1071,7 @@ BME280 und BH1750 werden automatisch erkannt; ihre I²C-Adressen werden nicht
 | Option | Auswahl / Eingabe | Variante |
 |---|---|---|
 | Display eingeschaltet | Matrixausgabe ein / aus | Matrix |
+| Matrix-Regen als Ruhebild | Ein / aus, standardmäßig aus; ersetzt Wetter/Radar ohne angezeigtes Flugzeug | Beide Matrixgrößen |
 | Status-LED | Aus, schwach oder normal | Beide |
 | Nachtruhe / Nachtabsenkung | Ein / aus; Anfang und Ende als Uhrzeit, auch über Mitternacht; gleiche Zeiten deaktivieren die Absenkung | Beide |
 | IP-Adresse beim Start anzeigen | Ein / aus; standardmäßig ein, Version und Standort bleiben Teil der Startanzeige | Matrix |

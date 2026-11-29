@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.6.1-dual-target.75 – 2026-11-29
+
+- Optionaler, standardmäßig deaktivierter grüner Matrix-Regen als vollflächige
+  Ruheanzeige auf 128×32 und 128×64, auch mit 125 nutzbaren Spalten
+- Fluganzeige, Nachtruhe, Display-Aus und Systemanzeigen behalten Vorrang;
+  Wetter-/Radarwahl bleibt erhalten, Headless unverändert
+- Dauerhafte Checkbox, Status-API und kompatible Sicherung/Wiederherstellung;
+  fester Animationszustand ohne zusätzlichen Bildpuffer
+- Airlinecode HKC laut FAA ergänzt, C++-Tabelle neu erzeugt und validiert
+
 ## 3.6.1-dual-target.74 – 2026-11-28
 
 - 128×64-Ruheanzeige im automatischen Modus: Wetter aktiv zeigt Wetter oben

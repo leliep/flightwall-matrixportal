@@ -47,6 +47,7 @@ bool bootScreenVisible=false;
 bool wifiSetupAccessPointActive=false,otaPreparing=false,otaInProgress=false;
 bool routeCacheWritePreparing=false,routeCacheWriteInProgress=false;
 bool settingsWritePreparing=false,settingsWriteInProgress=false,displayTestActive=false;
+std::atomic<bool>matrixRainEnabled{false};
 bool environmentIdleDisplayEnabled=false,pageEnabled[8]={true,true,true,true,true,true,true,true};
 enum class TransitionPhase { Normal }; TransitionPhase transitionPhase=TransitionPhase::Normal;
 uint32_t brightnessMessageUntil=0,now=1000;
