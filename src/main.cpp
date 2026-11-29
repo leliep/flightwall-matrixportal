@@ -79,8 +79,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.75";
-constexpr char BUILD_TIMESTAMP[] = "2026-11-29 optional Matrix rain idle display";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.76";
+constexpr char BUILD_TIMESTAMP[] = "2026-11-29 full-width Matrix rain help";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -5283,10 +5283,10 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += F("> Display eingeschaltet</label><label class='check'><input type='checkbox' name='environmentIdle' value='1'");
   html += checked(environmentIdleDisplayEnabled);
   html += F("> Wetterdaten anzeigen, wenn kein Flugzeug in der Nähe ist</label>");
-  html += "<label class='check'><input type='checkbox' name='matrixRain' value='1'" +
+  html += "<label class='check fieldWide'><input type='checkbox' name='matrixRain' value='1'" +
       String(checked(matrixRainEnabled.load(std::memory_order_relaxed))) + "> " +
       uiText("Matrix-Regen als Ruhebild", "Matrix rain idle display") + "</label>";
-  html += "<p class='muted'>" + String(uiText(
+  html += "<p class='muted fieldWide'>" + String(uiText(
       "Ersetzt ohne angezeigtes Flugzeug Wetter und Radar durch grünen Zeichenregen. Nachtruhe und Display-Aus haben Vorrang.",
       "Replaces idle weather and radar with green digital rain. Quiet hours and display off take priority.")) + "</p>";
   html += F("<label class='third'>Status-LED<select name='statusLedBrightness'><option value='0'");

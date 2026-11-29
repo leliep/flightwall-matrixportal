@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.6.1-dual-target.76 – 2026-11-29
+
+- Checkbox und Hilfetext für Matrix-Regen nutzen die volle Formularbreite;
+  kein wortweiser Umbruch in einer einzelnen Rasterspalte
+- Gilt für beide Matrixvarianten und alle Bildschirmbreiten; Einstellungen
+  und Animationsverhalten bleiben unverändert
+
 ## 3.6.1-dual-target.75 – 2026-11-29
 
 - Optionaler, standardmäßig deaktivierter grüner Matrix-Regen als vollflächige
