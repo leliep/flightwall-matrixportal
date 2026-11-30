@@ -1,4 +1,5 @@
 #include "TemporaryPsram.hpp"
+#include "PsramTable.hpp"
 #include "ManualAircraftSelection.hpp"
 #include "SiteProfiles.hpp"
 #include "NumericForm.hpp"
@@ -79,8 +80,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.76";
-constexpr char BUILD_TIMESTAMP[] = "2026-11-29 full-width Matrix rain help";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.77";
+constexpr char BUILD_TIMESTAMP[] = "2026-11-30 PSRAM statistics and journal tables";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -671,13 +672,13 @@ struct SeenSpecialAircraft {
 };
 
 constexpr size_t SPECIAL_AIRCRAFT_TRACKING_LIMIT = 256;
-SeenSpecialAircraft seenSpecialAircraft[SPECIAL_AIRCRAFT_TRACKING_LIMIT];
+PsramTable<SeenSpecialAircraft, SPECIAL_AIRCRAFT_TRACKING_LIMIT> seenSpecialAircraft;
 size_t seenSpecialAircraftCount = 0;
 uint32_t specialAircraftCounts[
     static_cast<size_t>(SpecialStatisticCategory::Count)] = {};
 bool specialAircraftTrackingLimitReached = false;
 constexpr size_t OBSERVED_AIRCRAFT_TRACKING_LIMIT = 4096;
-uint64_t seenAircraft[OBSERVED_AIRCRAFT_TRACKING_LIMIT];
+PsramTable<uint64_t, OBSERVED_AIRCRAFT_TRACKING_LIMIT> seenAircraft;
 size_t seenAircraftCount = 0;
 bool aircraftTrackingLimitReached = false;
 uint32_t dailyStatisticsDate = 0;
@@ -704,7 +705,7 @@ struct DailyJournalEntry {
 
 constexpr size_t DAILY_JOURNAL_LIMIT = 256;
 constexpr size_t DAILY_JOURNAL_STATUS_ROWS = 64;
-DailyJournalEntry dailyJournal[DAILY_JOURNAL_LIMIT];
+PsramTable<DailyJournalEntry, DAILY_JOURNAL_LIMIT> dailyJournal;
 size_t dailyJournalCount = 0;
 bool dailyJournalLimitReached = false;
 
@@ -726,9 +727,34 @@ struct SpecialChronicleEntry {
 };
 
 constexpr size_t SPECIAL_CHRONICLE_LIMIT = 64;
-SpecialChronicleEntry specialChronicle[SPECIAL_CHRONICLE_LIMIT];
+PsramTable<SpecialChronicleEntry, SPECIAL_CHRONICLE_LIMIT> specialChronicle;
 size_t specialChronicleCount = 0;
 bool specialChronicleLimitReached = false;
+
+bool statisticsTablesReady() {
+  return seenAircraft.available() && seenSpecialAircraft.available() &&
+      dailyJournal.available() && specialChronicle.available();
+}
+
+size_t statisticsTableBytes() {
+  return seenAircraft.allocatedBytes() + seenSpecialAircraft.allocatedBytes() +
+      dailyJournal.allocatedBytes() + specialChronicle.allocatedBytes();
+}
+
+uint32_t statisticsTableFailures() {
+  return seenAircraft.allocationFailures() + seenSpecialAircraft.allocationFailures() +
+      dailyJournal.allocationFailures() + specialChronicle.allocationFailures();
+}
+
+bool initializeStatisticsTables() {
+  if (statisticsTablesReady()) return true;
+  if (seenAircraft.allocate() && seenSpecialAircraft.allocate() &&
+      dailyJournal.allocate() && specialChronicle.allocate()) return true;
+  // All-or-nothing startup. Counts remain zero; readers/exporters stay safe.
+  specialChronicle.release(); dailyJournal.release();
+  seenSpecialAircraft.release(); seenAircraft.release();
+  return false;
+}
 
 String customPageText;
 uint8_t customScrollSpeed = 1;
@@ -3472,6 +3498,7 @@ String specialCategoryName(const Aircraft &aircraft) {
 
 
 void updateSpecialChronicleObservation(const Aircraft &aircraft) {
+  if (!statisticsTablesReady()) return;
   const uint64_t identity = aircraftIdentity(aircraft);
   if (!identity || aircraft.flight.startsWith("TEST")) return;
   size_t index = 0;
@@ -3565,6 +3592,7 @@ String aircraftSelectionReason(const Aircraft &selected,
 
 void markSpecialChronicleDisplayed(const Aircraft &selected,
                                    const FlightData &shown) {
+  if (!statisticsTablesReady()) return;
   const uint64_t identity = aircraftIdentity(selected);
   for (size_t index = 0; index < specialChronicleCount; ++index) {
     if (specialChronicle[index].identity != identity) continue;
@@ -3588,6 +3616,7 @@ uint64_t specialAircraftIdentity(const Aircraft &aircraft) {
 
 
 void updateSpecialAircraftStatistics(const std::vector<Aircraft> &aircraft) {
+  if (!statisticsTablesReady()) return;
   for (const Aircraft &candidate : aircraft) {
     SpecialStatisticCategory category;
     if (!specialStatisticCategory(candidate, category)) continue;
@@ -3655,6 +3684,7 @@ void resetSpecialChronicle() {
 
 
 void updateDailyJournal(const Aircraft &selected, const FlightData &shown) {
+  if (!statisticsTablesReady()) return;
   const uint64_t identity = aircraftIdentity(selected);
   if (!identity || selected.flight.startsWith("TEST")) return;
 
@@ -3752,6 +3782,7 @@ void serviceDailyAircraftStatistics() {
 
 void updateObservedAircraftStatistics(
     const std::vector<uint64_t> &identities) {
+  if (!statisticsTablesReady()) return;
   for (const uint64_t identity : identities) {
     if (!identity) continue;
     size_t index = 0;
@@ -5866,6 +5897,10 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
       ? "PSRAM · " + String(sizeof(RadarTrailStorage)) + " Bytes"
       : String(uiText("Nicht verfügbar; Live-Radar bleibt aktiv", "Unavailable; live radar remains active"));
   const auto &textMemory = psramTextMemoryStats();
+  html += "</b><span>" + String(uiText("Statistik-/Journaltabellen", "Statistics/journal tables")) + "</span><b>";
+  html += statisticsTablesReady() ? "PSRAM" : uiText("nicht verfügbar - Erfassung deaktiviert", "unavailable - collection disabled");
+  html += " · " + String(statisticsTableBytes()) + " Bytes / " + String(statisticsTableFailures()) +
+      uiText(" Reservierungsfehler", " allocation failures");
   html += "</b><span>" + String(uiText("Journal-/Cachetexte", "Journal/cache text")) + "</span><b>PSRAM · " +
           String(textMemory.allocatedBytes) + " Bytes / " + String(textMemory.blocks) +
           " " + uiText("Textpuffer", "text buffers");
@@ -7612,6 +7647,11 @@ void handleStatusApi() {
   json.remove(json.length() - 1);
   json += PsramBuffer(",\"radar_trails_storage_bytes\":") + String(radarTrailStorage ? sizeof(RadarTrailStorage) : 0) +
           ",\"free_psram_bytes\":" + String(ESP.getFreePsram());
+  json += ",\"statistics_table_memory\":{\"storage\":\"psram\",\"ready\":";
+  json += statisticsTablesReady() ? "true" : "false";
+  json += ",\"allocated_bytes\":"; json += String(statisticsTableBytes());
+  json += ",\"allocation_failures\":"; json += String(statisticsTableFailures());
+  json += "}";
   json += ",\"persistent_text_memory\":";
   appendPersistentTextMemoryJson(json);
   json += ",\"temporary_memory\":";
@@ -8813,6 +8853,11 @@ void setup() {
       radarTrailStorage ? "external PSRAM" : "unavailable",
       static_cast<unsigned>(radarTrailStorage ? sizeof(RadarTrailStorage) : 0),
       ESP.getFreePsram());
+  const bool statisticsReady = initializeStatisticsTables();
+  Serial.printf("Statistics/journals: %s (%u PSRAM bytes), allocation failures: %u\r\n",
+      statisticsReady ? "ready" : "UNAVAILABLE - collection disabled",
+      static_cast<unsigned>(statisticsTableBytes()),
+      static_cast<unsigned>(statisticsTableFailures()));
   displayTaskHandle = xTaskGetCurrentTaskHandle();
   initializeLookupOverrides();
   applicationMutex = xSemaphoreCreateMutex();

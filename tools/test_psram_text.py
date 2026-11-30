@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 root = Path(__file__).resolve().parents[1]
 source = (root/'src/main.cpp').read_text()
-records = source[source.index('struct DailyJournalEntry {'):source.index('String customPageText;')]
+records = source[source.index('enum class SpecialStatisticCategory :'):source.index('String customPageText;')]
 def function(name):
     start = source.index('void '+name+'(')
     end = source.index('\n}\n',start)+3
@@ -22,10 +22,13 @@ struct Aircraft {
 };
 uint64_t aircraftIdentity(const Aircraft &value) { return value.identity; }
 String specialCategoryName(const Aircraft &) { return "Military"; }
+struct TestSerial { void println(const char*) {} } Serial;
 using std::isnan;
 """
+    start=source.index('uint32_t statisticsDateKey(')
+    dependencies+=source[start:source.index('\n}\n',start)+3]
     actual_functions=''.join(function(name) for name in ['resetDailyJournal','resetSpecialChronicle',
-        'updateDailyJournal','updateSpecialChronicleObservation','markSpecialChronicleDisplayed'])
+        'updateDailyJournal','updateSpecialChronicleObservation','markSpecialChronicleDisplayed','updateObservedAircraftStatistics','resetDailyAircraftStatistics'])
     (folder/'JournalTypesUnderTest.hpp').write_text(records+flight+dependencies+actual_functions)
     header=(root/'include/RouteClient.hpp').read_text()
     entry_start=header.index('  struct MemoryCacheEntry {')

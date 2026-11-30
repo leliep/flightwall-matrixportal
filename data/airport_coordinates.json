@@ -359,6 +359,11 @@
     "longitude": -71.0079,
     "elevation_ft": 20
   },
+  "BQH": {
+    "latitude": 51.33079910279999,
+    "longitude": 0.0324999988079,
+    "elevation_ft": 598
+  },
   "BQN": {
     "latitude": 18.4949,
     "longitude": -67.129402,
@@ -2469,6 +2474,11 @@
     "longitude": 10.2272,
     "elevation_ft": 22
   },
+  "TUS": {
+    "latitude": 32.115004,
+    "longitude": -110.938053,
+    "elevation_ft": 2643
+  },
   "TXL": {
     "latitude": 52.557675,
     "longitude": 13.29185,
@@ -2539,10 +2549,20 @@
     "longitude": 25.285801,
     "elevation_ft": 648
   },
+  "VNY": {
+    "latitude": 34.209801,
+    "longitude": -118.489998,
+    "elevation_ft": 802
+  },
   "VOL": {
     "latitude": 39.219601,
     "longitude": 22.7943,
     "elevation_ft": 83
+  },
+  "VRA": {
+    "latitude": 23.034401,
+    "longitude": -81.435303,
+    "elevation_ft": 210
   },
   "VRN": {
     "latitude": 45.394955,

@@ -61,7 +61,7 @@ unterschiedlichen Firmwareimages und WLAN-Rückfallmodus weiter unten.
 
 | Merkmal | Stand |
 |---|---|
-| Firmware | `3.6.1-dual-target.76` |
+| Firmware | `3.6.1-dual-target.77` |
 | Controller | Adafruit MatrixPortal S3 oder ESP32-S3 DevKitC-1 N16R8 |
 | Anzeige Matrixcontroller | 2 × 64×32 HUB75 (128×32 Pixel) oder eigener 128×64-Build, optional 125 nutzbare Spalten, und Web-Display |
 | Anzeige Headless-Controller | responsives Web-Display |
@@ -560,10 +560,25 @@ zusätzlich, aus welcher Quelle das Ergebnis stammt.
 Ab Version `.36` liegen auch sämtliche dauerhaft gehaltenen Texte des
 RAM-Routencaches, Tagesjournals und der Special-Chronik im externen PSRAM.
 Das betrifft unter anderem Callsigns, Flugzeugbeschreibungen, Airline- und
-Flughafennamen, Routen und Auswahlbegründungen. Eintragsmetadaten und Zeiger bleiben
-intern; für die aktuelle Flugzeuganzeige und Downloads entstehen weiterhin
+Flughafennamen, Routen und Auswahlbegründungen. Ab `.77` liegen zusätzlich
+die vier festen Statistik-/Journaltabellen mit Eintragsmetadaten und Textzeigern
+im PSRAM; die Metadaten des Routencaches bleiben intern; für die aktuelle Flugzeuganzeige und Downloads entstehen weiterhin
 vorübergehende normale Textkopien. Es gibt keine globale Umleitung der
 Speicherverwaltung und keine Änderung der TLS-Einstellungen.
+
+Die vier Tabellen reservieren beim Start ausschließlich PSRAM: 4096 erkannte
+Flugzeugkennungen (32 KiB), 256 Sonderflugzeugkennungen (4 KiB),
+256 Tagesjournaleinträge (18 KiB) und 64 Chronikeinträge (4 KiB).
+Das verlagert zusammen 58 KiB aus dem internen Speicher, abzüglich der kleinen
+internen Verwaltungsobjekte. Alle Einträge werden vollständig konstruiert;
+Tageswechsel gibt ihre Texte frei und verwendet die festen Tabellen weiter.
+Scheitert eine Reservierung, werden alle bereits reservierten Tabellen wieder
+freigegeben und Statistik/Journal-Erfassung deaktiviert. Fluganzeige, Routen,
+MQTT, Konfiguration und Lookups bleiben verfügbar; kein interner Ersatzpuffer
+und kein automatischer Neustart. Die Diagnose zeigt den Fehler ausdrücklich.
+`statistics_table_memory` in `/api/status` enthält `storage`, `ready`,
+`allocated_bytes` und `allocation_failures`; die Statusseite zeigt denselben
+Zustand. Tabellenkapazitäten, Zählregeln und Exportformate bleiben gleich.
 
 Die PSRAM-Texte teilen beim Kopieren zunächst ihren unveränderlichen Puffer.
 Nur geänderte Texte benötigen eine neue Reservierung; identische Daten bei

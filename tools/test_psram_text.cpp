@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <esp_heap_caps.h>
 #include "PsramText.hpp"
+#include "PsramTable.hpp"
 #include "RouteClient.hpp"
 #include <cassert>
 #include <cmath>
@@ -80,6 +81,36 @@ int main() {
     assert(moved.isEmpty());
   }
   assert(psramTextMemoryStats().blocks == 0 && allocated.empty());
+
+  // Every startup allocation can fail: partial tables are released, no
+  // internal fallback or unsafe writer access; old text allocator stays intact.
+  Aircraft missing; FlightData missingShown;
+  for(int failAt=0;failAt<4;++failAt){
+    successfulAllocationsBeforeFailure=failAt;
+    assert(!initializeStatisticsTables()&&!statisticsTablesReady());
+    assert(statisticsTableBytes()==0&&allocated.empty());
+    updateDailyJournal(missing,missingShown);
+    updateSpecialChronicleObservation(missing);
+    markSpecialChronicleDisplayed(missing,missingShown);
+    updateObservedAircraftStatistics(std::vector<uint64_t>{1,2});
+    resetDailyJournal();resetSpecialChronicle();
+    assert(!dailyJournalCount&&!specialChronicleCount&&!seenAircraftCount&&allocated.empty());
+  }
+  assert(statisticsTableFailures()==4);
+  successfulAllocationsBeforeFailure=-1;
+  assert(initializeStatisticsTables()&&statisticsTablesReady()&&allocated.size()==4);
+  auto tableAttempts=attempts;
+  assert(initializeStatisticsTables()&&attempts==tableAttempts);
+  assert(statisticsTableBytes()==sizeof(uint64_t)*OBSERVED_AIRCRAFT_TRACKING_LIMIT+
+      sizeof(SeenSpecialAircraft)*SPECIAL_AIRCRAFT_TRACKING_LIMIT+
+      sizeof(DailyJournalEntry)*DAILY_JOURNAL_LIMIT+sizeof(SpecialChronicleEntry)*SPECIAL_CHRONICLE_LIMIT);
+  for(size_t i=0;i<DAILY_JOURNAL_LIMIT;++i){assert(!dailyJournal[i].identity&&dailyJournal[i].flight.isEmpty()&&std::isnan(dailyJournal[i].minimumCpaKm));}
+  for(size_t i=0;i<SPECIAL_CHRONICLE_LIMIT;++i)assert(!specialChronicle[i].displayed&&std::isnan(specialChronicle[i].minimumDistanceKm));
+  for(size_t i=0;i<SPECIAL_AIRCRAFT_TRACKING_LIMIT;++i)assert(!seenSpecialAircraft[i].identity&&seenSpecialAircraft[i].category==SpecialStatisticCategory::Other);
+  updateObservedAircraftStatistics(std::vector<uint64_t>{0,1,1,2});assert(seenAircraftCount==2);
+  for(uint64_t i=3;i<OBSERVED_AIRCRAFT_TRACKING_LIMIT+3;++i)updateObservedAircraftStatistics(std::vector<uint64_t>{i});
+  assert(seenAircraftCount==OBSERVED_AIRCRAFT_TRACKING_LIMIT&&aircraftTrackingLimitReached);
+  seenAircraftCount=0;aircraftTrackingLimitReached=false;
 
   // Stage a real firmware record, fail after one successful field allocation:
   // original texts and metadata must remain intact and partial work is freed.
@@ -187,8 +218,16 @@ int main() {
     slot=route;
     slot=StoredRouteResult();
   }
-  resetDailyJournal(); resetSpecialChronicle();
+  std::tm midnight{};midnight.tm_year=126;midnight.tm_mon=10;midnight.tm_mday=30;
+  seenAircraftCount=5;seenSpecialAircraftCount=3;specialAircraftCounts[0]=3;
+  const auto resetAttempts=attempts;
+  resetDailyAircraftStatistics(midnight);
+  assert(statisticsTablesReady()&&attempts==resetAttempts);
+  assert(!seenAircraftCount&&!seenSpecialAircraftCount&&!specialAircraftCounts[0]);
+  assert(dailyStatisticsDate==20261130);
   assert(dailyJournalCount==0 && specialChronicleCount==0);
+  assert(allocated.size()==4); // daily reset retains the fixed tables
+  specialChronicle.release();dailyJournal.release();seenSpecialAircraft.release();seenAircraft.release();
   assert(psramTextMemoryStats().blocks==0 && psramTextMemoryStats().allocatedBytes==0 && allocated.empty());
   std::cout << "PSRAM text tests passed: external-only allocation, sharing, replacement, failure rollback, full journals/cache and real reset paths\n";
 }

@@ -50,6 +50,10 @@ const TemporaryPsramStats &temporaryPsramStats(){static TemporaryPsramStats stat
 uint32_t millis() { return 10000; }
 PsramTextMemoryStats textMemoryStats;
 const PsramTextMemoryStats &psramTextMemoryStats() { return textMemoryStats; }
+bool tablesAvailable=false;
+bool statisticsTablesReady(){return tablesAvailable;}
+size_t statisticsTableBytes(){return tablesAvailable?59392:0;}
+uint32_t statisticsTableFailures(){return tablesAvailable?0:1;}
 RadarTrailStorage *radarTrailStorage = nullptr;
 struct { uint32_t getFreePsram() const { return 123456; } } ESP;
 struct { RouteDiagnostics data; const RouteDiagnostics &diagnostics() const { return data; } } routeClient;
@@ -61,6 +65,7 @@ int main() {
  String json="{\"version\":\"test\"}";
 '''+append+r'''
  std::cout << json.c_str() << '\n';
+ tablesAvailable=true;
  RadarTrailStorage external; radarTrailStorage=&external;
  textMemoryStats.allocatedBytes=4321; textMemoryStats.blocks=42; textMemoryStats.allocationFailures=1;
  auto &d=routeClient.data.primary;
@@ -84,6 +89,8 @@ with tempfile.TemporaryDirectory(prefix='flightwall-diagnostic-test-') as tempor
     subprocess.run(['c++','-std=c++11','-Wall','-Wextra','-pedantic','-I'+str(root/'include'),str(cpp),'-o',str(binary)],check=True)
     empty, populated = map(json.loads, subprocess.check_output([str(binary)],text=True).splitlines())
 assert empty['version'] == 'test'
+assert empty['statistics_table_memory']=={'storage':'psram','ready':False,'allocated_bytes':0,'allocation_failures':1}
+assert populated['statistics_table_memory']=={'storage':'psram','ready':True,'allocated_bytes':59392,'allocation_failures':0}
 assert empty['persistent_text_memory'] == {'storage':'psram','allocated_bytes':0,'blocks':0,'allocation_failures':0}
 assert populated['persistent_text_memory'] == {'storage':'psram','allocated_bytes':4321,'blocks':42,'allocation_failures':1}
 assert empty['radar_trails_storage_bytes'] == 0

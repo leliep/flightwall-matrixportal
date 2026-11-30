@@ -64,7 +64,9 @@ jobs:
       - name: Build headless ESP32-S3 N16R8 firmware
         run: pio run -e esp32s3_n16r8_headless
       - name: Check network handler stack frames on both targets
-        run: python3 tools/check_network_stack.py
+        run: |
+          python3 tools/check_network_stack.py
+          python3 tools/check_statistics_storage.py
       - name: Upload MatrixPortal firmware
         uses: actions/upload-artifact@v4
         with:

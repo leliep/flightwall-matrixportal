@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.6.1-dual-target.77 – 2026-11-30
+
+- Vier feste Statistik-/Journaltabellen (58 KiB) einmalig ausschließlich in PSRAM
+  reserviert; Einträge vollständig konstruiert, Tagesreset verwendet Tabellen weiter
+- Geprüfter Start mit vollständiger Freigabe bei Teilfehlern; keine interne
+  Ersatzreservierung, Erfassung dann sicher deaktiviert und Diagnose sichtbar
+- Tabellenbelegung und Reservierungsfehler in Statusseite und Status-API
+- Flughafencodes BQH, TUS, VNY, VRA mit Koordinaten und Betreiber LXJ ergänzt;
+  Namen-/Koordinatentabellen regeneriert und validiert
+
 ## 3.6.1-dual-target.76 – 2026-11-29
 
 - Checkbox und Hilfetext für Matrix-Regen nutzen die volle Formularbreite;

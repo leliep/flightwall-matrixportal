@@ -262,6 +262,7 @@ const AirlineName names[] = {
   {"LUX", "Luks Aviation"},
   {"LX", "Swiss International Air Lines"},
   {"LXA", "Luxaviation"},
+  {"LXJ", "FLEXJET LLC (RICHARDSON, TX)"},
   {"LYF", "Lithuanian Air Force"},
   {"LZB", "Bulgaria Air"},
   {"MAC", "Air Arabia Maroc"},
