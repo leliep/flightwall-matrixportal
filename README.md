@@ -61,7 +61,7 @@ unterschiedlichen Firmwareimages und WLAN-Rückfallmodus weiter unten.
 
 | Merkmal | Stand |
 |---|---|
-| Firmware | `3.6.1-dual-target.77` |
+| Firmware | `3.6.1-dual-target.78` |
 | Controller | Adafruit MatrixPortal S3 oder ESP32-S3 DevKitC-1 N16R8 |
 | Anzeige Matrixcontroller | 2 × 64×32 HUB75 (128×32 Pixel) oder eigener 128×64-Build, optional 125 nutzbare Spalten, und Web-Display |
 | Anzeige Headless-Controller | responsives Web-Display |
@@ -258,6 +258,12 @@ mit dem 128×64-Panel, nicht auf die bisherige 128×32-Hardware.
   Richtungstext. Sein fester Bereich bleibt auch bei langen laufenden Texten
   und 125 nutzbaren Spalten frei; Richtung und Oben-Symbol entsprechen der
   bisherigen Blickrichtungslogik.
+- Beide Vollbild-Kompaktseiten zeigen ab `.78` rechts ein fest reserviertes
+  Höhenfeld mit grünem Aufwärts- beziehungsweise orangefarbenem Abwärtsdreieck.
+  Entfernung oder Route laufen bei Bedarf links daneben; Höhe und Dreieck
+  werden nicht überschrieben. Bei Horizontalflug, unbekanntem Vertikalzustand
+  und am Boden bleibt das Dreieck aus. Die normale 128×32- und geteilte
+  Kompaktdarstellung bleiben unverändert.
 - Das Vollbildradar behält ab `.72` den kleinen Radiuskreis (15 Pixel Radius,
   etwa 30 Pixel Durchmesser) und den gleichen Entfernungsmaßstab wie die
   geteilte Ansicht. Es sitzt mittig bei y=31. Zusätzliche Ziele und 60-Sekunden-

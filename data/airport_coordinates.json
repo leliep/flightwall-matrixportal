@@ -2439,6 +2439,11 @@
     "longitude": 121.233002,
     "elevation_ft": 106
   },
+  "TPS": {
+    "latitude": 37.9114,
+    "longitude": 12.488,
+    "elevation_ft": 25
+  },
   "TRF": {
     "latitude": 59.186699,
     "longitude": 10.2586,

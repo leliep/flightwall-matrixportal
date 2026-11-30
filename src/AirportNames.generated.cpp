@@ -493,6 +493,7 @@ const AirportName names[] = {
   {"TOS", "Tromsø"},
   {"TPA", "Tampa"},
   {"TPE", "Taipeh"},
+  {"TPS", "Trapani-Birgi"},
   {"TRF", "Oslo-Torp"},
   {"TRN", "Turin"},
   {"TRS", "Trieste"},

@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.6.1-dual-target.78 – 2026-11-30
+
+- 128×64-Vollbild-Kompaktseiten mit festem Höhenfeld und grünen/orangefarbenen
+  Steig-/Sinkdreiecken, auch auf der Kompaktseite mit Flughafennamen
+- Eigene Textbreiten und Laufzeiten verhindern Überdeckung durch lange
+  Entfernungs-/Routentexte, auch bei 125 nutzbaren Spalten
+- Kein Dreieck bei Horizontalflug, unbekanntem Zustand oder am Boden;
+  128×32, geteilte Ansicht und Headless unverändert
+- Flughafen TPS (Trapani-Birgi) mit Koordinaten ergänzt und Tabellen regeneriert
+
 ## 3.6.1-dual-target.77 – 2026-11-30
 
 - Vier feste Statistik-/Journaltabellen (58 KiB) einmalig ausschließlich in PSRAM

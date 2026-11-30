@@ -80,8 +80,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.77";
-constexpr char BUILD_TIMESTAMP[] = "2026-11-30 PSRAM statistics and journal tables";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.78";
+constexpr char BUILD_TIMESTAMP[] = "2026-11-30 large compact altitude indicators";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -2468,6 +2468,9 @@ struct LargePageContent {
   uint8_t sizes[4] = {2, 1, 1, 1};
   uint8_t y[4] = {0, 22, 38, 54};
   int16_t widths[4] = {0, 0, 0, 0};
+  String altitude;
+  int8_t altitudeRow = -1;
+  int16_t altitudeWidth = 0;
 };
 
 LargePageContent largePageContent(uint8_t page) {
@@ -2539,20 +2542,28 @@ LargePageContent largePageContent(uint8_t page) {
       break;
     case 5:
       content.rows[1] = flight.type + (speed.length() ? "  " + speed : "");
-      content.rows[2] = distance + "  " + altitude;
+      content.rows[2] = distance;
+      content.altitudeRow = 2;
       content.rows[3] = cpa + (countdown.length() ? " " + countdown : "");
       break;
     default:
       content.rows[1] = displayedAirline();
       content.rows[2] = names;
       content.rows[3] = route;
+      content.altitudeRow = 3;
       break;
+  }
+  if (content.altitudeRow >= 0) {
+    content.altitude = altitude;
+    content.altitudeWidth = min<int16_t>(altitude.length() * 6, matrixLayoutWidth() / 2);
+    // Fixed height/indicator region; scrolling route/distance cannot overlap it.
+    content.widths[content.altitudeRow] = matrixLayoutWidth() - content.altitudeWidth - 17;
   }
   for (String &row : content.rows) row = limitedAirportText(row);
   return content;
 }
 
-void drawLargeText(const String &text, uint8_t y, uint8_t size, uint16_t color, uint16_t pixelMs = 80, int16_t regionWidth = 0) {
+void drawLargeText(const String &text, uint8_t y, uint8_t size, uint16_t color, uint16_t pixelMs = 80, int16_t regionWidth = 0, int16_t regionX = 2) {
   if (!text.length() || !airportTextCanvas.getBuffer()) return;
   const int16_t width = regionWidth > 0 ? regionWidth : matrixLayoutWidth() - 4;
   const int16_t offset = LargeMatrixLayout::offset(text.length(), width, size, millis() - currentPageStarted, pixelMs);
@@ -2567,7 +2578,7 @@ void drawLargeText(const String &text, uint8_t y, uint8_t size, uint16_t color, 
     const int16_t sourceX = (x - offset) / size;
     if (sourceX < 0 || sourceX >= AIRPORT_TEXT_CANVAS_WIDTH) continue;
     for (int16_t row = 0; row < 8 * size && y + row < 64; ++row) {
-      if (airportTextCanvas.getPixel(sourceX, row / size)) matrix.drawPixel(x + 2, y + row, color);
+      if (airportTextCanvas.getPixel(sourceX, row / size)) matrix.drawPixel(x + regionX, y + row, color);
     }
   }
 }
@@ -2582,6 +2593,13 @@ void drawLargeConfiguredPage(uint8_t page) {
   const LargePageContent content = largePageContent(page);
   for (uint8_t row = 0; row < 4; ++row)
     drawLargeText(content.rows[row], content.y[row], content.sizes[row], content.colors[row], page == 4 && row == 1 ? customScrollPixelMs() : 80, content.widths[row]);
+  if (content.altitudeRow >= 0) {
+    const uint8_t row = content.altitudeRow;
+    drawLargeText(content.altitude, content.y[row], 1, yellow, 80,
+        content.altitudeWidth, 4 + content.widths[row]);
+    if (!flight.onGround)
+      drawCompactAltitudeIndicatorAt(matrixLayoutWidth() - 9, content.y[row]);
+  }
   if (page == 0) drawLookArrowAt(flight.relativeBearing, matrixLayoutWidth() - 9, 56, yellow);
 }
 
@@ -2594,6 +2612,8 @@ uint32_t largePageDuration(uint8_t page) {
   uint32_t duration = 0;
   for (uint8_t row = 0; row < 4; ++row)
     duration = max(duration, LargeMatrixLayout::duration(content.rows[row].length(), content.widths[row] > 0 ? content.widths[row] : matrixLayoutWidth() - 4, content.sizes[row], page == 4 && row == 1 ? customScrollPixelMs() : 80));
+  if (content.altitudeRow >= 0)
+    duration = max(duration, LargeMatrixLayout::duration(content.altitude.length(), content.altitudeWidth, 1));
   return duration;
 #else
   (void)page;

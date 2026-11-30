@@ -6,12 +6,14 @@ root=Path(__file__).resolve().parents[1];s=(root/'src/main.cpp').read_text()
 def function(signature):
  a=s.index(signature+' {');return s[a:s.index('\n}\n',a)+3]
 arrow_enum=s[s.index('enum class LookDirection {'):s.index('};',s.index('enum class LookDirection {'))+2]
-arrow_bitmaps=s[s.index('constexpr uint8_t ARROW_UP[7]'):s.index('constexpr uint8_t ALTITUDE_TRIANGLE_UP[7]')]
+arrow_bitmaps=s[s.index('constexpr uint8_t ARROW_UP[7]'):s.index('uint8_t scaledChannel(')]
 arrow_functions=function('void drawArrowBitmap(int16_t x, int16_t y, const uint8_t bitmap[7],\n                     uint16_t color)')+'\n'+function('void drawLookArrowAt(float angle, int16_t x, int16_t y, uint16_t color)')
+vertical_enum=s[s.index('enum class VerticalState {'):s.index('};',s.index('enum class VerticalState {'))+2]
+arrow_functions+='\n'+function('VerticalState verticalState()')+'\n'+function('void drawCompactAltitudeIndicatorAt(int16_t x, int16_t y)')
 render=s[s.index('struct LargePageContent {'):s.index('\n#endif\n\nuint32_t largePageDuration')]
 functions='\n'.join(function(x) for x in ['bool largeFullPagesEnabled()','bool selectEnabledPage()','uint8_t currentConfiguredPage()','void advancePage()','void resetPageTransition()','void drawPersistentRadar()','uint32_t largePageDuration(uint8_t page)','void drawEmergencyPage()'])
 # Exact pinned GFX font for pixel previews; tests also work before dependencies download.
-fonts=list((root/'.pio/libdeps').glob('*/Adafruit GFX Library/glcdfont.c'))
+fonts=list((root/'.pio/libdeps').glob('*/Adafruit GFX Library@1.12.6/glcdfont.c'))+list((root/'.pio/libdeps').glob('*/Adafruit GFX Library/glcdfont.c'))
 font=[]
 if fonts:
  text=fonts[0].read_text();text=text[text.index('static const unsigned char font[]'):];text=text[text.index('{')+1:text.index('};')];text=re.sub(r'//[^\n]*','',text)
@@ -27,6 +29,7 @@ code=r'''
 #include <fstream>
 #include <string>
 #include <iostream>
+#include <vector>
 using std::max;using std::min;using std::isnan;
 const uint8_t font[]={FONT};
 constexpr int AIRPORT_TEXT_CANVAS_WIDTH=768;
@@ -50,6 +53,7 @@ struct Flight{
  String originName="Amsterdam",destinationName="Mumbai",origin="AMS",destination="BOM";
  String typeDescription="Boeing 777-300ER",specialType="",airline="KLM Royal Dutch",motion="approaching";
  float distanceKm=6.8f,altitudeFt=23375,speedKmh=862,cpaKm=1.1f,relativeBearing=31;
+ String verticalMotion="steigt";float verticalRateFpm=NAN;
  String squawk="7700";int emergencyCount=3,emergencyIndex=2;
  bool onGround=false;
 }flight;
@@ -90,7 +94,7 @@ void drawLine(int16_t x,int16_t y,const String&text,uint16_t color,uint8_t size=
   if((font[(unsigned char)text[i]*5+col/size]>>(row/size))&1)matrix.drawPixel(x+i*6*size+col,y+row,color);
 }
 void drawRadarPage(){++radarCalls;if(radarFullHeight)assert(radarDrawOffsetY==0);else{assert(radarDrawOffsetY==32);++persistentCalls;}}
-'''.replace('FONT',','.join(map(str,font)))+arrow_enum+'\n'+arrow_bitmaps+'\nLookDirection testDirection=LookDirection::Right;LookDirection lookDirection(float){return testDirection;}\n'+arrow_functions+'\n'+render+'\n'+functions+r'''
+'''.replace('FONT',','.join(map(str,font)))+arrow_enum+'\n'+vertical_enum+'\n'+arrow_bitmaps+'\nLookDirection testDirection=LookDirection::Right;LookDirection lookDirection(float){return testDirection;}\n'+arrow_functions+'\n'+render+'\n'+functions+r'''
 int main(int argc,char**argv){
  uint8_t mode=0;assert(!LargeMatrixLayout::parse(nullptr,mode));assert(!LargeMatrixLayout::parse("FULL",mode));
  assert(!LargeMatrixLayout::parse("",mode));assert(LargeMatrixLayout::valid(99)==LargeMatrixLayout::Full);
@@ -131,6 +135,35 @@ int main(int argc,char**argv){
   }
  }
  testDirection=LookDirection::Right;
+ // Both compact pages keep altitude and exact colored triangles fixed while
+ // the independent left field scrolls, at both usable widths and on ground.
+ struct VerticalCase{const char*motion;float rate;int expected;};
+ for(int w:{125,128})for(int page:{5,6})for(bool ground:{false,true}){
+  width=w;flight.onGround=ground;flight.distanceKm=12345.6f;
+  flight.routeCodes="AMS>FRA>JFK>BOM>AMS>FRA>JFK>BOM>AMS";
+  for(auto v:{VerticalCase{"steigt",NAN,1},VerticalCase{"sinkt",NAN,-1},VerticalCase{"haelt",NAN,0},VerticalCase{"unbekannt",NAN,0},VerticalCase{"",65,1},VerticalCase{"",-65,-1},VerticalCase{"",64,0},VerticalCase{"",-64,0}}){
+   flight.verticalMotion=v.motion;flight.verticalRateFpm=v.rate;
+   auto c=largePageContent(page);assert(c.altitudeRow==(page==5?2:3));
+   assert(c.altitude.length()>0&&c.altitudeWidth>0&&c.widths[c.altitudeRow]>0);
+   assert(c.rows[c.altitudeRow].indexOf('f')<0); // altitude has its own field
+   const int y=c.y[c.altitudeRow],altX=4+c.widths[c.altitudeRow];
+   assert(altX+c.altitudeWidth<w-9);
+   assert(largePageDuration(page)>=LargeMatrixLayout::duration(c.rows[c.altitudeRow].length(),c.widths[c.altitudeRow],1));
+   std::vector<uint16_t> first;
+   for(uint32_t t:{0U,800U,4000U,16000U,largePageDuration(page)}){
+    now=currentPageStarted+t;matrix.clear();drawLargeConfiguredPage(page);
+    std::vector<uint16_t> fixed;
+    for(int row=0;row<8;++row)for(int x=altX;x<w-2;++x)fixed.push_back(matrix.pixels[y+row][x]);
+    if(first.empty())first=fixed;else assert(fixed==first);
+    for(int row=0;row<7;++row)for(int col=0;col<7;++col){
+     uint16_t expected=0;
+     if(!ground&&v.expected!=0){const auto*bitmap=v.expected>0?ALTITUDE_TRIANGLE_UP:ALTITUDE_TRIANGLE_DOWN;if(bitmap[row]&(1<<(6-col)))expected=v.expected>0?green:orange;}
+     assert(matrix.pixels[y+row][w-9+col]==expected);
+    }
+   }
+  }
+ }
+ flight.onGround=false;flight.verticalMotion="steigt";flight.verticalRateFpm=NAN;
  // Emergency owns the full frame; large squawk and identity stay within 125/128.
  for(int w:{125,128})for(const char*sq:{"7500","7600","7700"}){width=w;flight.squawk=sq;drawEmergencyPage();assert(matrix.pixels[63][127]==0);}
  customPixelMs=25;const auto fast=largePageDuration(4);customPixelMs=120;assert(largePageDuration(4)>fast);customPixelMs=80;
