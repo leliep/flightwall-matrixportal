@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.6.1-dual-target.79 – 2026-12-01
+
+- Optionale gespeicherte 180°-Drehung für beide Matrixgrößen, standardmäßig aus
+- Zentrale Ausgabe dreht alle Bildinhalte ohne Zusatzpuffer und stellt danach
+  den logischen Zeichenpuffer wieder her; Webdisplay bleibt unverändert
+- 125-Pixel-Ausgabe dreht nur den nutzbaren Bereich, derselbe physische
+  Defektrand bleibt schwarz; keine abgeschnittenen Inhalte
+- Konfiguration, Status und Sicherung/Wiederherstellung um Drehoption ergänzt;
+  alte Sicherungen erhalten die bestehende Auswahl, Headless unverändert
+
 ## 3.6.1-dual-target.78 – 2026-11-30
 
 - 128×64-Vollbild-Kompaktseiten mit festem Höhenfeld und grünen/orangefarbenen

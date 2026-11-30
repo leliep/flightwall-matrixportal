@@ -135,6 +135,16 @@ int main(){
  request["settings"]["matrix_rain_enabled"]=false;post();assert(webServer.status==200&&preferences.numbers["matrixRain"]==0);
  request["settings"].remove("matrix_rain_enabled");
 #endif
+#if FLIGHTWALL_HAS_MATRIX
+ request["settings"]["matrix_rotation_180"]=true;post();assert(webServer.status==200&&preferences.numbers["matrixRotate"]==1);
+ request["settings"].remove("matrix_rotation_180");post();assert(webServer.status==200&&preferences.numbers["matrixRotate"]==1);
+ const int rotationWrites=preferences.writes;manualRebootAt=0;
+ request["settings"]["matrix_rotation_180"]="true";post();assert(webServer.status==400&&preferences.writes==rotationWrites&&!manualRebootAt);
+ request["settings"]["matrix_rotation_180"]=0;post();assert(webServer.status==400&&preferences.writes==rotationWrites);
+ request["settings"]["matrix_rotation_180"]=nullptr;post();assert(webServer.status==400&&preferences.writes==rotationWrites);
+ request["settings"]["matrix_rotation_180"]=false;post();assert(webServer.status==200&&preferences.numbers["matrixRotate"]==0);
+ request["settings"].remove("matrix_rotation_180");
+#endif
  // New MQTT configuration is validated before any write; older backups retain it.
  request["settings"]["mqtt_temperature_topic"]="zons/weather/outTemp_C";
  request["settings"]["mqtt_weather_elevation_m"]=40;

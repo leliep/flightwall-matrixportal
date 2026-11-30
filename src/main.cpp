@@ -49,6 +49,7 @@ static_assert(FLIGHTWALL_MATRIX_HEIGHT == 32 || FLIGHTWALL_MATRIX_HEIGHT == 64,
 #include "RadarIdle.hpp"
 #if FLIGHTWALL_HAS_MATRIX
 #include "MatrixRain.hpp"
+#include "MatrixOrientation.hpp"
 #endif
 #include "LargeMatrixLayout.hpp"
 #include "RouteClient.hpp"
@@ -72,6 +73,9 @@ static_assert(FLIGHTWALL_MATRIX_HEIGHT == 32 || FLIGHTWALL_MATRIX_HEIGHT == 64,
 
 constexpr uint16_t MATRIX_WIDTH = 128; // Physical HUB75/DMA width stays fixed.
 std::atomic<bool> matrixReducedWidth{false};
+#if FLIGHTWALL_HAS_MATRIX
+std::atomic<bool> matrixRotation180{false};
+#endif
 int16_t matrixLayoutWidth() {
 #if FLIGHTWALL_HAS_MATRIX
   return matrixReducedWidth.load(std::memory_order_relaxed) ? 125 : MATRIX_WIDTH;
@@ -80,8 +84,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.78";
-constexpr char BUILD_TIMESTAMP[] = "2026-11-30 large compact altitude indicators";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.79";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-01 optional physical matrix rotation";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -897,7 +901,16 @@ void showMatrix() {
   // Clear excluded physical columns on every frame, including fills/tests/transitions.
   const int16_t width = matrixLayoutWidth();
   if (width < MATRIX_WIDTH) matrix.fillRect(width, 0, MATRIX_WIDTH - width, matrix.height(), 0);
+#if FLIGHTWALL_HAS_MATRIX
+  const bool rotated = matrixRotation180.load(std::memory_order_relaxed);
+  uint16_t *pixels = matrix.getBuffer();
+  if (rotated) MatrixOrientation::rotate180(pixels, MATRIX_WIDTH, width, matrix.height());
+#endif
+  // Protomatter synchronously converts the RGB565 canvas into separate DMA planes.
   matrix.show();
+#if FLIGHTWALL_HAS_MATRIX
+  if (rotated) MatrixOrientation::rotate180(pixels, MATRIX_WIDTH, width, matrix.height());
+#endif
   matrixShowLastUs = micros() - started;
   matrixShowMaxUs = max(matrixShowMaxUs, matrixShowLastUs);
   ++matrixShowCount;
@@ -4529,6 +4542,7 @@ PsramBuffer configurationJson() {
 #if FLIGHTWALL_HAS_MATRIX
   settings["matrix_rain_enabled"] = matrixRainEnabled.load(std::memory_order_relaxed);
   settings["boot_show_ip"] = bootShowIp.load(std::memory_order_relaxed);
+  settings["matrix_rotation_180"] = matrixRotation180.load(std::memory_order_relaxed);
   settings["matrix_reduced_width"] = matrixReducedWidth.load(std::memory_order_relaxed);
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
   settings["matrix_idle_radar"] = RadarIdle::name(matrixIdleRadar.load(std::memory_order_relaxed));
@@ -4596,6 +4610,9 @@ void handleConfigurationRestore() {
 #if FLIGHTWALL_HAS_MATRIX
   if (!s["matrix_rain_enabled"].isUnbound() && !s["matrix_rain_enabled"].is<bool>()) {
     webServer.send(400, "text/plain", "Invalid Matrix rain setting"); return;
+  }
+  if (!s["matrix_rotation_180"].isUnbound() && !s["matrix_rotation_180"].is<bool>()) {
+    webServer.send(400, "text/plain", "Invalid Matrix rotation setting"); return;
   }
 #endif
   for(const char*field:{"mqtt_temperature_topic","mqtt_humidity_topic","mqtt_pressure_topic","mqtt_dew_point_topic"})if(!s[field].isNull() &&
@@ -4709,6 +4726,7 @@ void handleConfigurationRestore() {
 #if FLIGHTWALL_HAS_MATRIX
   putBool("bootIp", "boot_show_ip");
   putBool("matrixNarrow", "matrix_reduced_width");
+  putBool("matrixRotate", "matrix_rotation_180");
   putString("customText", "custom_text");
   if (!s["custom_scroll_speed"].isNull()) preferences.putUChar("customSpd", constrain(s["custom_scroll_speed"].as<int>(), 0, 2));
   putBool("smooth", "smooth_transitions");
@@ -5506,6 +5524,11 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += F("<fieldset><legend>Startanzeige</legend><label class='check'><input type='checkbox' name='bootShowIp' value='1'");
   html += checked(bootShowIp.load(std::memory_order_relaxed));
   html += F("> IP-Adresse beim Start anzeigen</label></fieldset>");
+  html += "<fieldset><legend>" + String(uiText("Matrixausrichtung", "Matrix orientation")) + "</legend><label class='check'><input type='checkbox' name='matrixRotation180' value='1'";
+  html += checked(matrixRotation180.load(std::memory_order_relaxed));
+  html += "> " + String(uiText("Matrix um 180° drehen", "Rotate matrix by 180°")) + "</label><p class='muted'>" +
+      String(uiText("Dreht alle physischen Matrixanzeigen. Der ausgeschlossene Defektrand bleibt derselbe und liegt nach gedrehter Montage links. Die Webanzeige bleibt unverändert.",
+      "Rotates every physical matrix screen. The same defective edge stays excluded and appears on the left after inverted mounting. The web display is unchanged.")) + "</p></fieldset>";
   html += F("<fieldset><legend>Matrixbreite</legend><label class='check'><input type='checkbox' name='matrixReducedWidth' value='1'");
   html += checked(matrixReducedWidth.load(std::memory_order_relaxed));
   html += F("> Defekte rechte Spalten ausblenden (125 Pixel)</label><p class='muted'>Die drei rechten Spalten bleiben schwarz. Die Matrixinhalte verwenden 125 statt 128 Pixel; die Webanzeige bleibt unverändert.</p></fieldset>");
@@ -5989,7 +6012,9 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += numberOrDash(statusRain) + " mm";
   html += F("</b></div></section><section class='statusCard'><h3>");
 #if FLIGHTWALL_HAS_MATRIX
-  html += F("Display</h3><div class='status'><span>Helligkeit</span><b>");
+  html += "Display</h3><div class='status'><span>" + String(uiText("Matrixdrehung", "Matrix rotation")) + "</span><b>";
+  html += matrixRotation180.load(std::memory_order_relaxed) ? "180°" : "0°";
+  html += F("</b><span>Helligkeit</span><b>");
   html += String(BRIGHTNESS_LEVELS[brightnessIndex]) + "% / " +
           (automaticBrightnessEnabled ? "Automatik" : "manuell");
   html += F("</b><span>Matrix-Farbtiefe</span><b>");
@@ -6345,6 +6370,7 @@ bool applyWebSettings() {
 #if FLIGHTWALL_HAS_MATRIX
     bootShowIp.store(webServer.hasArg("bootShowIp"), std::memory_order_relaxed);
     matrixReducedWidth.store(webServer.hasArg("matrixReducedWidth"), std::memory_order_relaxed);
+    matrixRotation180.store(webServer.hasArg("matrixRotation180"), std::memory_order_relaxed);
     automaticBrightnessEnabled = webServer.hasArg("autoLight");
 #endif
     displayRadiusKm = constrain(webServer.arg("radius").toFloat(), 1.0f, 100.0f);
@@ -6498,6 +6524,7 @@ bool applyWebSettings() {
 #if FLIGHTWALL_HAS_MATRIX
     preferences.putBool("bootIp", bootShowIp.load(std::memory_order_relaxed));
     preferences.putBool("matrixNarrow", matrixReducedWidth.load(std::memory_order_relaxed));
+    preferences.putBool("matrixRotate", matrixRotation180.load(std::memory_order_relaxed));
     preferences.putBool("autoLight", automaticBrightnessEnabled);
     preferences.putUChar("brightness", manualBrightnessIndex);
     preferences.putFloat("lowLux", lowLuxThreshold);
@@ -7213,6 +7240,8 @@ void handleStatusApi() {
   json += ",\"bme280_available\":";
   json += String(environmentSensorAvailable ? "true" : "false");
 #if FLIGHTWALL_HAS_MATRIX
+  json += ",\"matrix_rotation_180\":";
+  json += matrixRotation180.load(std::memory_order_relaxed) ? "true" : "false";
   json += ",\"matrix_rain_enabled\":";
   json += matrixRainEnabled.load(std::memory_order_relaxed) ? "true" : "false";
 #endif
@@ -8957,6 +8986,7 @@ void setup() {
   brightnessIndex = manualBrightnessIndex;
 #if FLIGHTWALL_HAS_MATRIX
   bootShowIp.store(preferences.getBool("bootIp", true), std::memory_order_relaxed);
+  matrixRotation180.store(preferences.getBool("matrixRotate", false), std::memory_order_relaxed);
 #endif
   matrixReducedWidth.store(preferences.getBool("matrixNarrow", false), std::memory_order_relaxed);
   automaticBrightnessEnabled = preferences.getBool("autoLight", true);

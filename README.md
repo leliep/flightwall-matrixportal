@@ -61,7 +61,7 @@ unterschiedlichen Firmwareimages und WLAN-Rückfallmodus weiter unten.
 
 | Merkmal | Stand |
 |---|---|
-| Firmware | `3.6.1-dual-target.78` |
+| Firmware | `3.6.1-dual-target.79` |
 | Controller | Adafruit MatrixPortal S3 oder ESP32-S3 DevKitC-1 N16R8 |
 | Anzeige Matrixcontroller | 2 × 64×32 HUB75 (128×32 Pixel) oder eigener 128×64-Build, optional 125 nutzbare Spalten, und Web-Display |
 | Anzeige Headless-Controller | responsives Web-Display |
@@ -1097,6 +1097,7 @@ BME280 und BH1750 werden automatisch erkannt; ihre I²C-Adressen werden nicht
 | Nachtruhe / Nachtabsenkung | Ein / aus; Anfang und Ende als Uhrzeit, auch über Mitternacht; gleiche Zeiten deaktivieren die Absenkung | Beide |
 | IP-Adresse beim Start anzeigen | Ein / aus; standardmäßig ein, Version und Standort bleiben Teil der Startanzeige | Matrix |
 | 128×64-Anordnung | Vollbildseiten mit wechselndem Radar (Standard) oder bisherige geteilte Ansicht; nur beim 128×64-Build | Matrix 128×64 |
+| Matrix um 180° drehen | Ein / aus, standardmäßig aus; dreht alle physischen Anzeigen ohne Zusatzpuffer | Beide Matrixgrößen |
 | Defekte rechte Spalten ausblenden | 125 statt 128 nutzbare Pixel; Inhalte werden entsprechend angeordnet | Matrix |
 | Sanfte Übergänge | Ein / aus | Matrix |
 | Anzeigeseiten | Jede der acht normalen Matrixseiten einzeln aktivieren oder deaktivieren | Matrix |
@@ -1150,12 +1151,24 @@ von Status und Konfiguration. Beim Öffnen der Konfiguration wird das aktuelle
 Callsign als Routentest-Vorgabe verwendet; ohne Callsign gilt `DLH123`. Eigene
 Eingaben bleiben bis zum erneuten Laden der Seite erhalten.
 
+Unter **Matrixausrichtung → Matrix um 180° drehen** kann ab `.79` die gesamte
+physische Ausgabe für umgedrehte Montage gedreht werden, standardmäßig aus.
+Das gilt für beide Matrixgrößen und alle Seiten einschließlich Radar, Wetter,
+Matrix-Regen, Betriebs-Pixel, Start-, Einrichtungs-, Test- und Systemanzeigen.
+Die logischen Zeichenkoordinaten bleiben erhalten; ein Zusatzpuffer ist nicht
+nötig. Die Webanzeige und Blickrichtungsberechnung ändern sich nicht.
+`matrix_rotation_180` wird im NVS gespeichert sowie in Status-API und Sicherung
+geführt. Alte Sicherungen ohne das Feld erhalten die vorhandene Auswahl.
+Die 125-Pixel-Option spart weiterhin dieselben drei physischen Panelspalten aus;
+nach umgedrehter Montage liegen diese aus Betrachtersicht links. Der nutzbare
+Bereich wird innerhalb seiner 125 Spalten gedreht, ohne Inhalte abzuschneiden.
+
 Bei beschädigten rechten Panelspalten lässt sich unter **Matrixbreite** die
 Option **Defekte rechte Spalten ausblenden (125 Pixel)** einschalten. Sie ist
 standardmäßig aus. Texte, Scrollwege, Radar und Zentrierungen verwenden dann
 125 Pixel; die drei rechten physischen Spalten erhalten bei jeder Bildausgabe
 schwarze Daten, einschließlich Displaytest und Übergängen. Das Panel bleibt
-physisch 128×32, die Webanzeige unverändert. Die Einstellung wird gespeichert,
+physisch 128×32 beziehungsweise 128×64, die Webanzeige unverändert. Die Einstellung wird gespeichert,
 bei OTA erhalten und als `matrix_reduced_width` gesichert. Alte Sicherungen ohne
 dieses Feld behalten die Einstellung bei. Der Headless-Build bietet sie nicht an.
 Ein Hardwarefehler, der auch bei schwarzen Bilddaten leuchtet, lässt sich so
