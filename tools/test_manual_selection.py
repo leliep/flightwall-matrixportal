@@ -11,6 +11,7 @@ code=r'''
 #include <Arduino.h>
 #include "ManualAircraftSelection.hpp"
 #include <vector>
+#include <atomic>
 #include <cassert>
 #include <cstdlib>
 #include <cctype>
@@ -26,9 +27,10 @@ struct Server {String id;bool has=true;int code=0;
 }webServer;
 int flightMutex=1;constexpr int pdTRUE=1;int pdMS_TO_TICKS(int v){return v;}
 int xSemaphoreTake(int,int){return pdTRUE;}void xSemaphoreGive(int){}
-struct Point{uint64_t identity;};Point networkRadarPoints[2]={{0x123456789abcdef1ULL},{2}};
+std::atomic<bool>radarHideGround{false};constexpr uint8_t RADAR_POINT_GROUND=8;
+struct Point{uint64_t identity;uint8_t flags;};Point networkRadarPoints[2]={{0x123456789abcdef1ULL,0},{2,0}};
 size_t networkRadarPointCount=2;uint32_t networkLastSuccessfulPoll=1;
-'''+handler+r'''
+'''+s[s.index('bool radarGroundVisible(bool onGround) {'):s.index('\n}\n',s.index('bool radarGroundVisible(bool onGround) {'))+3]+handler+r'''
 int main(){
  ManualAircraftSelection state;std::vector<Candidate> points={{1,true},{2,true}};
  assert(!state.identity(0));state.select(1,0);assert(state.remainingMs(0)==60000);
@@ -47,6 +49,9 @@ int main(){
   webServer.id=id;handleRadarSelection();assert(webServer.code==400 && revision==0);
  }
  webServer.id="0000000000000003";handleRadarSelection();assert(webServer.code==409 && revision==0);
+ webServer.id="123456789abcdef1";networkRadarPoints[0].flags=RADAR_POINT_GROUND;radarHideGround=true;
+ handleRadarSelection();assert(webServer.code==409&&revision==0);
+ radarHideGround=false;
  webServer.id="123456789abcdef1";handleRadarSelection();assert(webServer.code==200 && revision==1);
  assert(manualAircraftSelection.identity(clockMs)==0x123456789abcdef1ULL);
  clockMs=16002;handleRadarSelection();assert(webServer.code==409 && revision==1); // stale radar

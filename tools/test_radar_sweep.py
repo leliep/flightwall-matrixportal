@@ -29,6 +29,7 @@ code=r'''
 #include <cmath>
 #include <algorithm>
 #include <map>
+#include <vector>
 #include <string>
 #include <iostream>
 using std::min;using std::max;using std::isfinite;
@@ -38,7 +39,7 @@ constexpr float PI=3.14159265358979323846F;
 constexpr int16_t MATRIX_WIDTH=128,RADAR_CENTER_Y=15,RADAR_RADIUS_PIXELS=15;
 constexpr uint8_t RADAR_RADIUS_DOT_COUNT=32;
 constexpr uint32_t RADAR_SWEEP_SESSION_GAP_MS=750,IDLE_BLINK_HALF_PERIOD_MS=500;
-constexpr uint8_t RADAR_POINT_SELECTED=1,RADAR_POINT_SPECIAL=2,RADAR_POINT_EMERGENCY=4,RADAR_POINT_GROUND=8;
+constexpr uint8_t RADAR_POINT_SELECTED=1,RADAR_POINT_SPECIAL=2,RADAR_POINT_EMERGENCY=4,RADAR_POINT_GROUND=8,RADAR_POINT_OUTSIDE_RADIUS=16;
 uint16_t red=0xf800,yellow=0xffe0,violet=0xf81f,orange=0xfd20,cyan=0x07ff,blue=0x001f,white=0xffff,green=0x07e0,idleErrorPixel=0x1234;
 int16_t radarCenterX();
 int16_t radarDrawOffsetY=0;bool radarFullHeight=false;
@@ -47,6 +48,7 @@ bool largeFullPagesEnabled(){return fullPageMode;}
 bool aircraftIsInsideDisplayRadius(){return insideDisplayRadius;}
 int width=128;int16_t matrixLayoutWidth(){return width;}
 float displayRadiusKm=15,viewHeading=0;
+std::atomic<bool>radarHideGround{false};
 uint8_t radarSweepIntervalSeconds=5;std::atomic<bool>radarSweepLine{false};std::atomic<uint16_t>radarSweepDurationMs{800};
 uint32_t radarSweepStarted=0,radarSweepLastDraw=0,clockMs=1000;
 uint32_t millis(){return clockMs;}
@@ -67,7 +69,7 @@ struct Display{
 RadarTrailStorage storage;RadarTrailStorage *radarTrailStorage=&storage;
 '''+point+r'''
 RadarPoint radarPoints[64];size_t radarPointCount=0;
-'''+''.join(function(f) for f in ['bool radarCollectionPass(uint8_t pass, bool selected, bool relevant, bool addedRowsOnly)', 'int16_t radarDisplayX(int16_t x)', 'int16_t radarDisplayY(int16_t y)', 'void drawRadarPixel(int16_t x, int16_t y, uint16_t color)', 'uint16_t radarPointColor(const RadarPoint &point)','int16_t radarCenterX()', 'void drawRadarRing()','bool radarPointCoordinates(float distanceKm, float bearing,\n                           int16_t &x, int16_t &y, int16_t width = MATRIX_WIDTH, bool fullViewport = false)','void drawRadarPage()', 'void drawPersistentRadar()'])+r'''
+'''+''.join(function(f) for f in ['bool radarGroundVisible(bool onGround)', 'bool radarCollectionPass(uint8_t pass, bool selected, bool relevant, bool addedRowsOnly)', 'int16_t radarDisplayX(int16_t x)', 'int16_t radarDisplayY(int16_t y)', 'void drawRadarPixel(int16_t x, int16_t y, uint16_t color)', 'uint16_t radarPointColor(const RadarPoint &point)','int16_t radarCenterX()', 'void drawRadarRing()','bool radarPointCoordinates(float distanceKm, float bearing,\n                           int16_t &x, int16_t &y, int16_t width = MATRIX_WIDTH, bool fullViewport = false)','void drawRadarPage()', 'void drawPersistentRadar()'])+r'''
 void setTransitionPercent(uint8_t percent){transitionPercent=percent;}
 struct Prefs{
  std::map<std::string,bool>bools;std::map<std::string,int>ints;
@@ -213,9 +215,40 @@ int main(){
  std::cout<<"Radar sweep: dot/beam, cardinal endpoints, off/timing/rollover, 125/128, target/trail priority, shared form/save/backup/restore passed\n";
 }
 '''
+a=s.index('    // Preserve the selected target and all selection-relevant traffic before')
+collection=s[a:s.index('    networkLastSuccessfulPoll = millis();',a)]
+collector=r'''
+struct GroundAircraft {uint64_t id=1;bool onGround=false,hasPosition=true,emergency=false,sportAircraft=false;float distanceKm=4,bearing=90;String hex="abc",registration,flight="TEST";std::vector<String>specialTypes;};
+using Aircraft=GroundAircraft;constexpr size_t RADAR_POINT_LIMIT=64;
+uint64_t aircraftIdentity(const GroundAircraft&a){return a.id;}
+struct {std::vector<GroundAircraft>candidates;}result;
+bool hideSportAircraft=false,radarTrailsEnabled=true;
+RadarPoint networkRadarPoints[64];size_t networkRadarPointCount=0;
+void collectGroundFixture(uint64_t selectedIdentity){uint32_t trailNow=millis();networkRadarPointCount=0;
+'''+collection+'}\n'
+code=code.replace('int main(){',collector+'int main(){',1)
 web_function = 'String exportWebRadar(){String json="[";auto*webRadarPoints=radarPoints;size_t webRadarPointCount=radarPointCount;bool radarTrailsEnabled=true;\n'+web_fragment+'json+=\']\';return json;}\n'
 code=code.replace('int main(){',web_function+'int main(){',1)
 code=code.replace(' std::cout<<"Radar sweep:',r'''
+ // Output hides all ground targets and their trails, including selected,
+ // special and emergency targets; air targets retain their existing priority.
+ radarFullHeight=false;radarDrawOffsetY=0;radarSweepIntervalSeconds=0;width=128;
+ radarPointCount=1;radarPoints[0].distanceKm=4;radarPoints[0].bearing=90;
+ storage.consumer[0].trailCount=1;storage.consumer[0].trail[0].x=71;storage.consumer[0].trail[0].y=15;storage.consumer[0].trail[0].time=10000;
+ for(int flags=0;flags<16;++flags)for(bool hide:{false,true}){
+  radarPoints[0].flags=flags;radarHideGround=hide;draw(10000);
+  const bool visible=!hide||!(flags&RADAR_POINT_GROUND);
+  assert((matrix.pixels[15][68]!=0)==visible);
+  assert((matrix.pixels[15][71]!=0)==visible);
+ }
+ // Ground candidates must not consume the 64 radar places before filtering.
+ result.candidates.clear();
+ for(uint64_t i=1;i<=80;++i){GroundAircraft a;a.id=i;a.onGround=true;a.emergency=true;a.specialTypes.push_back("special");result.candidates.push_back(a);}
+ for(uint64_t i=81;i<=85;++i){GroundAircraft a;a.id=i;result.candidates.push_back(a);}
+ radarHideGround=false;collectGroundFixture(1);assert(networkRadarPointCount==64);
+ radarHideGround=true;collectGroundFixture(1);assert(networkRadarPointCount==5);
+ for(size_t i=0;i<networkRadarPointCount;++i)assert(networkRadarPoints[i].identity>=81&&!(networkRadarPoints[i].flags&RADAR_POINT_GROUND));
+ radarHideGround=false;
  // The actual API loop keeps its old 32-row window and valid JSON after filtering.
  radarPointCount=3;clockMs=10000;
  radarPoints[0].distanceKm=20;radarPoints[0].bearing=0;
@@ -227,6 +260,14 @@ code=code.replace(' std::cout<<"Radar sweep:',r'''
  JsonDocument exported;assert(!deserializeJson(exported,exportWebRadar().c_str()));
  assert(exported.size()==1&&exported[0][3].size()==1&&exported[0][3][0][1]==15);
  radarPoints[1].distanceKm=20;assert(!deserializeJson(exported,exportWebRadar().c_str()));assert(exported.size()==0);
+ radarPointCount=3;
+ for(int i=0;i<3;++i){radarPoints[i].distanceKm=4+i;radarPoints[i].bearing=90;radarPoints[i].flags=i==1?0:RADAR_POINT_GROUND;}
+ radarHideGround=false;assert(!deserializeJson(exported,exportWebRadar().c_str()));assert(exported.size()==3);
+ radarHideGround=true;assert(!deserializeJson(exported,exportWebRadar().c_str()));assert(exported.size()==1&&exported[0][2]==0);
+ radarPoints[1].flags=RADAR_POINT_GROUND|RADAR_POINT_SELECTED|RADAR_POINT_EMERGENCY;
+ assert(!deserializeJson(exported,exportWebRadar().c_str()));assert(exported.size()==0);
+ radarHideGround=false;assert(!deserializeJson(exported,exportWebRadar().c_str()));assert(exported.size()==3);
+
  std::cout<<"Radar sweep:''',1)
 with tempfile.TemporaryDirectory(prefix='flightwall-radar-sweep-') as d:
  p=Path(d);(p/'test.cpp').write_text(code)

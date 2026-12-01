@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.6.1-dual-target.80 – 2026-12-01
+
+- Option „Bodenverkehr im Radar ausblenden“ für Matrix- und Webradar aller
+  Varianten, standardmäßig aus; Bodenziele einschließlich Spuren ausgeblendet
+- Filter vor Radarplatzvergabe sowie bei Ausgabe/Anklicken; Flugauswahl,
+  Notfallseite und Journale unverändert, Spurhistorie bei Filterwechsel erneuert
+- Gespeicherte Checkbox, Status-/Display-API und kompatible Wiederherstellung
+- Airlinecodes HUF (Hungarian Airforce) und FBL (Fly Erbil) recherchiert und ergänzt
+
 ## 3.6.1-dual-target.79 – 2026-12-01
 
 - Optionale gespeicherte 180°-Drehung für beide Matrixgrößen, standardmäßig aus

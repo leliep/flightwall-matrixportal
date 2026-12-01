@@ -84,8 +84,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.79";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-01 optional physical matrix rotation";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.80";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-01 optional radar ground traffic filter";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -275,6 +275,7 @@ size_t radarPointCount = 0;
 size_t networkRadarPointCount = 0;
 RadarTrailStorage *radarTrailStorage = nullptr;
 bool radarTrailsEnabled = true;
+std::atomic<bool> radarHideGround{false};
 // A separate display-core copy avoids reading configuration during rendering.
 bool displayedRadarTrailsEnabled = true;
 
@@ -2176,6 +2177,10 @@ void drawCompactClimateDisplay(bool bmeAvailable, bool mqttAvailable) {
 }
 
 
+bool radarGroundVisible(bool onGround) {
+  return !radarHideGround.load(std::memory_order_relaxed) || !onGround;
+}
+
 uint16_t radarPointColor(const RadarPoint &point) {
   if (point.flags & RADAR_POINT_EMERGENCY) return red;
   if (point.flags & RADAR_POINT_SELECTED) return yellow;
@@ -2308,6 +2313,7 @@ void drawRadarPage() {
     const uint32_t now = millis();
     for (size_t i = 0; i < radarPointCount; ++i) {
       const RadarPoint &point = radarPoints[i];
+      if (!radarGroundVisible(point.flags & RADAR_POINT_GROUND)) continue;
       const uint16_t base = radarPointColor(point);
       const auto &trail = radarTrailStorage->consumer[i];
       for (uint8_t j = 0; j < trail.trailCount; ++j) {
@@ -2342,6 +2348,7 @@ void drawRadarPage() {
   for (uint8_t pass = 0; pass < 2; ++pass) {
     for (size_t index = 0; index < radarPointCount; ++index) {
       const RadarPoint &point = radarPoints[index];
+      if (!radarGroundVisible(point.flags & RADAR_POINT_GROUND)) continue;
       const bool selectedPoint = point.flags & RADAR_POINT_SELECTED;
       if (selectedPoint != (pass == 1)) continue;
       if ((point.flags & RADAR_POINT_EMERGENCY) && !blinkOn) continue;
@@ -4134,19 +4141,21 @@ bool fetchLocalFlight() {
 
   static double trailLatitude = NAN, trailLongitude = NAN;
   static float trailRadius = NAN, trailHeading = NAN;
-  static bool trailSport = false, trailAltitude = false;
+  static bool trailSport = false, trailAltitude = false, trailHideGround = false;
   static int trailMaxAltitude = 0;
   static uint8_t trailSource = 255;
   if (!radarTrailsEnabled || trailLatitude != siteLatitude ||
       trailLongitude != siteLongitude || trailRadius != displayRadiusKm ||
       trailHeading != viewHeading || trailSport != hideSportAircraft ||
       trailAltitude != altitudeFilterEnabled || trailMaxAltitude != maximumAltitudeFt ||
-      trailSource != successfulSource) {
+      trailSource != successfulSource ||
+      trailHideGround != radarHideGround.load(std::memory_order_relaxed)) {
     if (radarTrailStorage) radarTrailStorage->tracker.clear();
     trailLatitude = siteLatitude; trailLongitude = siteLongitude;
     trailRadius = displayRadiusKm; trailHeading = viewHeading;
     trailSport = hideSportAircraft; trailAltitude = altitudeFilterEnabled;
     trailMaxAltitude = maximumAltitudeFt; trailSource = successfulSource;
+    trailHideGround = radarHideGround.load(std::memory_order_relaxed);
   }
   const uint32_t trailNow = millis();
   if (xSemaphoreTake(flightMutex, pdMS_TO_TICKS(100)) == pdTRUE) {
@@ -4159,6 +4168,7 @@ bool fetchLocalFlight() {
     constexpr bool extendedRadarViewport = FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64;
     for (uint8_t pass = 0; pass < (extendedRadarViewport ? 4 : 3); ++pass) {
       for (const Aircraft &candidate : result.candidates) {
+        if (!radarGroundVisible(candidate.onGround)) continue;
         if (!candidate.hasPosition ||
             networkRadarPointCount >= RADAR_POINT_LIMIT) continue;
         const bool isSelected = selectedIdentity &&
@@ -4531,6 +4541,7 @@ PsramBuffer configurationJson() {
   settings["site_longitude"] = siteLongitude;
   settings["view_heading"] = viewHeading;
   settings["radar_trails_enabled"] = radarTrailsEnabled;
+  settings["radar_hide_ground"] = radarHideGround.load(std::memory_order_relaxed);
   settings["radar_sweep_interval_seconds"] = radarSweepIntervalSeconds;
   settings["radar_sweep_duration_ms"] = radarSweepDurationMs.load(std::memory_order_relaxed);
   settings["radar_sweep_style"] = RadarSweep::styleName(radarSweepLine.load(std::memory_order_relaxed));
@@ -4607,6 +4618,9 @@ void handleConfigurationRestore() {
     return;
   }
   JsonObjectConst s = document["settings"].as<JsonObjectConst>();
+  if (!s["radar_hide_ground"].isUnbound() && !s["radar_hide_ground"].is<bool>()) {
+    webServer.send(400, "text/plain", "Invalid radar ground filter setting"); return;
+  }
 #if FLIGHTWALL_HAS_MATRIX
   if (!s["matrix_rain_enabled"].isUnbound() && !s["matrix_rain_enabled"].is<bool>()) {
     webServer.send(400, "text/plain", "Invalid Matrix rain setting"); return;
@@ -4713,6 +4727,7 @@ void handleConfigurationRestore() {
   preferences.putFloat("observerElevM", restoredSite["elevation_m"].as<float>());
   preferences.putFloat("heading", restoredSite["view_heading"].as<float>());
   putBool("radarTrails", "radar_trails_enabled");
+  putBool("radarHideGnd", "radar_hide_ground");
   if (!s["radar_sweep_interval_seconds"].isNull()) preferences.putUChar("radarSweepSec", constrain(s["radar_sweep_interval_seconds"].as<int>(), 0, 10));
   if (hasSweepStyle) preferences.putBool("radarSweepLine", restoredSweepLine);
   if (!s["radar_sweep_duration_ms"].isNull()) preferences.putUShort("radarSweepMs", RadarSweep::duration(s["radar_sweep_duration_ms"].as<int>()));
@@ -5477,6 +5492,11 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += F("<fieldset><legend>Radar</legend><label class='check'><input type='checkbox' name='radarTrails' value='1'");
   html += checked(radarTrailsEnabled);
   html += F("> Radarspuren (60 Sekunden)</label>");
+  html += "<label class='check'><input type='checkbox' name='radarHideGround' value='1'";
+  html += checked(radarHideGround.load(std::memory_order_relaxed));
+  html += "> " + String(uiText("Bodenverkehr im Radar ausblenden", "Hide ground traffic in radar")) + "</label><p class='muted'>" +
+      String(uiText("Blendet Bodenziele samt Spuren im Matrix- und Webradar aus, auch ausgewählte und besondere Ziele. Nur das Radar wird gefiltert; Flugzeugauswahl, Journale und Notfallanzeige bleiben unverändert.",
+      "Hides ground targets and their trails in the matrix and web radar, including selected and special targets. Only radar is filtered; aircraft selection, journals and emergency display are unchanged.")) + "</p>";
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
   html += "<label>" + String(uiText("128×64-Anordnung", "128×64 layout")) + "<select name='matrixLayout'>";
   for (uint8_t layout = 0; layout <= LargeMatrixLayout::Full; ++layout) {
@@ -6404,6 +6424,7 @@ bool applyWebSettings() {
     radarSweepStarted = 0;
     radarSweepLastDraw = 0;
     radarTrailsEnabled = webServer.hasArg("radarTrails");
+    radarHideGround.store(webServer.hasArg("radarHideGround"), std::memory_order_relaxed);
     // Saving configuration starts a fresh trail, including source URL edits.
     if (radarTrailStorage) radarTrailStorage->tracker.clear();
     if (xSemaphoreTake(flightMutex, pdMS_TO_TICKS(100)) == pdTRUE) {
@@ -6549,6 +6570,7 @@ bool applyWebSettings() {
     preferences.putUChar("idleRadar", requestedIdleRadar);
 #endif
     preferences.putBool("radarTrails", radarTrailsEnabled);
+    preferences.putBool("radarHideGnd", radarHideGround.load(std::memory_order_relaxed));
     preferences.putUChar("radarSweepSec", radarSweepIntervalSeconds);
     preferences.putBool("radarSweepLine", radarSweepLine.load(std::memory_order_relaxed));
     preferences.putUShort("radarSweepMs", radarSweepDurationMs.load(std::memory_order_relaxed));
@@ -7036,7 +7058,8 @@ void handleRadarSelection() {
   if (xSemaphoreTake(flightMutex, pdMS_TO_TICKS(100)) == pdTRUE) {
     if (networkLastSuccessfulPoll && uint32_t(millis() - networkLastSuccessfulPoll) <= 15000U)
       for (size_t i = 0; i < networkRadarPointCount; ++i)
-        if (networkRadarPoints[i].identity == identity) { found = true; break; }
+        if (networkRadarPoints[i].identity == identity &&
+            radarGroundVisible(networkRadarPoints[i].flags & RADAR_POINT_GROUND)) { found = true; break; }
     xSemaphoreGive(flightMutex);
   }
   if (!found) { webServer.send(409, "application/json", "{\"ok\":false}"); return; }
@@ -7093,12 +7116,14 @@ void handleDisplayApi() {
     json += String(pageDurationMs[page]);
   }
   json += PsramBuffer("],\"radar_trails_enabled\":") + String(radarTrailsEnabled ? "true" : "false") +
+          ",\"radar_hide_ground\":" + String(radarHideGround.load(std::memory_order_relaxed) ? "true" : "false") +
           ",\"radar_trails_available\":" + String(radarTrailStorage ? "true" : "false") +
           ",\"radar\":{\"radius_km\":" + String(displayRadiusKm, 1) +
           ",\"view_heading\":" + String(viewHeading, 1) +
           ",\"points\":[";
   bool firstRadarPoint = true;
   for (size_t index = 0; index < webRadarPointCount; ++index) {
+    if (!radarGroundVisible(webRadarPoints[index].flags & RADAR_POINT_GROUND)) continue;
     int16_t webX = 0, webY = 0;
     if (!radarPointCoordinates(webRadarPoints[index].distanceKm,
                               webRadarPoints[index].bearing, webX, webY)) continue;
@@ -7462,6 +7487,8 @@ void handleStatusApi() {
   json += String(lastReceivedAircraft);
   json += ",\"candidate_aircraft\":";
   json += String(lastCandidateAircraft);
+  json += ",\"radar_hide_ground\":";
+  json += radarHideGround.load(std::memory_order_relaxed) ? "true" : "false";
   json += ",\"radar_trails_enabled\":";
   json += String(radarTrailsEnabled ? "true" : "false");
   json += ",\"radar_trails_available\":";
@@ -9060,6 +9087,7 @@ void setup() {
   routesEnabled = preferences.getBool("routesOn", true);
   adsbDbFallbackEnabled = preferences.getBool("routeFallback", true);
   radarTrailsEnabled = preferences.getBool("radarTrails", true);
+  radarHideGround.store(preferences.getBool("radarHideGnd", false), std::memory_order_relaxed);
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
   matrixLargeLayout.store(LargeMatrixLayout::valid(preferences.getUChar("largeLayout", LargeMatrixLayout::Full)), std::memory_order_relaxed);
   matrixIdleRadar.store(RadarIdle::valid(preferences.getUChar("idleRadar", RadarIdle::Lower)), std::memory_order_relaxed);

@@ -145,6 +145,15 @@ int main(){
  request["settings"]["matrix_rotation_180"]=false;post();assert(webServer.status==200&&preferences.numbers["matrixRotate"]==0);
  request["settings"].remove("matrix_rotation_180");
 #endif
+ // Shared radar filter is restored on matrix and headless, preserving old backups.
+ request["settings"]["radar_hide_ground"]=true;post();assert(webServer.status==200&&preferences.numbers["radarHideGnd"]==1);
+ request["settings"].remove("radar_hide_ground");post();assert(webServer.status==200&&preferences.numbers["radarHideGnd"]==1);
+ const int groundWrites=preferences.writes;manualRebootAt=0;
+ request["settings"]["radar_hide_ground"]="true";post();assert(webServer.status==400&&preferences.writes==groundWrites&&!manualRebootAt);
+ request["settings"]["radar_hide_ground"]=0;post();assert(webServer.status==400&&preferences.writes==groundWrites);
+ request["settings"]["radar_hide_ground"]=nullptr;post();assert(webServer.status==400&&preferences.writes==groundWrites);
+ request["settings"]["radar_hide_ground"]=false;post();assert(webServer.status==200&&preferences.numbers["radarHideGnd"]==0);
+ request["settings"].remove("radar_hide_ground");
  // New MQTT configuration is validated before any write; older backups retain it.
  request["settings"]["mqtt_temperature_topic"]="zons/weather/outTemp_C";
  request["settings"]["mqtt_weather_elevation_m"]=40;

@@ -61,7 +61,7 @@ unterschiedlichen Firmwareimages und WLAN-Rückfallmodus weiter unten.
 
 | Merkmal | Stand |
 |---|---|
-| Firmware | `3.6.1-dual-target.79` |
+| Firmware | `3.6.1-dual-target.80` |
 | Controller | Adafruit MatrixPortal S3 oder ESP32-S3 DevKitC-1 N16R8 |
 | Anzeige Matrixcontroller | 2 × 64×32 HUB75 (128×32 Pixel) oder eigener 128×64-Build, optional 125 nutzbare Spalten, und Web-Display |
 | Anzeige Headless-Controller | responsives Web-Display |
@@ -723,6 +723,18 @@ ohne das jeweilige neue Feld behalten eine vorhandene Auswahl beziehungsweise
 Dauer bei; frisch eingerichtete Controller verwenden den Punkt. Status- und Display-API
 liefern alle drei Werte. Die Matrix-Webanzeige erhält weiterhin kein zusätzliches Radar.
 
+Unter **Radar → Bodenverkehr im Radar ausblenden** lassen sich ab `.80`
+Bodenziele einschließlich ihrer Spuren auf beiden Matrixgrößen und im Webradar
+aller Varianten ausblenden. Die Option ist standardmäßig aus und verwendet den
+von der ADS-B-Verarbeitung erkannten Bodenstatus, keine pauschale Höhengrenze.
+Auch ausgewählte oder besondere Bodenziele verschwinden aus dem Radar;
+Flugzeugauswahl, Notfallseite, Statistiken und Journale bleiben unverändert.
+Ausgeblendete Ziele lassen sich im Webradar nicht neu anklicken. Beim Wechsel
+der Filteroption wird mit der nächsten erfolgreichen Datenverarbeitung die
+Spurhistorie zurückgesetzt. Gespeichert als `radar_hide_ground`, im NVS sowie
+Status-/Display-API und Konfigurationssicherung; ältere Sicherungen erhalten die
+bestehende Auswahl. Die Datenquelle spielt für den Filter keine Rolle.
+
 Radarspuren zeigen auf Matrix und Webradar beider Varianten die beobachteten Positionen
 der letzten 60 Sekunden als einzelne, mit dem Alter dunkler werdende Punkte.
 Sie sind standardmäßig aktiv und unter **Radar → Radarspuren (60 Sekunden)**
@@ -1043,6 +1055,7 @@ Auch `0°` Blickrichtung und `0 m` Höhe sind gültig; ein leeres Zahlenfeld ist
 
 | Option | Auswahl / Eingabe | Variante |
 |---|---|---|
+| Bodenverkehr im Radar ausblenden | Ein / aus, standardmäßig aus; verbirgt Bodenziele und ihre Spuren nur im Radar | Alle Varianten |
 | Radarspuren | Ein / aus; beobachtete Positionen der letzten 60 Sekunden | Beide |
 | Radar-Umlauf | Punkt oder Strich | Beide |
 | Umlaufintervall | Aus (`0`) oder 1–10 Sekunden zwischen Umlaufstarts | Beide |
