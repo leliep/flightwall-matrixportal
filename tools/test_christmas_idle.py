@@ -19,7 +19,25 @@ code=r'''
 #include <string>
 #include <cstdint>
 int main(int argc,char**argv){
- static_assert(sizeof(ChristmasIdle::Animation)<=16,"Tiny fixed state; no extra canvas");
+ static_assert(sizeof(ChristmasIdle::Animation)<=32,"Tiny fixed state; no extra canvas");
+ // Independent movement schedules and continuity across the 30-second sleigh loop.
+ for(int height:{32,64}) {
+  std::set<uint64_t> schedules;
+  for(unsigned i=0;i<32;++i){
+   uint64_t signature=0;
+   auto previous=ChristmasIdle::snowPosition(28000,128,height,i);
+   for(unsigned step=1;step<=64;++step){
+    auto next=ChristmasIdle::snowPosition(28000+step*50,128,height,i);
+    assert(next.fraction<1000);
+    assert((next.y-previous.y+height)%height<=1);
+    assert(next.x-previous.x>=-1&&next.x-previous.x<=1);
+    if(next.y!=previous.y)signature|=uint64_t(1)<<(step-1);
+    previous=next;
+   }
+   schedules.insert(signature);
+  }
+  assert(schedules.size()>=24);
+ }
  for(int height:{32,64})for(int width:{125,128}){
   ChristmasIdle::Animation a;
   std::array<uint16_t,128*64> frame{},previous{},initial{};
@@ -53,4 +71,4 @@ with tempfile.TemporaryDirectory(prefix='flightwall-christmas-') as d:
  args=[str(p/'test')]
  if len(sys.argv)>1:Path(sys.argv[1]).mkdir(parents=True,exist_ok=True);args.append(sys.argv[1])
  subprocess.run(args,check=True)
-print('Christmas: 32/64 rows, 125/128 columns, snow, twinkling tree, sleigh, bounds, rollover, interruption reset and fixed 12-byte state passed')
+print('Christmas: 32/64 rows, 125/128 columns, snow, twinkling tree, sleigh, bounds, rollover, interruption reset and small fixed state passed')

@@ -3,28 +3,53 @@
 
 // Draw directly into the existing matrix canvas. No heap, particles or extra frame.
 namespace ChristmasIdle {
+struct SnowPosition { int x, y; uint16_t fraction; };
+// Independent subpixel fall/drift phases. Snow is not tied to the sleigh's loop.
+inline SnowPosition snowPosition(uint64_t ms, int width, int height, unsigned index) {
+  const uint32_t seed = (index + 1U) * 2654435761U;
+  const unsigned speed = 2400U + seed % 4001U; // 2.4 .. 6.4 pixels per second.
+  const uint64_t y = ((seed >> 8) % unsigned(height * 1000) + ms * speed / 1000U)
+      % unsigned(height * 1000);
+  const unsigned period = 3800U + seed % 6101U;
+  const unsigned phase = unsigned((ms + (seed >> 4)) % period);
+  const int triangle = phase < period / 2U ? int(phase) : int(period - phase);
+  const int drift = (triangle * 4000 / int(period / 2U) - 2000);
+  const int xMilli = int((seed >> 8) % unsigned(width)) * 1000 + drift;
+  const int x = (xMilli + 2500) / 1000 - 2;
+  return {x, int(y / 1000U), uint16_t(y % 1000U)};
+}
+inline uint16_t snowColor(uint16_t color, unsigned weight) {
+  return uint16_t(((((color >> 11) & 31U) * weight / 1000U) << 11) |
+      ((((color >> 5) & 63U) * weight / 1000U) << 5) |
+      ((color & 31U) * weight / 1000U));
+}
 class Animation {
  public:
   void reset() { active_ = false; }
   template<class Pixel>
   void draw(uint32_t now, int width, int height, Pixel pixel) {
     if (width < 32 || height < 16) return;
-    if (!active_ || uint32_t(now - last_) > 500) phase_ = 0;
-    else phase_ = (phase_ + uint32_t(now - last_)) % 30000U;
+    if (!active_ || uint32_t(now - last_) > 500) {
+      phase_ = 0;
+      snowMs_ = 0;
+    } else {
+      const uint32_t elapsed = now - last_;
+      phase_ = (phase_ + elapsed) % 30000U;
+      snowMs_ += elapsed;
+    }
     last_ = now;
     active_ = true;
     const uint32_t tick = phase_ / 100U;
     auto dot = [&](int x, int y, uint16_t color) {
       if (x >= 0 && x < width && y >= 0 && y < height) pixel(x, y, color);
     };
-    // Sparse gently drifting snow; deterministic positions need no stored array.
+    // Two vertically blended pixels soften each independently timed step.
     const int flakes = height >= 64 ? 32 : 18;
     for (int i = 0; i < flakes; ++i) {
-      const uint32_t seed = uint32_t(i + 1) * 2654435761U;
-      const int drift = int((tick / 12U + i) % 3U) - 1;
-      const int x = int((seed >> 8) % uint32_t(width)) + drift;
-      const int y = int(((seed >> 17) + tick / (1U + unsigned(i % 3))) % uint32_t(height));
-      dot(x, y, i % 4 ? 0x528a : 0xad75);
+      const SnowPosition flake = snowPosition(snowMs_, width, height, unsigned(i));
+      const uint16_t color = i % 4 ? 0x8410 : 0xc618;
+      dot(flake.x, flake.y, snowColor(color, 1000U - flake.fraction));
+      dot(flake.x, (flake.y + 1) % height, snowColor(color, flake.fraction));
     }
     const int ground = height - 2;
     for (int x = 0; x < width; ++x) {
@@ -82,6 +107,7 @@ class Animation {
     }
   }
  private:
+  uint64_t snowMs_ = 0;
   uint32_t last_ = 0, phase_ = 0;
   bool active_ = false;
 };

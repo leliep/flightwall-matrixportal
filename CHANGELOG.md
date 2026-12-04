@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.6.1-dual-target.85 – 2026-12-04
+
+- Individuelle Fallgeschwindigkeiten, Startphasen und seitliche Drift für Schneeflocken
+- Subpixelpositionen mit weichen vertikalen Helligkeitsübergängen statt gemeinsamer Pixelsprünge
+- Schneebewegung unabhängig vom 30-Sekunden-Schlittenumlauf; weiterhin ohne Heap/Bildpuffer
+- Baum, Lichter, Schlitten und bestehende Einstellungen unverändert
+
 ## 3.6.1-dual-target.84 – 2026-12-04
 
 - Weihnachtsbaum bei beiden Matrixgrößen rechts am Goldenen Schnitt platziert
