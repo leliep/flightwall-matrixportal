@@ -63,7 +63,7 @@ unterschiedlichen Firmwareimages und WLAN-Rückfallmodus weiter unten.
 
 | Merkmal | Stand |
 |---|---|
-| Firmware | `3.6.1-dual-target.83` |
+| Firmware | `3.6.1-dual-target.84` |
 | Controller | Adafruit MatrixPortal S3 oder ESP32-S3 DevKitC-1 N16R8 |
 | Anzeige Matrixcontroller | 2 × 64×32 HUB75 (128×32 Pixel) oder eigener 128×64-Build, optional 125 nutzbare Spalten, und Web-Display |
 | Anzeige Headless-Controller | responsives Web-Display |
@@ -838,7 +838,9 @@ ohne dieses Feld erhalten die aktuelle Einstellung.
 
 Ab `.83` ist unter **Display → Weihnachts-Ruheanzeige** ein Weihnachtsbaum
 mit funkelnden farbigen Lichtern, fallendem Schnee und einem gelegentlich
-vorbeifliegenden Schlitten wählbar. Beide Matrixgrößen und 125 nutzbare
+vorbeifliegenden Schlitten wählbar. Ab `.84` steht der Baum rechts am Goldenen
+Schnitt: Achse bei x=79 für 128 und x=77 für 125 nutzbare Spalten. Größe und
+Höhe bleiben unverändert; links bleibt mehr freie Schneefläche. Beide Matrixgrößen und 125 nutzbare
 Spalten werden unterstützt. Die Option ist **standardmäßig aus**, wird als
 `christmas_idle_enabled` gespeichert und gehört zu Status-API sowie Sicherung.
 Alte Sicherungen ohne das Feld erhalten die vorhandene Einstellung.
@@ -1060,7 +1062,7 @@ Das Routentest-Feld wird beim Seitenaufruf mit dem aktuellen Callsign vorbelegt.
 
 ### Liste der Konfigurationsoptionen
 
-Stand: **`3.6.1-dual-target.83` · 4. Dezember 2026**. Die Tabellen beschreiben
+Stand: **`3.6.1-dual-target.84` · 4. Dezember 2026**. Die Tabellen beschreiben
 die Bedienung unter `/config`.
 **Beide** bedeutet Matrix- und Headless-Variante, **Matrix** nur den
 Matrixcontroller. Angegebene Grenzen und Schrittweiten entsprechen dem Formular.
@@ -1468,7 +1470,7 @@ bevorzugte Downloadweg. Der Release-Job veröffentlicht derzeit diese beiden
 Images. **Das 128×64-Image ist als eigenes Actions-Artefakt oder aus einem
 lokalen Build erhältlich; das 128×32-Release-Image ist dafür ungeeignet.**
 Ein Versionstag im Format `v<APP_VERSION>`, beispielsweise
-`v3.6.1-dual-target.83`, veröffentlicht nach erfolgreichem Build-Job
+`v3.6.1-dual-target.84`, veröffentlicht nach erfolgreichem Build-Job
 automatisch:
 
 - `flightwall-matrixportal-<VERSION>.bin`

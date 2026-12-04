@@ -30,7 +30,8 @@ int main(int argc,char**argv){
    render();if(n==0)initial=frame;
    changes+=frame!=previous;previous=frame;
    const int top=height==64?16:8;
-   assert(frame[(top-2)*128+width/2]); // Star stays visible.
+   const int treeX=(width*618+500)/1000;assert(treeX==(width==128?79:77));
+   assert(frame[(top-2)*128+((width*618+500)/1000)]); // Star stays visible.
    assert(frame[(height-1)*128]); // Snow-covered ground spans the panel.
    for(int y=0;y<height;++y)for(int x=width;x<128;++x)assert(frame[y*128+x]==0);
    for(int x=0;x<width;++x)sky+=frame[(height==64?6:2)*128+x]==0xf800;

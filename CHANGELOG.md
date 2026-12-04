@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.6.1-dual-target.84 – 2026-12-04
+
+- Weihnachtsbaum bei beiden Matrixgrößen rechts am Goldenen Schnitt platziert
+- Achse x=79 bei 128 und x=77 bei 125 nutzbaren Spalten; Größe und Höhe unverändert
+- Aktivierungszustand und alle bestehenden Einstellungen bleiben erhalten
+
 ## 3.6.1-dual-target.83 – 2026-12-04
 
 - Optionale Weihnachts-Ruheanzeige für 128×32 und 128×64, standardmäßig aus

@@ -31,7 +31,8 @@ class Animation {
       dot(x, ground, 0x632c);
       dot(x, ground + 1, 0x94b2);
     }
-    const int cx = width / 2;
+    // Golden-section placement, rounded to the nearest pixel (128 -> 79, 125 -> 77).
+    const int cx = (width * 618 + 500) / 1000;
     const int top = height >= 64 ? 16 : 8;
     const int treeHeight = height >= 64 ? 40 : 19;
     const int base = top + treeHeight;
