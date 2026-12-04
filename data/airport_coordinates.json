@@ -294,6 +294,11 @@
     "longitude": 100.747002,
     "elevation_ft": 5
   },
+  "BLE": {
+    "latitude": 60.422001,
+    "longitude": 15.5152,
+    "elevation_ft": 503
+  },
   "BLL": {
     "latitude": 55.740335,
     "longitude": 9.157019,

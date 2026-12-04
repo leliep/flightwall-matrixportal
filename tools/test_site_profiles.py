@@ -154,6 +154,16 @@ int main(){
  request["settings"]["brightness_buttons_enabled"]=true;post();assert(webServer.status==200&&preferences.numbers["brightButtons"]==1);
  request["settings"].remove("brightness_buttons_enabled");
 #endif
+#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
+ request["settings"]["radar_idle_enabled"]=false;post();assert(webServer.status==200&&preferences.numbers["radarIdle"]==0);
+ request["settings"].remove("radar_idle_enabled");post();assert(webServer.status==200&&preferences.numbers["radarIdle"]==0);
+ const int idleWrites=preferences.writes;manualRebootAt=0;
+ request["settings"]["radar_idle_enabled"]="false";post();assert(webServer.status==400&&preferences.writes==idleWrites&&!manualRebootAt);
+ request["settings"]["radar_idle_enabled"]=nullptr;post();assert(webServer.status==400&&preferences.writes==idleWrites);
+ request["settings"]["radar_idle_enabled"]=0;post();assert(webServer.status==400&&preferences.writes==idleWrites);
+ request["settings"]["radar_idle_enabled"]=true;post();assert(webServer.status==200&&preferences.numbers["radarIdle"]==1);
+ request["settings"].remove("radar_idle_enabled");
+#endif
  // Shared radar filter is restored on matrix and headless, preserving old backups.
  request["settings"]["radar_hide_ground"]=true;post();assert(webServer.status==200&&preferences.numbers["radarHideGnd"]==1);
  request["settings"].remove("radar_hide_ground");post();assert(webServer.status==200&&preferences.numbers["radarHideGnd"]==1);

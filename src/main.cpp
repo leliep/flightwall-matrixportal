@@ -85,8 +85,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.81";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-04 optional brightness buttons";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.82";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-04 independent 32-row idle radar";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -766,6 +766,9 @@ String customPageText;
 uint8_t customScrollSpeed = 1;
 uint8_t radarSweepIntervalSeconds = DEFAULT_RADAR_SWEEP_INTERVAL_SECONDS;
 std::atomic<uint8_t> matrixIdleRadar{RadarIdle::Lower};
+#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
+std::atomic<bool> radarIdleEnabled{true};
+#endif
 std::atomic<uint8_t> matrixLargeLayout{LargeMatrixLayout::Full};
 bool largeRadarPhase = false;
 bool largeFullPagesEnabled() {
@@ -2436,11 +2439,14 @@ void drawIdleDisplay() {
       mqttWeatherAvailable();
   if (bmeAvailable || mqttAvailable) {
     drawCompactClimateDisplay(bmeAvailable, mqttAvailable);
-  } else if (!environmentIdleDisplayEnabled && pageEnabled[7]) {
-#if FLIGHTWALL_MATRIX_HEIGHT == 32
-    drawRadarPage();
-#endif
   }
+#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
+  else if (!environmentIdleDisplayEnabled &&
+           radarIdleEnabled.load(std::memory_order_relaxed)) {
+    // Idle radar is independent of pageEnabled[7] during aircraft display.
+    drawRadarPage();
+  }
+#endif
   drawPersistentRadar();
   drawIdleIndicator();
   showMatrix();
@@ -4561,6 +4567,9 @@ PsramBuffer configurationJson() {
   settings["matrix_rotation_180"] = matrixRotation180.load(std::memory_order_relaxed);
   settings["brightness_buttons_enabled"] = brightnessButtonsEnabled.load(std::memory_order_relaxed);
   settings["matrix_reduced_width"] = matrixReducedWidth.load(std::memory_order_relaxed);
+#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
+  settings["radar_idle_enabled"] = radarIdleEnabled.load(std::memory_order_relaxed);
+#endif
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
   settings["matrix_idle_radar"] = RadarIdle::name(matrixIdleRadar.load(std::memory_order_relaxed));
   settings["matrix_layout"] = LargeMatrixLayout::name(matrixLargeLayout.load(std::memory_order_relaxed));
@@ -4624,6 +4633,11 @@ void handleConfigurationRestore() {
     return;
   }
   JsonObjectConst s = document["settings"].as<JsonObjectConst>();
+#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
+  if (!s["radar_idle_enabled"].isUnbound() && !s["radar_idle_enabled"].is<bool>()) {
+    webServer.send(400, "text/plain", "Invalid idle radar setting"); return;
+  }
+#endif
   if (!s["radar_hide_ground"].isUnbound() && !s["radar_hide_ground"].is<bool>()) {
     webServer.send(400, "text/plain", "Invalid radar ground filter setting"); return;
   }
@@ -4737,6 +4751,9 @@ void handleConfigurationRestore() {
   preferences.putFloat("heading", restoredSite["view_heading"].as<float>());
   putBool("radarTrails", "radar_trails_enabled");
   putBool("radarHideGnd", "radar_hide_ground");
+#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
+  putBool("radarIdle", "radar_idle_enabled");
+#endif
   if (!s["radar_sweep_interval_seconds"].isNull()) preferences.putUChar("radarSweepSec", constrain(s["radar_sweep_interval_seconds"].as<int>(), 0, 10));
   if (hasSweepStyle) preferences.putBool("radarSweepLine", restoredSweepLine);
   if (!s["radar_sweep_duration_ms"].isNull()) preferences.putUShort("radarSweepMs", RadarSweep::duration(s["radar_sweep_duration_ms"].as<int>()));
@@ -5528,6 +5545,12 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += "</select></label><p class='muted'>" + String(uiText(
       "Gilt ohne anzeigbares Flugzeug. Automatisch zeigt Wetter oben und Radar unten; bei abgewählter Wetter-Ruheanzeige füllt das Radar den Bildschirm. Aus und volle Höhe haben weiterhin Vorrang. Bei einem Flug gilt wieder die gewählte 128×64-Anordnung.",
       "Applies without an eligible aircraft. Automatic shows weather above the lower radar; disabling idle weather makes the radar full height. Off and full height still take priority. With an aircraft, the selected 128×64 layout resumes.")) + "</p>";
+#elif FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
+  html += "<label class='check'><input type='checkbox' name='radarIdleEnabled' value='1'";
+  html += checked(radarIdleEnabled.load(std::memory_order_relaxed));
+  html += "> " + String(uiText("Radar ohne angezeigtes Flugzeug", "Radar without displayed aircraft")) + "</label><p class='muted'>" + String(uiText(
+      "Unabhängig von der Radarseite während der Flugzeuganzeige. Ohne Flugzeug im Anzeigeradius und bei abgewählter Wetter-Ruheanzeige wird Radar nur mit dieser Option angezeigt. Aus bleibt das Display bis auf den Betriebspunkt leer; Matrix-Regen hat weiterhin Vorrang, Nachtruhe bleibt dunkel.",
+      "Independent of the radar page during aircraft display. Without an aircraft inside the display radius and with idle weather disabled, radar is shown only when this option is enabled. Off leaves only the activity pixel; Matrix rain still takes priority and quiet hours stay dark.")) + "</p>";
 #endif
   html += F("<label>Radar-Umlauf<select name='radarSweepStyle'><option value='dot'");
   html += selected(!radarSweepLine.load(std::memory_order_relaxed));
@@ -6050,6 +6073,10 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += matrixRotation180.load(std::memory_order_relaxed) ? "180°" : "0°";
   html += "</b><span>" + String(uiText("Helligkeit über Taster", "Brightness buttons")) + "</span><b>";
   html += brightnessButtonsEnabled.load(std::memory_order_relaxed) ? uiText("aktiviert", "enabled") : uiText("deaktiviert", "disabled");
+#if FLIGHTWALL_MATRIX_HEIGHT == 32
+  html += "</b><span>" + String(uiText("Radar ohne angezeigtes Flugzeug", "Radar without displayed aircraft")) + "</span><b>";
+  html += radarIdleEnabled.load(std::memory_order_relaxed) ? uiText("aktiviert", "enabled") : uiText("deaktiviert", "disabled");
+#endif
   html += F("</b><span>Helligkeit</span><b>");
   html += String(BRIGHTNESS_LEVELS[brightnessIndex]) + "% / " +
           (automaticBrightnessEnabled ? "Automatik" : "manuell");
@@ -6442,6 +6469,9 @@ bool applyWebSettings() {
     radarSweepLastDraw = 0;
     radarTrailsEnabled = webServer.hasArg("radarTrails");
     radarHideGround.store(webServer.hasArg("radarHideGround"), std::memory_order_relaxed);
+#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
+    radarIdleEnabled.store(webServer.hasArg("radarIdleEnabled"), std::memory_order_relaxed);
+#endif
     // Saving configuration starts a fresh trail, including source URL edits.
     if (radarTrailStorage) radarTrailStorage->tracker.clear();
     if (xSemaphoreTake(flightMutex, pdMS_TO_TICKS(100)) == pdTRUE) {
@@ -6589,6 +6619,9 @@ bool applyWebSettings() {
 #endif
     preferences.putBool("radarTrails", radarTrailsEnabled);
     preferences.putBool("radarHideGnd", radarHideGround.load(std::memory_order_relaxed));
+#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
+    preferences.putBool("radarIdle", radarIdleEnabled.load(std::memory_order_relaxed));
+#endif
     preferences.putUChar("radarSweepSec", radarSweepIntervalSeconds);
     preferences.putBool("radarSweepLine", radarSweepLine.load(std::memory_order_relaxed));
     preferences.putUShort("radarSweepMs", radarSweepDurationMs.load(std::memory_order_relaxed));
@@ -7507,6 +7540,10 @@ void handleStatusApi() {
   json += String(lastReceivedAircraft);
   json += ",\"candidate_aircraft\":";
   json += String(lastCandidateAircraft);
+#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
+  json += ",\"radar_idle_enabled\":";
+  json += radarIdleEnabled.load(std::memory_order_relaxed) ? "true" : "false";
+#endif
   json += ",\"radar_hide_ground\":";
   json += radarHideGround.load(std::memory_order_relaxed) ? "true" : "false";
   json += ",\"radar_trails_enabled\":";
@@ -9109,6 +9146,9 @@ void setup() {
   adsbDbFallbackEnabled = preferences.getBool("routeFallback", true);
   radarTrailsEnabled = preferences.getBool("radarTrails", true);
   radarHideGround.store(preferences.getBool("radarHideGnd", false), std::memory_order_relaxed);
+#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
+  radarIdleEnabled.store(preferences.getBool("radarIdle", true), std::memory_order_relaxed);
+#endif
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
   matrixLargeLayout.store(LargeMatrixLayout::valid(preferences.getUChar("largeLayout", LargeMatrixLayout::Full)), std::memory_order_relaxed);
   matrixIdleRadar.store(RadarIdle::valid(preferences.getUChar("idleRadar", RadarIdle::Lower)), std::memory_order_relaxed);

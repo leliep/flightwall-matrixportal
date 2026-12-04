@@ -64,6 +64,7 @@ const AirportName names[] = {
   {"BIQ", "Biarritz"},
   {"BJV", "Bodrum"},
   {"BKK", "Bangkok"},
+  {"BLE", "Dala Airport"},
   {"BLL", "Billund"},
   {"BLQ", "Bologna"},
   {"BLR", "Bengaluru"},

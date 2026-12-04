@@ -12,7 +12,7 @@ code=r'''
 #include <cassert>
 #include <cmath>
 using std::isfinite;
-std::atomic<bool>matrixRainEnabled{false};
+std::atomic<bool>matrixRainEnabled{false},radarIdleEnabled{true};
 MatrixRain::Animation matrixRainAnimation;
 uint32_t millis(){return 100;}
 int16_t matrixLayoutWidth(){return 125;}
@@ -60,6 +60,8 @@ int main(){
   assert(climate==(weather&&m==RadarIdle::Lower));
   assert(lower==(weather&&m==RadarIdle::Lower));
   assert(radar==full);assert(pixel==(m==RadarIdle::Off));
+#elif FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT==32
+  assert(climate==weather&&radar==!weather&&!lower&&!pixel);
 #else
   assert(climate==weather&&!radar&&!lower&&pixel==!weather);
 #endif
@@ -69,8 +71,20 @@ int main(){
  drawIdleDisplay();assert(shown==1&&!radarFullHeight);
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT==64
  assert(radar==1&&!lower&&!climate);
-#else
+#elif FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT==32
  assert(radar==1&&!climate&&!lower);
+ // Idle choice is independent of page selection and targets outside the radius.
+ for(bool page:{false,true})for(bool idle:{false,true})for(bool weather:{false,true}){
+  pageEnabled[7]=page;radarIdleEnabled=idle;environmentIdleDisplayEnabled=weather;
+  drawIdleDisplay();assert(radar==(!weather&&idle));assert(climate==weather);
+  assert(pixel==(!weather&&!idle));assert(!lower&&shown==1&&pageEnabled[7]==page);
+ }
+ // An enabled weather page with unavailable values keeps the previous blank fallback.
+ ambientTemperatureC=relativeHumidityPercent=airPressureHpa=NAN;
+ environmentIdleDisplayEnabled=true;radarIdleEnabled=true;
+ drawIdleDisplay();assert(!radar&&!climate&&pixel==1);
+#else
+ assert(!radar&&!climate&&!lower);
 #endif
  assert(RadarIdle::project(15,15,31)==31);
  assert(RadarIdle::project(0,15,31)==16);
@@ -82,4 +96,4 @@ with tempfile.TemporaryDirectory(prefix='flightwall-large-idle-') as d:
  for matrix,height in ((0,32),(1,32),(1,64)):
   subprocess.run(['c++','-std=c++11','-Wall','-Wextra','-pedantic','-fsanitize=address,undefined',f'-DFLIGHTWALL_HAS_MATRIX={matrix}',f'-DFLIGHTWALL_MATRIX_HEIGHT={height}','-I'+str(root/'tools/test_support'),'-I'+str(root/'include'),str(p/'test.cpp'),'-o',str(p/'test')],check=True)
   subprocess.run([str(p/'test')],check=True)
-print('Large-panel idle: off/lower/full, weather on/off priority, explicit off/full, state reset, strict modes and unscaled translated geometry passed')
+print('Matrix idle: independent 32-row page/idle toggles, weather priority and missing data; 64-row off/lower/full, weather on/off priority, explicit off/full, state reset, strict modes and unscaled translated geometry passed')

@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.6.1-dual-target.82 – 2026-12-04
+
+- Getrennte Radar-Ruheanzeige für 128×32, unabhängig von der Radarseitenauswahl; standardmäßig aktiviert
+- Gespeicherte Checkbox, Status und kompatible Sicherung/Wiederherstellung
+- Ruhe-Radar aus mit deaktiviertem Wetter/Regen lässt nur Betriebs-Pixel; Nachtruhe bleibt dunkel
+- 128×64-Leerlaufmodi, Flugauswahl und Webradar unverändert
+- Airport BLE mit Koordinaten und Höhe ergänzt; Tabellen regeneriert und validiert
+
 ## 3.6.1-dual-target.81 – 2026-12-04
 
 - Helligkeitsbedienung über UP/DOWN optional deaktivierbar, standardmäßig aktiv
