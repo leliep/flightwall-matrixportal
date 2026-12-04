@@ -63,7 +63,7 @@ unterschiedlichen Firmwareimages und WLAN-Rückfallmodus weiter unten.
 
 | Merkmal | Stand |
 |---|---|
-| Firmware | `3.6.1-dual-target.82` |
+| Firmware | `3.6.1-dual-target.83` |
 | Controller | Adafruit MatrixPortal S3 oder ESP32-S3 DevKitC-1 N16R8 |
 | Anzeige Matrixcontroller | 2 × 64×32 HUB75 (128×32 Pixel) oder eigener 128×64-Build, optional 125 nutzbare Spalten, und Web-Display |
 | Anzeige Headless-Controller | responsives Web-Display |
@@ -834,6 +834,24 @@ Auswahl. Beim Headless-Controller wird sie nicht angeboten. Gespeichert als
 `brightness_buttons_enabled`; alte Sicherungen
 ohne dieses Feld erhalten die aktuelle Einstellung.
 
+### Weihnachts-Ruheanzeige
+
+Ab `.83` ist unter **Display → Weihnachts-Ruheanzeige** ein Weihnachtsbaum
+mit funkelnden farbigen Lichtern, fallendem Schnee und einem gelegentlich
+vorbeifliegenden Schlitten wählbar. Beide Matrixgrößen und 125 nutzbare
+Spalten werden unterstützt. Die Option ist **standardmäßig aus**, wird als
+`christmas_idle_enabled` gespeichert und gehört zu Status-API sowie Sicherung.
+Alte Sicherungen ohne das Feld erhalten die vorhandene Einstellung.
+
+Die Animation erscheint nur ohne anzeigbares Flugzeug im eingestellten
+Radius und hat dann Vorrang vor Matrix-Regen, Wetter und Radar. Deren
+Einstellungen bleiben erhalten und gelten nach Abschalten wieder. Flüge,
+Notfälle, Start-/Einrichtungs-/Systemanzeigen, Nachtruhe und Display-Aus
+behalten Vorrang. Keine automatische Kalenderumschaltung; kein zusätzlicher
+Bildpuffer und keine dynamischen Speicherreservierungen für die Animation.
+Beim Headless-Build wird die Option nicht angeboten; das Webdisplay bleibt
+unverändert.
+
 ### Matrix-Regen als Ruhebild
 
 Ab `.75` kann unter **Display → Matrix-Regen als Ruhebild** ein grüner
@@ -1042,7 +1060,7 @@ Das Routentest-Feld wird beim Seitenaufruf mit dem aktuellen Callsign vorbelegt.
 
 ### Liste der Konfigurationsoptionen
 
-Stand: **`3.6.1-dual-target.82` · 4. Dezember 2026**. Die Tabellen beschreiben
+Stand: **`3.6.1-dual-target.83` · 4. Dezember 2026**. Die Tabellen beschreiben
 die Bedienung unter `/config`.
 **Beide** bedeutet Matrix- und Headless-Variante, **Matrix** nur den
 Matrixcontroller. Angegebene Grenzen und Schrittweiten entsprechen dem Formular.
@@ -1138,6 +1156,7 @@ BME280 und BH1750 werden automatisch erkannt; ihre I²C-Adressen werden nicht
 | Option | Auswahl / Eingabe | Variante |
 |---|---|---|
 | Display eingeschaltet | Matrixausgabe ein / aus | Matrix |
+| Weihnachts-Ruheanzeige | Ein / aus, standardmäßig aus; Baum, Schnee und Schlitten statt anderer Ruheanzeigen | Beide Matrixgrößen |
 | Matrix-Regen als Ruhebild | Ein / aus, standardmäßig aus; ersetzt Wetter/Radar ohne angezeigtes Flugzeug | Beide Matrixgrößen |
 | Status-LED | Aus, schwach oder normal | Beide |
 | Nachtruhe / Nachtabsenkung | Ein / aus; Anfang und Ende als Uhrzeit, auch über Mitternacht; gleiche Zeiten deaktivieren die Absenkung | Beide |
@@ -1449,7 +1468,7 @@ bevorzugte Downloadweg. Der Release-Job veröffentlicht derzeit diese beiden
 Images. **Das 128×64-Image ist als eigenes Actions-Artefakt oder aus einem
 lokalen Build erhältlich; das 128×32-Release-Image ist dafür ungeeignet.**
 Ein Versionstag im Format `v<APP_VERSION>`, beispielsweise
-`v3.6.1-dual-target.82`, veröffentlicht nach erfolgreichem Build-Job
+`v3.6.1-dual-target.83`, veröffentlicht nach erfolgreichem Build-Job
 automatisch:
 
 - `flightwall-matrixportal-<VERSION>.bin`

@@ -8,12 +8,14 @@ code=r'''
 #include <Arduino.h>
 #include "RadarIdle.hpp"
 #include "MatrixRain.hpp"
+#include "ChristmasIdle.hpp"
 #include <atomic>
 #include <cassert>
 #include <cmath>
 using std::isfinite;
-std::atomic<bool>matrixRainEnabled{false},radarIdleEnabled{true};
+std::atomic<bool>matrixRainEnabled{false},radarIdleEnabled{true},christmasIdleEnabled{false};
 MatrixRain::Animation matrixRainAnimation;
+ChristmasIdle::Animation christmasIdleAnimation;
 uint32_t millis(){return 100;}
 int16_t matrixLayoutWidth(){return 125;}
 std::atomic<uint8_t>matrixIdleRadar{RadarIdle::Lower};
@@ -40,6 +42,12 @@ void showMatrix(){++shown;}
 '''+f+r'''
 int main(){
 #if FLIGHTWALL_HAS_MATRIX
+ christmasIdleEnabled=true;
+ for(bool weather:{false,true})for(bool rain:{false,true})for(uint8_t m=0;m<3;++m){
+  environmentIdleDisplayEnabled=weather;matrixRainEnabled=rain;matrixIdleRadar=m;matrix.rain=0;
+  drawIdleDisplay();assert(shown==1&&matrix.rain>0&&!climate&&!radar&&!lower&&!pixel);
+ }
+ christmasIdleEnabled=false;
  matrixRainEnabled=true;
  for(bool weather:{false,true})for(uint8_t m=0;m<3;++m){
   environmentIdleDisplayEnabled=weather;matrixIdleRadar=m;matrix.rain=0;

@@ -49,6 +49,7 @@ static_assert(FLIGHTWALL_MATRIX_HEIGHT == 32 || FLIGHTWALL_MATRIX_HEIGHT == 64,
 #include "RadarIdle.hpp"
 #if FLIGHTWALL_HAS_MATRIX
 #include "MatrixRain.hpp"
+#include "ChristmasIdle.hpp"
 #include "MatrixOrientation.hpp"
 #endif
 #include "LargeMatrixLayout.hpp"
@@ -85,8 +86,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.82";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-04 independent 32-row idle radar";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.83";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-04 Christmas idle animation";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -530,6 +531,8 @@ bool environmentIdleDisplayEnabled = true;
 #if FLIGHTWALL_HAS_MATRIX
 std::atomic<bool> matrixRainEnabled{false};
 MatrixRain::Animation matrixRainAnimation;
+std::atomic<bool> christmasIdleEnabled{false};
+ChristmasIdle::Animation christmasIdleAnimation;
 #endif
 bool mqttWeatherEnabled = true;
 String mqttHost = DEFAULT_MQTT_HOST;
@@ -2409,6 +2412,14 @@ void drawIdleIndicator() {
 void drawIdleDisplay() {
   matrix.fillScreen(0);
 #if FLIGHTWALL_HAS_MATRIX
+  if (christmasIdleEnabled.load(std::memory_order_relaxed)) {
+    matrixRainAnimation.reset();
+    christmasIdleAnimation.draw(millis(), matrixLayoutWidth(), matrix.height(),
+        [](int x, int y, uint16_t color) { matrix.drawPixel(x, y, color); });
+    showMatrix();
+    return;
+  }
+  christmasIdleAnimation.reset();
   if (matrixRainEnabled.load(std::memory_order_relaxed)) {
     matrixRainAnimation.draw(millis(), matrixLayoutWidth(), matrix.height(),
         [](int x, int y, uint16_t color) { matrix.drawPixel(x, y, color); });
@@ -2855,6 +2866,7 @@ void drawDisplay() {
   }
 #if FLIGHTWALL_HAS_MATRIX
   matrixRainAnimation.reset();
+  christmasIdleAnimation.reset();
 #endif
   if (lastSuccessfulPoll == 0 || millis() - lastSuccessfulPoll > STALE_AFTER_MS) {
     resetPageTransition();
@@ -4563,6 +4575,7 @@ PsramBuffer configurationJson() {
   settings["maximum_altitude_ft"] = maximumAltitudeFt;
 #if FLIGHTWALL_HAS_MATRIX
   settings["matrix_rain_enabled"] = matrixRainEnabled.load(std::memory_order_relaxed);
+  settings["christmas_idle_enabled"] = christmasIdleEnabled.load(std::memory_order_relaxed);
   settings["boot_show_ip"] = bootShowIp.load(std::memory_order_relaxed);
   settings["matrix_rotation_180"] = matrixRotation180.load(std::memory_order_relaxed);
   settings["brightness_buttons_enabled"] = brightnessButtonsEnabled.load(std::memory_order_relaxed);
@@ -4642,6 +4655,9 @@ void handleConfigurationRestore() {
     webServer.send(400, "text/plain", "Invalid radar ground filter setting"); return;
   }
 #if FLIGHTWALL_HAS_MATRIX
+  if (!s["christmas_idle_enabled"].isUnbound() && !s["christmas_idle_enabled"].is<bool>()) {
+    webServer.send(400, "text/plain", "Invalid Christmas idle setting"); return;
+  }
   if (!s["matrix_rain_enabled"].isUnbound() && !s["matrix_rain_enabled"].is<bool>()) {
     webServer.send(400, "text/plain", "Invalid Matrix rain setting"); return;
   }
@@ -4718,6 +4734,7 @@ void handleConfigurationRestore() {
   if (!s["status_led"].isNull()) preferences.putUChar("statusLed", constrain(s["status_led"].as<int>(), 0, 2));
 #if FLIGHTWALL_HAS_MATRIX
   putBool("matrixRain", "matrix_rain_enabled");
+  putBool("xmasIdle", "christmas_idle_enabled");
 #endif
   putBool("displayOn", "display_enabled"); putBool("envIdle", "environment_idle");
   putBool("mqttOn", "mqtt_enabled"); putString("mqttHost", "mqtt_host");
@@ -5400,6 +5417,12 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += "<p class='muted fieldWide'>" + String(uiText(
       "Ersetzt ohne angezeigtes Flugzeug Wetter und Radar durch grünen Zeichenregen. Nachtruhe und Display-Aus haben Vorrang.",
       "Replaces idle weather and radar with green digital rain. Quiet hours and display off take priority.")) + "</p>";
+  html += "<label class='check fieldWide'><input type='checkbox' name='christmasIdle' value='1'" +
+      String(checked(christmasIdleEnabled.load(std::memory_order_relaxed))) + "> " +
+      uiText("Weihnachts-Ruheanzeige", "Christmas idle display") + "</label>";
+  html += "<p class='muted fieldWide'>" + String(uiText(
+      "Weihnachtsbaum mit funkelnden Lichtern, Schnee und gelegentlichem Schlitten. Nur ohne angezeigtes Flugzeug; ersetzt Matrix-Regen, Wetter und Radar. Nachtruhe und Display-Aus haben Vorrang. Standardmäßig aus.",
+      "Christmas tree with twinkling lights, snow and an occasional sleigh. Only without a displayed aircraft; replaces Matrix rain, weather and radar. Quiet hours and display off take priority. Disabled by default.")) + "</p>";
   html += F("<label class='third'>Status-LED<select name='statusLedBrightness'><option value='0'");
   html += selected(statusLedBrightnessMode == 0);
   html += F(">aus</option><option value='1'");
@@ -6417,6 +6440,7 @@ bool applyWebSettings() {
     displayEnabled = webServer.hasArg("display");
     environmentIdleDisplayEnabled = webServer.hasArg("environmentIdle");
     matrixRainEnabled.store(webServer.hasArg("matrixRain"), std::memory_order_relaxed);
+    christmasIdleEnabled.store(webServer.hasArg("christmasIdle"), std::memory_order_relaxed);
 #endif
     statusLedBrightnessMode = constrain(
         webServer.arg("statusLedBrightness").toInt(), 0, 2);
@@ -6571,6 +6595,7 @@ bool applyWebSettings() {
 #if FLIGHTWALL_HAS_MATRIX
     preferences.putBool("envIdle", environmentIdleDisplayEnabled);
     preferences.putBool("matrixRain", matrixRainEnabled.load(std::memory_order_relaxed));
+    preferences.putBool("xmasIdle", christmasIdleEnabled.load(std::memory_order_relaxed));
 #endif
     preferences.putBool("mqttOn", mqttWeatherEnabled);
     preferences.putString("mqttHost", mqttHost);
@@ -7320,6 +7345,8 @@ void handleStatusApi() {
   json += brightnessButtonsEnabled.load(std::memory_order_relaxed) ? "true" : "false";
   json += ",\"matrix_rotation_180\":";
   json += matrixRotation180.load(std::memory_order_relaxed) ? "true" : "false";
+  json += ",\"christmas_idle_enabled\":";
+  json += christmasIdleEnabled.load(std::memory_order_relaxed) ? "true" : "false";
   json += ",\"matrix_rain_enabled\":";
   json += matrixRainEnabled.load(std::memory_order_relaxed) ? "true" : "false";
 #endif
@@ -9080,6 +9107,7 @@ void setup() {
 #if FLIGHTWALL_HAS_MATRIX
   environmentIdleDisplayEnabled = preferences.getBool("envIdle", true);
   matrixRainEnabled.store(preferences.getBool("matrixRain", false), std::memory_order_relaxed);
+  christmasIdleEnabled.store(preferences.getBool("xmasIdle", false), std::memory_order_relaxed);
 #else
   environmentIdleDisplayEnabled = false;
 #endif
@@ -9276,7 +9304,8 @@ uint32_t displayDrawIntervalMs() {
 #endif
   if (!aircraftIsInsideDisplayRadius()) {
 #if FLIGHTWALL_HAS_MATRIX
-    if (matrixRainEnabled.load(std::memory_order_relaxed)) return 50;
+    if (matrixRainEnabled.load(std::memory_order_relaxed) ||
+        christmasIdleEnabled.load(std::memory_order_relaxed)) return 50;
     if (!environmentIdleDisplayEnabled && pageEnabled[7]) {
       if (!radarSweepIntervalSeconds) return 500;
       if (!radarSweepStarted) return 25;

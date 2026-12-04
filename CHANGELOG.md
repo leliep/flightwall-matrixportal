@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.6.1-dual-target.83 – 2026-12-04
+
+- Optionale Weihnachts-Ruheanzeige für 128×32 und 128×64, standardmäßig aus
+- Baum mit funkelnden Lichtern, fallendem Schnee und gelegentlichem Schlitten
+- Fester kleiner Animationszustand ohne Zusatzbildpuffer; 125-Pixel-Breite und Drehung unterstützt
+- Vorrang vor anderen Ruheanzeigen; Fluganzeige, Nachtruhe und Systemanzeigen behalten Vorrang
+- Checkbox, Status-API und kompatible Sicherung/Wiederherstellung; Headless ohne Option
+
 ## 3.6.1-dual-target.82 – 2026-12-04
 
 - Getrennte Radar-Ruheanzeige für 128×32, unabhängig von der Radarseitenauswahl; standardmäßig aktiviert

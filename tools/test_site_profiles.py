@@ -164,6 +164,16 @@ int main(){
  request["settings"]["radar_idle_enabled"]=true;post();assert(webServer.status==200&&preferences.numbers["radarIdle"]==1);
  request["settings"].remove("radar_idle_enabled");
 #endif
+#if FLIGHTWALL_HAS_MATRIX
+ request["settings"]["christmas_idle_enabled"]=true;post();assert(webServer.status==200&&preferences.numbers["xmasIdle"]==1);
+ request["settings"].remove("christmas_idle_enabled");post();assert(webServer.status==200&&preferences.numbers["xmasIdle"]==1);
+ const int xmasWrites=preferences.writes;manualRebootAt=0;
+ request["settings"]["christmas_idle_enabled"]="true";post();assert(webServer.status==400&&preferences.writes==xmasWrites&&!manualRebootAt);
+ request["settings"]["christmas_idle_enabled"]=nullptr;post();assert(webServer.status==400&&preferences.writes==xmasWrites);
+ request["settings"]["christmas_idle_enabled"]=1;post();assert(webServer.status==400&&preferences.writes==xmasWrites);
+ request["settings"]["christmas_idle_enabled"]=false;post();assert(webServer.status==200&&preferences.numbers["xmasIdle"]==0);
+ request["settings"].remove("christmas_idle_enabled");
+#endif
  // Shared radar filter is restored on matrix and headless, preserving old backups.
  request["settings"]["radar_hide_ground"]=true;post();assert(webServer.status==200&&preferences.numbers["radarHideGnd"]==1);
  request["settings"].remove("radar_hide_ground");post();assert(webServer.status==200&&preferences.numbers["radarHideGnd"]==1);
