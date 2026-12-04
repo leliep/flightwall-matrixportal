@@ -419,6 +419,11 @@
     "longitude": -22.888901,
     "elevation_ft": 69
   },
+  "BWE": {
+    "latitude": 52.319199,
+    "longitude": 10.5561,
+    "elevation_ft": 295
+  },
   "BWI": {
     "latitude": 39.1754,
     "longitude": -76.668297,
@@ -1489,6 +1494,11 @@
     "longitude": 3.102429,
     "elevation_ft": 157
   },
+  "LIM": {
+    "latitude": -12.0219,
+    "longitude": -77.114305,
+    "elevation_ft": 113
+  },
   "LIN": {
     "latitude": 45.445099,
     "longitude": 9.27674,
@@ -1933,6 +1943,11 @@
     "latitude": 34.717999,
     "longitude": 32.485699,
     "elevation_ft": 41
+  },
+  "PHE": {
+    "latitude": -20.382787,
+    "longitude": 118.629789,
+    "elevation_ft": 33
   },
   "PHL": {
     "latitude": 39.871899,

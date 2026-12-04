@@ -61,7 +61,7 @@ unterschiedlichen Firmwareimages und WLAN-Rückfallmodus weiter unten.
 
 | Merkmal | Stand |
 |---|---|
-| Firmware | `3.6.1-dual-target.80` |
+| Firmware | `3.6.1-dual-target.81` |
 | Controller | Adafruit MatrixPortal S3 oder ESP32-S3 DevKitC-1 N16R8 |
 | Anzeige Matrixcontroller | 2 × 64×32 HUB75 (128×32 Pixel) oder eigener 128×64-Build, optional 125 nutzbare Spalten, und Web-Display |
 | Anzeige Headless-Controller | responsives Web-Display |
@@ -802,6 +802,12 @@ Lux-Schwellen. Manuelle Bedienung:
 - **DOWN:** manueller Modus, dunkler
 - **UP + DOWN:** Automatik aktivieren
 
+Die Option **Helligkeit über Taster ändern** ist bei beiden Matrixvarianten
+standardmäßig aktiviert. Deaktiviert ignoriert sie UP/DOWN einschließlich
+des gleichzeitigen Tastendrucks. Webeinstellung und BH1750-Automatik bleiben
+wirksam. Gespeichert als `brightness_buttons_enabled`; alte Sicherungen
+ohne dieses Feld erhalten die aktuelle Einstellung.
+
 ### Matrix-Regen als Ruhebild
 
 Ab `.75` kann unter **Display → Matrix-Regen als Ruhebild** ein grüner
@@ -1118,6 +1124,7 @@ BME280 und BH1750 werden automatisch erkannt; ihre I²C-Adressen werden nicht
 | Seitenreihenfolge | Auswahl der Seite für jede Position der Rotation | Matrix |
 | Freitext | Bis zu 128 Zeichen; ein leeres Feld überspringt die Seite | Matrix |
 | Freitext-Scrollgeschwindigkeit | Langsam, mittel oder schnell | Matrix |
+| Helligkeit über Taster ändern | UP/DOWN und gemeinsame Tastengeste aktivieren / deaktivieren; Standard ein | Matrix |
 | BH1750-Automatik | Automatische Matrixhelligkeit ein / aus | Matrix |
 | Manuelle Helligkeitsstufe | 14, 29, 43, 57, 71, 86 oder 100 % | Matrix |
 | Schwelle dunkel | 1–500 Lux, Schritt 1 Lux | Matrix |

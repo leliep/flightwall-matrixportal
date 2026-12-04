@@ -75,6 +75,7 @@ constexpr uint16_t MATRIX_WIDTH = 128; // Physical HUB75/DMA width stays fixed.
 std::atomic<bool> matrixReducedWidth{false};
 #if FLIGHTWALL_HAS_MATRIX
 std::atomic<bool> matrixRotation180{false};
+std::atomic<bool> brightnessButtonsEnabled{true};
 #endif
 int16_t matrixLayoutWidth() {
 #if FLIGHTWALL_HAS_MATRIX
@@ -84,8 +85,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.80";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-01 optional radar ground traffic filter";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.81";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-04 optional brightness buttons";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -3251,6 +3252,10 @@ void handleBrightnessButtons() {
   pendingButtonEvents = 0;
   interrupts();
 
+  // Always drain pending edges, including while the buttons are disabled.
+#if FLIGHTWALL_HAS_MATRIX
+  if (!brightnessButtonsEnabled.load(std::memory_order_relaxed)) return;
+#endif
   if (events == 0) return;
   const uint32_t now = millis();
 
@@ -4554,6 +4559,7 @@ PsramBuffer configurationJson() {
   settings["matrix_rain_enabled"] = matrixRainEnabled.load(std::memory_order_relaxed);
   settings["boot_show_ip"] = bootShowIp.load(std::memory_order_relaxed);
   settings["matrix_rotation_180"] = matrixRotation180.load(std::memory_order_relaxed);
+  settings["brightness_buttons_enabled"] = brightnessButtonsEnabled.load(std::memory_order_relaxed);
   settings["matrix_reduced_width"] = matrixReducedWidth.load(std::memory_order_relaxed);
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
   settings["matrix_idle_radar"] = RadarIdle::name(matrixIdleRadar.load(std::memory_order_relaxed));
@@ -4624,6 +4630,9 @@ void handleConfigurationRestore() {
 #if FLIGHTWALL_HAS_MATRIX
   if (!s["matrix_rain_enabled"].isUnbound() && !s["matrix_rain_enabled"].is<bool>()) {
     webServer.send(400, "text/plain", "Invalid Matrix rain setting"); return;
+  }
+  if (!s["brightness_buttons_enabled"].isUnbound() && !s["brightness_buttons_enabled"].is<bool>()) {
+    webServer.send(400, "text/plain", "Invalid brightness buttons setting"); return;
   }
   if (!s["matrix_rotation_180"].isUnbound() && !s["matrix_rotation_180"].is<bool>()) {
     webServer.send(400, "text/plain", "Invalid Matrix rotation setting"); return;
@@ -4742,6 +4751,7 @@ void handleConfigurationRestore() {
   putBool("bootIp", "boot_show_ip");
   putBool("matrixNarrow", "matrix_reduced_width");
   putBool("matrixRotate", "matrix_rotation_180");
+  putBool("brightButtons", "brightness_buttons_enabled");
   putString("customText", "custom_text");
   if (!s["custom_scroll_speed"].isNull()) preferences.putUChar("customSpd", constrain(s["custom_scroll_speed"].as<int>(), 0, 2));
   putBool("smooth", "smooth_transitions");
@@ -5579,6 +5589,10 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
     html += "</select></label>";
   }
   html += F("</div></fieldset><fieldset><legend>Helligkeit</legend><div class='fieldGrid'>");
+  html += "<label class='fieldWide check'><input type='checkbox' name='brightnessButtonsEnabled' value='1'";
+  html += checked(brightnessButtonsEnabled.load(std::memory_order_relaxed));
+  html += "> " + String(uiText("Helligkeit über Taster ändern", "Change brightness using buttons")) + "</label>";
+  html += "<p class='fieldWide muted'>" + String(uiText("Aus: UP/DOWN und beide Taster gleichzeitig werden ignoriert. Webeinstellung und Automatik bleiben wirksam.", "Off: UP/DOWN and both buttons together are ignored. Web settings and automatic brightness remain available.")) + "</p>";
   html += F("<label class='quarter check'><input type='checkbox' name='autoLight' value='1'");
   html += checked(automaticBrightnessEnabled);
   html += F("> BH1750-Automatik</label><label class='quarter'>Manuelle Stufe<select name='brightness'>");
@@ -6034,6 +6048,8 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
 #if FLIGHTWALL_HAS_MATRIX
   html += "Display</h3><div class='status'><span>" + String(uiText("Matrixdrehung", "Matrix rotation")) + "</span><b>";
   html += matrixRotation180.load(std::memory_order_relaxed) ? "180°" : "0°";
+  html += "</b><span>" + String(uiText("Helligkeit über Taster", "Brightness buttons")) + "</span><b>";
+  html += brightnessButtonsEnabled.load(std::memory_order_relaxed) ? uiText("aktiviert", "enabled") : uiText("deaktiviert", "disabled");
   html += F("</b><span>Helligkeit</span><b>");
   html += String(BRIGHTNESS_LEVELS[brightnessIndex]) + "% / " +
           (automaticBrightnessEnabled ? "Automatik" : "manuell");
@@ -6391,6 +6407,7 @@ bool applyWebSettings() {
     bootShowIp.store(webServer.hasArg("bootShowIp"), std::memory_order_relaxed);
     matrixReducedWidth.store(webServer.hasArg("matrixReducedWidth"), std::memory_order_relaxed);
     matrixRotation180.store(webServer.hasArg("matrixRotation180"), std::memory_order_relaxed);
+    brightnessButtonsEnabled.store(webServer.hasArg("brightnessButtonsEnabled"), std::memory_order_relaxed);
     automaticBrightnessEnabled = webServer.hasArg("autoLight");
 #endif
     displayRadiusKm = constrain(webServer.arg("radius").toFloat(), 1.0f, 100.0f);
@@ -6546,6 +6563,7 @@ bool applyWebSettings() {
     preferences.putBool("bootIp", bootShowIp.load(std::memory_order_relaxed));
     preferences.putBool("matrixNarrow", matrixReducedWidth.load(std::memory_order_relaxed));
     preferences.putBool("matrixRotate", matrixRotation180.load(std::memory_order_relaxed));
+    preferences.putBool("brightButtons", brightnessButtonsEnabled.load(std::memory_order_relaxed));
     preferences.putBool("autoLight", automaticBrightnessEnabled);
     preferences.putUChar("brightness", manualBrightnessIndex);
     preferences.putFloat("lowLux", lowLuxThreshold);
@@ -7265,6 +7283,8 @@ void handleStatusApi() {
   json += ",\"bme280_available\":";
   json += String(environmentSensorAvailable ? "true" : "false");
 #if FLIGHTWALL_HAS_MATRIX
+  json += ",\"brightness_buttons_enabled\":";
+  json += brightnessButtonsEnabled.load(std::memory_order_relaxed) ? "true" : "false";
   json += ",\"matrix_rotation_180\":";
   json += matrixRotation180.load(std::memory_order_relaxed) ? "true" : "false";
   json += ",\"matrix_rain_enabled\":";
@@ -9014,6 +9034,7 @@ void setup() {
 #if FLIGHTWALL_HAS_MATRIX
   bootShowIp.store(preferences.getBool("bootIp", true), std::memory_order_relaxed);
   matrixRotation180.store(preferences.getBool("matrixRotate", false), std::memory_order_relaxed);
+  brightnessButtonsEnabled.store(preferences.getBool("brightButtons", true), std::memory_order_relaxed);
 #endif
   matrixReducedWidth.store(preferences.getBool("matrixNarrow", false), std::memory_order_relaxed);
   automaticBrightnessEnabled = preferences.getBool("autoLight", true);

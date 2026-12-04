@@ -145,6 +145,15 @@ int main(){
  request["settings"]["matrix_rotation_180"]=false;post();assert(webServer.status==200&&preferences.numbers["matrixRotate"]==0);
  request["settings"].remove("matrix_rotation_180");
 #endif
+#if FLIGHTWALL_HAS_MATRIX
+ request["settings"]["brightness_buttons_enabled"]=false;post();assert(webServer.status==200&&preferences.numbers["brightButtons"]==0);
+ request["settings"].remove("brightness_buttons_enabled");post();assert(webServer.status==200&&preferences.numbers["brightButtons"]==0);
+ const int buttonWrites=preferences.writes;manualRebootAt=0;
+ request["settings"]["brightness_buttons_enabled"]="false";post();assert(webServer.status==400&&preferences.writes==buttonWrites&&!manualRebootAt);
+ request["settings"]["brightness_buttons_enabled"]=nullptr;post();assert(webServer.status==400&&preferences.writes==buttonWrites);
+ request["settings"]["brightness_buttons_enabled"]=true;post();assert(webServer.status==200&&preferences.numbers["brightButtons"]==1);
+ request["settings"].remove("brightness_buttons_enabled");
+#endif
  // Shared radar filter is restored on matrix and headless, preserving old backups.
  request["settings"]["radar_hide_ground"]=true;post();assert(webServer.status==200&&preferences.numbers["radarHideGnd"]==1);
  request["settings"].remove("radar_hide_ground");post();assert(webServer.status==200&&preferences.numbers["radarHideGnd"]==1);

@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.6.1-dual-target.81 – 2026-12-04
+
+- Helligkeitsbedienung über UP/DOWN optional deaktivierbar, standardmäßig aktiv
+- Beide Matrixvarianten, einschließlich gemeinsamer Tastengeste; Web und Automatik bleiben wirksam
+- Dauerhafte Option mit Status-API und kompatibler Konfigurationssicherung
+- Neue beobachtete Airport-/Airlinecodes recherchiert, Koordinaten ergänzt und Tabellen regeneriert
+
 ## 3.6.1-dual-target.80 – 2026-12-01
 
 - Option „Bodenverkehr im Radar ausblenden“ für Matrix- und Webradar aller
