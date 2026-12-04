@@ -1,8 +1,10 @@
 # FlightWall MatrixPortal
 
 FlightWall ist eine eigenständige Flugzeuganzeige für den ESP32-S3. Das Projekt
-liefert zwei gleichwertig gepflegte Firmwarevarianten: Der **Matrixcontroller**
-steuert mit einem Adafruit MatrixPortal S3 zwei HUB75-Panels an; der
+liefert drei gemeinsam gepflegte Builds für zwei Betriebsarten: Der
+**Matrixcontroller** steuert mit einem MatrixPortal S3 entweder zwei verkettete
+64×32-HUB75-Panels (128×32 Pixel) oder ein unterstütztes
+128×64-HUB75E-Panel an; der
 **Headless-Controller** läuft auf einem ESP32-S3-N16R8 ohne LED-Matrix und nutzt
 die responsive FlightWall-Webseite als Anzeige. Beide Varianten lesen
 ADS-B-Daten direkt ein, wählen das relevanteste Flugzeug aus und ergänzen Route
@@ -27,8 +29,8 @@ Weitere Dokumentation:
 
 ## Schnellstart
 
-1. Hardwarevariante auswählen: MatrixPortal mit 128×32-Matrix oder ESP32-S3
-   N16R8 ohne Matrix.
+1. Hardwarevariante auswählen: MatrixPortal mit 128×32- oder 128×64-Matrix
+   oder ESP32-S3 N16R8 ohne Matrix. Den passenden Build auswählen.
 2. Repository klonen und `include/secrets.h.example` nach
    `include/secrets.h` kopieren.
 3. Erstmalige WLAN-Daten und optional ein OTA-Passwort eintragen.
@@ -70,14 +72,15 @@ unterschiedlichen Firmwareimages und WLAN-Rückfallmodus weiter unten.
 | Bedienoberfläche | Deutsch und Englisch |
 | Firmwareaktualisierung | USB, Web-OTA oder PlatformIO-OTA |
 | Lookup-Aktualisierung | gemeinsame JSON-Ergänzungen per Upload, ohne Firmwarebau oder Neustart |
-| Gerätestatus | gemeinsame RGB-LED-Logik; zusätzlicher Betriebs-Pixel auf der Matrix |
+| Gerätestatus | gemeinsame RGB-LED-Logik; Betriebs-Pixel nur bei sonst leerer Matrix, während Nachtruhe aus |
 | Lizenz | MIT |
 
-Die aktuelle Firmware ist gezielt für **128×32 Pixel aus zwei horizontal
-verketteten 64×32-Panels** ausgelegt. Zusätzlich gibt es einen eigenen Build für ein **128×64-HUB75E-Panel mit
-1/32-Scan und binärer ABCDE-Adressierung**. Er bietet großzügige Vollbildseiten mit wechselndem Radar sowie eine wählbare
-geteilte Ansicht mit Informationen oben und dauerhaftem Radar unten. Andere Scanverfahren sind
-weiterhin kein direkt unterstützter Ersatz.
+Die Matrixausgabe unterstützt **128×32 Pixel aus zwei horizontal verketteten
+64×32-Panels mit 1/16-Scan** und einen eigenen Build für ein
+**128×64-HUB75E-Panel mit 1/32-Scan und binärer ABCDE-Adressierung**. Der
+128×64-Build bietet großzügige Vollbildseiten mit wechselndem Radar sowie
+eine wählbare geteilte Ansicht mit Informationen oben und dauerhaftem Radar
+unten. Andere Scanverfahren sind weiterhin kein direkt unterstützter Ersatz.
 
 ## Eindrücke aus dem Betrieb
 
@@ -122,6 +125,9 @@ Wesentliche Funktionen:
 - vollständige Multi-Hop-Routen und kompakte Darstellung geschlossener Umläufe
 - integrierte Flughafen- und Airline-Klartexte
 - acht frei auswählbare und sortierbare Matrixseiten
+- zwei Matrixgrößen mit eigenem Build; 128×64 mit Vollbildseiten und wechselndem
+  Radar oder geteilter Ansicht
+- optionale 180°-Drehung, Matrix-Regen im Leerlauf und abschaltbare Helligkeitstaster
 - optional 125 statt 128 nutzbare Matrixspalten bei beschädigtem rechten Panelrand
 - separat aktualisierbare Lookup-Ergänzungen ohne Firmwareupdate
 - maßstabstreue Radaransicht über die gesamte Matrixbreite mit
@@ -148,7 +154,7 @@ adsb.fi ───────────┘          │                  │  
                               └─> Status-API     └─> unbekannte Codes
 
 BME280 ───────────────> Klima-/Schimmelbewertung ─┐
-Mosquitto ────────────> Wind/Böen/Regen ──────────┴─> Wetterseite
+Mosquitto ────────────> Außenklima/Wind/Regen ───┴─> Wetterseite
 BH1750 ───────────────> automatische Helligkeit
 ```
 
@@ -166,7 +172,8 @@ Flugzeug- und Wetterdaten werden über geschützte Kopien übergeben.
 
 | Variante | PlatformIO-Environment | Anzeige | optionale Sensoren | mDNS-Name |
 |---|---|---|---|---|
-| Matrixcontroller: Adafruit MatrixPortal S3 | `adafruit_matrixportal_esp32s3` | 128×32 HUB75-Matrix und Web | BH1750, BME280 | `matrixportal.local` |
+| Matrixcontroller: MatrixPortal S3, 128×32 | `adafruit_matrixportal_esp32s3` | 2 × 64×32, 1/16-Scan; Matrix und Web | BH1750, BME280 | `matrixportal.local` |
+| Matrixcontroller: MatrixPortal S3, 128×64 | `adafruit_matrixportal_esp32s3_128x64` | 1 × 128×64, 1/32-Scan; Matrix und Web | BH1750, BME280 | `matrixportal.local` |
 | Headless-Controller: ESP32-S3 N16R8 | `esp32s3_n16r8_headless` | Web-FlightWall | BME280 | `flightwall-server.local` |
 
 Beide Varianten verwenden denselben ADS-B-, Routen-, Klassifizierungs-,
@@ -179,9 +186,10 @@ zwischen beiden Varianten weitgehend identisch.
 ### Benötigte Komponenten: Matrixcontroller
 
 - Adafruit MatrixPortal S3
-- zwei kompatible 64×32-RGB-HUB75-Panels mit 1/16-Scan
+- zwei kompatible 64×32-RGB-HUB75-Panels mit 1/16-Scan oder das unten
+  beschriebene 128×64-HUB75E-Panel mit 1/32-Scan
 - ausreichend dimensioniertes, stabilisiertes 5-V-Netzteil für die Panels
-- zwei HUB75-Flachbandkabel
+- passende HUB75-Flachbandverbindung; beim 128×64-Panel einschließlich E-Leitung
 - WLAN mit Zugriff auf mindestens eine ADS-B-Quelle
 
 ### Benötigte Komponenten: Headless-Controller
@@ -209,7 +217,7 @@ Optional:
 
 - BH1750 zur automatischen Helligkeitsregelung
 - BME280 für Temperatur, Luftfeuchte und Luftdruck
-- Mosquitto-kompatibler MQTT-Broker für Wind und Regen
+- Mosquitto-kompatibler MQTT-Broker für Außenklima, Wind und Regen
 
 | Option | Matrixcontroller | Headless-Controller |
 |---|---|---|
@@ -805,7 +813,9 @@ Lux-Schwellen. Manuelle Bedienung:
 Die Option **Helligkeit über Taster ändern** ist bei beiden Matrixvarianten
 standardmäßig aktiviert. Deaktiviert ignoriert sie UP/DOWN einschließlich
 des gleichzeitigen Tastendrucks. Webeinstellung und BH1750-Automatik bleiben
-wirksam. Gespeichert als `brightness_buttons_enabled`; alte Sicherungen
+wirksam. Die Checkbox steht unter **Helligkeit**; der Status nennt die aktuelle
+Auswahl. Beim Headless-Controller wird sie nicht angeboten. Gespeichert als
+`brightness_buttons_enabled`; alte Sicherungen
 ohne dieses Feld erhalten die aktuelle Einstellung.
 
 ### Matrix-Regen als Ruhebild
@@ -1016,7 +1026,8 @@ Das Routentest-Feld wird beim Seitenaufruf mit dem aktuellen Callsign vorbelegt.
 
 ### Liste der Konfigurationsoptionen
 
-Stand: **`.73`**. Die Tabellen beschreiben die Bedienung unter `/config`.
+Stand: **`3.6.1-dual-target.81` · 4. Dezember 2026**. Die Tabellen beschreiben
+die Bedienung unter `/config`.
 **Beide** bedeutet Matrix- und Headless-Variante, **Matrix** nur den
 Matrixcontroller. Angegebene Grenzen und Schrittweiten entsprechen dem Formular.
 
@@ -1090,7 +1101,7 @@ Ein normaler Wechsel von Standort, Radius oder Höhenfilter benötigt keinen Neu
 
 | Option | Auswahl / Eingabe | Variante |
 |---|---|---|
-| Wetterdaten ohne Flugzeug anzeigen | BME280-Wetterseite im Leerlauf ein / aus | Matrix |
+| Wetterdaten ohne Flugzeug anzeigen | Wetter-Ruheanzeige aus lokalen BME280- oder MQTT-Ersatzwerten ein / aus | Matrix |
 | MQTT-Wetter aktivieren | MQTT-Wetterdaten verwenden; lokale Wetter-Ruheanzeige nur beim Matrixcontroller | Beide |
 | Mosquitto-Server | Hostname oder IP-Adresse, bis zu 96 Zeichen; MQTT ohne TLS | Beide |
 | MQTT-Port | 1–65535 | Beide |
@@ -1115,6 +1126,7 @@ BME280 und BH1750 werden automatisch erkannt; ihre I²C-Adressen werden nicht
 | Status-LED | Aus, schwach oder normal | Beide |
 | Nachtruhe / Nachtabsenkung | Ein / aus; Anfang und Ende als Uhrzeit, auch über Mitternacht; gleiche Zeiten deaktivieren die Absenkung | Beide |
 | IP-Adresse beim Start anzeigen | Ein / aus; standardmäßig ein, Version und Standort bleiben Teil der Startanzeige | Matrix |
+| Radar ohne angezeigtes Flugzeug | Aus, automatisch / untere Hälfte oder volle Höhe; automatisch ohne Wetterdatenanzeige über die volle Höhe | Matrix 128×64 |
 | 128×64-Anordnung | Vollbildseiten mit wechselndem Radar (Standard) oder bisherige geteilte Ansicht; nur beim 128×64-Build | Matrix 128×64 |
 | Matrix um 180° drehen | Ein / aus, standardmäßig aus; dreht alle physischen Anzeigen ohne Zusatzpuffer | Beide Matrixgrößen |
 | Defekte rechte Spalten ausblenden | 125 statt 128 nutzbare Pixel; Inhalte werden entsprechend angeordnet | Matrix |
@@ -1340,6 +1352,13 @@ pio run -e adafruit_matrixportal_esp32s3
 pio run -e adafruit_matrixportal_esp32s3 -t upload
 ```
 
+Für das unterstützte 128×64-Panel den eigenen Build verwenden:
+
+```bash
+pio run -e adafruit_matrixportal_esp32s3_128x64
+pio run -e adafruit_matrixportal_esp32s3_128x64 -t upload
+```
+
 Headless-Server für das ESP32-S3-N16R8-Board kompilieren und übertragen:
 
 ```bash
@@ -1362,10 +1381,11 @@ Das ist für Updates und Ersatzcontroller meist erwünscht. Soll ein bereits
 benutztes Board vollständig neu eingerichtet werden, muss es vor dem Upload
 gezielt gelöscht werden; dabei gehen alle gespeicherten Einstellungen verloren.
 
-Die beiden Firmwaredateien liegen anschließend unter:
+Die drei Firmwaredateien liegen anschließend unter:
 
 ```text
 .pio/build/adafruit_matrixportal_esp32s3/firmware.bin
+.pio/build/adafruit_matrixportal_esp32s3_128x64/firmware.bin
 .pio/build/esp32s3_n16r8_headless/firmware.bin
 ```
 
@@ -1390,13 +1410,14 @@ Standort, Blickrichtung, aktive ADS-B-Quelle und Anzeigeradius kontrollieren.
 Die mitgelieferten Standardwerte sind auf den ursprünglichen Aufbau
 zugeschnitten und nicht als allgemeine Standortvorgabe gedacht.
 
-GitHub Actions baut bei Push und Pull Request beide Firmwarevarianten mit den
-Platzhalterwerten aus `include/secrets.h.example` und stellt beide BIN-Dateien
+GitHub Actions baut bei Push und Pull Request alle drei Firmwarevarianten mit den
+Platzhalterwerten aus `include/secrets.h.example` und stellt alle drei BIN-Dateien
 als getrennte Build-Artefakte bereit.
 
 | GitHub-Actions-Artefakt | Zielgerät | enthaltene Datei |
 |---|---|---|
-| `flightwall-matrixportal-s3` | Adafruit MatrixPortal S3 mit HUB75-Matrix | `firmware.bin` |
+| `flightwall-matrixportal-s3` | MatrixPortal S3 mit 128×32-HUB75-Matrix | `firmware.bin` |
+| `flightwall-matrixportal-s3-128x64` | MatrixPortal S3 mit unterstütztem 128×64-HUB75E-Panel | `firmware.bin` |
 | `flightwall-esp32s3-n16r8-headless` | ESP32-S3 DevKitC-1 N16R8 ohne Matrix | `firmware.bin` |
 
 Zum Herunterladen unter **Actions → letzter erfolgreicher „PlatformIO
@@ -1406,9 +1427,12 @@ eingecheckt.
 
 ### Fertige Release-Images
 
-Für stabile Versionen ist **Releases → Latest** der bevorzugte Downloadweg.
+Für getaggte 128×32- und Headless-Versionen ist **Releases → Latest** der
+bevorzugte Downloadweg. Der Release-Job veröffentlicht derzeit diese beiden
+Images. **Das 128×64-Image ist als eigenes Actions-Artefakt oder aus einem
+lokalen Build erhältlich; das 128×32-Release-Image ist dafür ungeeignet.**
 Ein Versionstag im Format `v<APP_VERSION>`, beispielsweise
-`v3.6.1-dual-target.33`, veröffentlicht nach zwei erfolgreichen Builds
+`v3.6.1-dual-target.81`, veröffentlicht nach erfolgreichem Build-Job
 automatisch:
 
 - `flightwall-matrixportal-<VERSION>.bin`
@@ -1417,8 +1441,9 @@ automatisch:
 - `firmware-manifest.json`
 
 Der Workflow bricht ab, wenn Tag und `APP_VERSION` nicht exakt übereinstimmen.
-Das Manifest nennt für beide Hardwarevarianten Dateiname, Größe, SHA-256-Wert
-und Quell-Commit. Dadurch lassen sich vertauschte oder beschädigte Images vor
+Das Manifest nennt für die beiden Release-Images Dateiname, Größe und
+SHA-256-Wert sowie Version und Tag. Der zugehörige Commit ist über den Tag
+und den Actions-Lauf nachvollziehbar. Dadurch lassen sich vertauschte oder beschädigte Images vor
 dem Web-OTA erkennen. Normale Build-Artefakte bleiben zusätzlich für jeden
 erfolgreichen Commit verfügbar.
 
@@ -1451,8 +1476,11 @@ Für den Headless-Server lautet die Adresse
 `http://flightwall-server.local/update`; dort muss die Datei aus
 `.pio/build/esp32s3_n16r8_headless/` beziehungsweise das mit `headless`
 bezeichnete Release-Image verwendet werden. Die Update-Seite zeigt die
-installierte Hardwarevariante ausdrücklich an. Images der beiden Varianten
-dürfen nicht miteinander vertauscht werden.
+installierte Hardwarevariante ausdrücklich an. Für 128×64 die Datei aus
+`.pio/build/adafruit_matrixportal_esp32s3_128x64/` oder das Actions-Artefakt
+`flightwall-matrixportal-s3-128x64` verwenden. Die drei Hardwarekennungen lauten
+`matrixportal_s3`, `matrixportal_s3_128x64` und `esp32s3_n16r8_headless`;
+ihre Images dürfen nicht miteinander vertauscht werden.
 
 ### PlatformIO-OTA
 
@@ -1573,10 +1601,14 @@ Nur generische Flughafen-Endungen werden bei Bedarf aus zu langen Namen
 entfernt; jede solche Anpassung erscheint im Bericht. Es wird kein
 identifizierender Name blind abgeschnitten oder geraten. Die FAA-Quelle
 liefert ICAO-Codes; fehlende zweibuchstabige Airline-Codes bleiben offen.
+Auch neuere dreibuchstabige Codes können noch in der Haupttabelle fehlen.
+Dann offizielle FAA-Nachträge oder Betreiber-/Behördenangaben prüfen und
+die manuell bestätigte Zuordnung mit Quelle dokumentieren. Ungeklärte Codes
+werden nicht durch geratene Namen ersetzt.
 
 Vorhandene Ergänzungen haben Vorrang vor Recherchedaten. Identische Einträge
-beider Geräte werden zusammengeführt. Unterschiedliche Angaben zum selben
-Code erscheinen mit beiden Versionen im Konfliktbericht, ohne automatische
+aller angegebenen Geräte werden zusammengeführt. Unterschiedliche Angaben zum selben
+Code erscheinen mit allen vorgefundenen Versionen im Konfliktbericht, ohne automatische
 Auswahl. Ebenso blockieren nicht erreichbare Controller, unvollständige
 Code-Listen nach Überlauf, mehrdeutige Quellen, fehlende Angaben und ungültige
 oder zu große Daten die Freigabe einer Upload-Datei.
@@ -1586,8 +1618,8 @@ Bei Status `blocked` (Rückgabecode 2) bleibt eine bereits vorhandene Datei am
 Ausgabepfad unverändert; sie gehört dann nicht zum neuen Lauf. Der aktuelle
 JSON-Bericht weist `output_written: false` aus. Bei Freigabe enthält er auch
 die Prüfsumme der neu erzeugten Datei. Konflikte müssen vor dem manuellen
-Upload geklärt werden. Anschließend dieselbe geprüfte Datei auf beiden
-Controllern hochladen; das Recherchewerkzeug führt diesen Schritt nicht aus.
+Upload geklärt werden. Anschließend dieselbe geprüfte Datei auf allen
+angegebenen Controllern hochladen; das Recherchewerkzeug führt diesen Schritt nicht aus.
 
 Mit `--airports-csv DATEI` und `--airlines-html DATEI` lassen sich lokale
 Quellsnapshots verwenden; der Bericht kennzeichnet diese und dokumentiert
@@ -1654,7 +1686,8 @@ python3 tools/generate_airport_coordinates.py
 python3 tools/validate_airport_names.py
 python3 tools/validate_airline_names.py
 python3 tools/validate_airport_coordinates.py
-pio run
+pio run -e adafruit_matrixportal_esp32s3 \
+  -e adafruit_matrixportal_esp32s3_128x64 -e esp32s3_n16r8_headless
 ```
 
 Nach dem Ergänzen neuer Flughafencodes wird die Koordinatentabelle mit
@@ -1664,12 +1697,18 @@ einer bereits heruntergeladenen `airports.csv`.
 
 Empfohlene Reihenfolge vor einem Controllerneustart:
 
-1. unbekannte Codes auf **beiden** Controllern prüfen oder herunterladen,
+1. unbekannte Codes auf **allen aktiven** Controllern prüfen oder herunterladen,
 2. Codes und Klartexte in die JSON-Quelldateien eintragen,
 3. bei Flughäfen zusätzlich Koordinaten und Höhe ergänzen,
 4. generierte C++-Tabellen neu erzeugen und alle Validatoren ausführen,
-5. beide Firmwarevarianten bauen und erst danach OTA beziehungsweise Neustart
-   durchführen.
+5. alle drei Firmwarevarianten bauen und prüfen; erst danach das passende
+   Image per OTA beziehungsweise USB installieren.
+
+Für reine Klartext-Ergänzungen genügt alternativ der oben beschriebene
+Lookup-Upload: bestehende Ergänzungen aller Geräte zusammenführen, neue Daten
+validieren und dieselbe Datei separat auf jedes Gerät laden. Dabei sind
+weder Firmwarebau noch Neustart erforderlich. Die Lookup-Version ist
+unabhängig von der Firmwareversion und wird im Status angezeigt.
 
 Unbekannte Codes werden während des Betriebs flüchtig gesammelt – jeweils bis
 zu 32 Airports und Airlines. Die Statusseite und `/api/status` zeigen die
