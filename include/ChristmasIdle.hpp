@@ -208,6 +208,75 @@ void drawPterosaur(uint32_t elapsed, int width, int height, Pixel pixel) {
     }
   }
 }
+// Dedicated side views with white beard, red hat, gift sack and curved gold runners.
+template<class Pixel>
+void drawSanta(uint32_t elapsed, int width, int height, Pixel pixel) {
+  static const char small[][35] = {
+    "       RRW                        ",
+    "      RRR W                       ",
+    "      FFW                         ",
+    "     WWWW                         ",
+    "  GGG RRRR                        ",
+    " GGGGGRRRRFF             B B      ",
+    " GGGGGRRRR         B     BBB      ",
+    " RRRRRRRRRRRR      BBBBBBBBFR     ",
+    "  RRRRRRRRRRR       BBBBBBB       ",
+    "   RRRRRRRRR         B  B         ",
+    "    Y   Y           B    B        ",
+    "  YYYYYYYYYYYY                    ",
+    " Y            Y                   ",
+  };
+  static const char large[][44] = {
+    "           RR                              ",
+    "          RRRR                             ",
+    "         RRRRRW                            ",
+    "         RRRR  W                           ",
+    "         WWFFW                             ",
+    "         FFFFW                             ",
+    "        WWWWWW                             ",
+    "        WWWWW                              ",
+    "    GGG  RRRRR                             ",
+    "   GGGGGRRRRRRR                            ",
+    "  GGGGGGRRRRRRRFF                B B       ",
+    "  GGGGGGRRRRRRRFF              B BBB       ",
+    "  GGGGGGRRRRRRR                B  BB       ",
+    " RRRRRRRRRRRRRRRRR          BBBBBBBBFFR    ",
+    " RRRRRRRRRRRRRRRRR         BBBBBBBBBB      ",
+    "  RRRRRRRRRRRRRRR           BBBBBBB        ",
+    "   RRRRRRRRRRRRR             B   B         ",
+    "     YY      YY              B   B         ",
+    "     YY      YY             B     B        ",
+    "  YYYYYYYYYYYYYYYYY                        ",
+    " YY               YY                       ",
+    " Y                 Y                       ",
+  };
+  const bool detailed = height >= 64;
+  const int spriteWidth = detailed ? 43 : 34;
+  const int spriteHeight = detailed ? 22 : 13;
+  const int sx = int(elapsed * uint32_t(width + 2 * spriteWidth) / 9000U) - spriteWidth;
+  const int sy = detailed ? 1 : 0;
+  for (int y = 0; y < spriteHeight; ++y) {
+    for (int x = 0; x < spriteWidth; ++x) {
+      const char cell = detailed ? large[y][x] : small[y][x];
+      uint16_t color;
+      switch (cell) {
+        case 'R': color = 0xf800; break;
+        case 'W': color = 0xffff; break;
+        case 'F': color = 0xfdb0; break;
+        case 'G': color = 0x05a0; break;
+        case 'Y': color = 0xffe0; break;
+        case 'B': color = 0xa300; break;
+        default: continue;
+      }
+      pixel(sx + x, sy + y, color);
+    }
+  }
+  // Reins join Santa's hand to the deer without crossing the face.
+  const int hand = detailed ? 18 : 13;
+  const int deer = detailed ? 27 : 20;
+  for (int x = hand; x < deer; ++x)
+    pixel(sx + x, sy + (detailed ? 12 : 7), 0x5280);
+}
 class Animation {
  public:
   void reset() { active_ = false; }
@@ -279,24 +348,8 @@ class Animation {
     // Alternate sky visitors, fifteen seconds apart, without restarting snow.
     if (phase_ >= 15000U && phase_ < 24000U)
       drawAirplane(phase_ - 15000U, width, height, dot);
-    // Santa and a reindeer cross the sky for nine seconds every thirty seconds.
-    if (phase_ < 9000U) {
-      const int sx = int(phase_ * uint32_t(width + 56) / 9000U) - 36;
-      const int sy = height >= 64 ? 4 : 0;
-      const uint8_t sleigh[] = {0x00,0x04,0x0e,0x0c,0x7e,0x7e,0x42,0x7e};
-      for (int y = 0; y < 8; ++y)
-        for (int x = 0; x < 8; ++x)
-          if (sleigh[y] & (1U << (7 - x)))
-            dot(sx + x, sy + y, y >= 6 ? 0xffe0 : y == 3 ? 0xffb0 : 0xf800);
-      dot(sx + 5, sy + 1, 0xffff);
-      const int rx = sx + 18;
-      const uint8_t deer[] = {0x05,0x06,0x04,0x7c,0x78,0x48};
-      for (int y = 0; y < 6; ++y)
-        for (int x = 0; x < 8; ++x)
-          if (deer[y] & (1U << (7 - x))) dot(rx + x, sy + y, 0xc300);
-      dot(rx + 7, sy + 2, 0xf800); // Rudolph's nose.
-      for (int x = sx + 8; x < rx; ++x) dot(x, sy + 5, 0x5280);
-    }
+    // Santa follows the same nine-second visitor window.
+    if (phase_ < 9000U) drawSanta(phase_, width, height, dot);
   }
  private:
   uint64_t snowMs_ = 0;

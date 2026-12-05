@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.6.1-dual-target.91 – 2026-12-05
+
+- Weihnachtsmann und Schlitten für beide Matrixgrößen als eigene Seitenansichten neu gezeichnet
+- Rote Zipfelmütze, weißer Bart, Gesicht, Geschenkesack und goldene geschwungene Kufen
+- Rentier und Zügel erhalten; Besucherwechsel, Schnee und Konfiguration unverändert
+
 ## 3.6.1-dual-target.90 – 2026-12-05
 
 - Neuen Flugsaurier-Entwurf mit kurzem Körper, zwei spitzen Flügeln, rückwärts gerichtetem Kopfkamm und geöffnetem Schnabel übernommen

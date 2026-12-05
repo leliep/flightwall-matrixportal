@@ -39,6 +39,20 @@ int main(int argc,char**argv){
   }
   assert(schedules.size()>=24);
  }
+ // Santa has separate face/beard/sack/runners and moves continuously in both sizes.
+ for(int height:{32,64})for(int width:{125,128}){
+  int previous=-1000;
+  for(unsigned t:{2500U,4500U}){
+   std::set<uint16_t> palette;int left=width,top=height,bottom=-1;
+   ChristmasIdle::drawSanta(t,width,height,[&](int x,int y,uint16_t c){
+    assert(x>=0&&x<width&&y>=0&&y<height);
+    palette.insert(c);left=std::min(left,x);top=std::min(top,y);bottom=std::max(bottom,y);
+   });
+   for(uint16_t c:{0xf800,0xffff,0xfdb0,0x05a0,0xffe0,0xa300,0x5280})assert(palette.count(c));
+   assert(left>previous);previous=left;
+   assert(bottom-top+1==(height==64?22:13));
+  }
+ }
  // Own pterosaur drawings: recognizable beak/body and distinct wing poses.
  for(int height:{32,64})for(int width:{125,128}){
   double center[4]={};int wingCount[4]={};
@@ -105,7 +119,7 @@ int main(int argc,char**argv){
    assert(frame[(top-2)*128+((width*618+500)/1000)]); // Star stays visible.
    assert(frame[(height-1)*128]); // Snow-covered ground spans the panel.
    for(int y=0;y<height;++y)for(int x=width;x<128;++x)assert(frame[y*128+x]==0);
-   for(int x=0;x<width;++x)sky+=frame[(height==64?6:2)*128+x]==0xf800;
+   for(int x=0;x<width;++x)sky+=frame[(height==64?9:4)*128+x]==0xf800;
    if(argc>1&&width==128&&(n==100||n==400)){
     std::ofstream out(std::string(argv[1])+(n==400?"/airplane-":"/christmas-")+std::to_string(height)+".ppm",std::ios::binary);
     out<<"P6\n"<<width*6<<" "<<height*6<<"\n255\n";
