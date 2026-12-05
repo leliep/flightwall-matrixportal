@@ -39,6 +39,34 @@ int main(int argc,char**argv){
   }
   assert(schedules.size()>=24);
  }
+ // Own pterosaur drawings: recognizable beak/body and distinct wing poses.
+ for(int height:{32,64})for(int width:{125,128}){
+  double center[4]={};int wingCount[4]={};
+  for(int pose=0;pose<4;++pose){
+   int beak=0,body=0;double sum=0;
+   ChristmasIdle::drawPterosaur(2400+pose*300,width,height,[&](int x,int y,uint16_t c){
+    assert(x>=0&&x<width&&y>=0&&y<(height==64?13:8));
+    if(c==0x881f){++wingCount[pose];sum+=y;}
+    beak+=c==0xff20;body+=c==0x45e0;
+   });
+   assert(wingCount[pose]>=3&&beak>=5&&body>10);center[pose]=sum/wingCount[pose];
+  }
+  assert(center[0]<center[1]&&center[1]<center[2]);
+  assert(center[1]==center[3]&&wingCount[1]==wingCount[3]);
+  ChristmasIdle::Animation a;uint32_t now=0xffffff00U;
+  for(int n=0;n<1900;++n,now+=50){
+   int ptero=0;
+   a.draw(now,width,height,[&](int x,int y,uint16_t c){assert(x>=0&&x<width&&y>=0&&y<height);ptero+=c==0x881f;},true);
+   if(n%900==660)assert(ptero>0);
+   if(n%900==100||n%900==400||n%900==820)assert(ptero==0);
+  }
+  // Turning the checkbox off safely returns to the unchanged two-visitor cycle.
+  std::array<uint16_t,128*64> switched{},original{};
+  a.draw(now,width,height,[&](int x,int y,uint16_t c){switched[y*128+x]=c;},false);
+  ChristmasIdle::Animation legacy;
+  legacy.draw(0,width,height,[&](int x,int y,uint16_t c){original[y*128+x]=c;});
+  assert(switched==original);
+ }
  // Verify both independently drawn side views, motion, details and lights.
  for(int height:{32,64})for(int width:{125,128}){
   const int spriteWidth=height==64?41:27,spriteHeight=height==64?13:8;
@@ -88,6 +116,18 @@ int main(int argc,char**argv){
   a.reset();render();assert(frame==initial); // Predictable restart after aircraft/quiet-hours interruption.
   now+=2000;render();assert(frame==initial); // No catch-up flood after a pause.
  }
+ if(argc>1)for(int height:{32,64}){
+  ChristmasIdle::Animation a;std::array<uint16_t,128*64>frame{};
+  for(int n=0;n<=712;++n){
+   frame.fill(0);a.draw(n*50,128,height,[&](int x,int y,uint16_t c){frame[y*128+x]=c;},true);
+   if(n==700||n==706||n==712){
+    std::ofstream out(std::string(argv[1])+"/ptero-"+std::to_string(height)+"-"+std::to_string((n-700)/6)+".ppm",std::ios::binary);
+    out<<"P6\n768 "<<height*6<<"\n255\n";
+    for(int y=0;y<height;++y)for(int dy=0;dy<6;++dy)for(int x=0;x<128;++x){uint16_t c=frame[y*128+x];const char rgb[]={char(((c>>11)&31)*255/31),char(((c>>5)&63)*255/63),char((c&31)*255/31)};for(int dx=0;dx<6;++dx)out.write(rgb,3);}
+   }
+  }
+ }
+
 }
 '''
 with tempfile.TemporaryDirectory(prefix='flightwall-christmas-') as d:
@@ -96,4 +136,4 @@ with tempfile.TemporaryDirectory(prefix='flightwall-christmas-') as d:
  args=[str(p/'test')]
  if len(sys.argv)>1:Path(sys.argv[1]).mkdir(parents=True,exist_ok=True);args.append(sys.argv[1])
  subprocess.run(args,check=True)
-print('Christmas: 32/64 rows, 125/128 columns, snow, twinkling tree, alternating sleigh/plane, separate side-view silhouettes/fin/windows/engine/lights/motion, bounds, rollover, interruption reset and small fixed state passed')
+print('Christmas: 32/64 rows, 125/128 columns, snow, twinkling tree, optional pterosaur/three wing poses/45s cycle, legacy sleigh/plane cycle, separate side-view silhouettes/fin/windows/engine/lights/motion, bounds, rollover, interruption reset and small fixed state passed')

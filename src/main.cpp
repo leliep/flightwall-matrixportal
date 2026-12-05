@@ -86,8 +86,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.88";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-05 idle radar target labels";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.89";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-05 optional Christmas pterosaur";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -532,6 +532,7 @@ bool environmentIdleDisplayEnabled = true;
 std::atomic<bool> matrixRainEnabled{false};
 MatrixRain::Animation matrixRainAnimation;
 std::atomic<bool> christmasIdleEnabled{false};
+std::atomic<bool> christmasPterosaurEnabled{false};
 ChristmasIdle::Animation christmasIdleAnimation;
 #endif
 bool mqttWeatherEnabled = true;
@@ -2490,7 +2491,8 @@ void drawIdleDisplay() {
   if (christmasIdleEnabled.load(std::memory_order_relaxed)) {
     matrixRainAnimation.reset();
     christmasIdleAnimation.draw(millis(), matrixLayoutWidth(), matrix.height(),
-        [](int x, int y, uint16_t color) { matrix.drawPixel(x, y, color); });
+        [](int x, int y, uint16_t color) { matrix.drawPixel(x, y, color); },
+        christmasPterosaurEnabled.load(std::memory_order_relaxed));
     showMatrix();
     return;
   }
@@ -4654,6 +4656,7 @@ PsramBuffer configurationJson() {
 #if FLIGHTWALL_HAS_MATRIX
   settings["matrix_rain_enabled"] = matrixRainEnabled.load(std::memory_order_relaxed);
   settings["christmas_idle_enabled"] = christmasIdleEnabled.load(std::memory_order_relaxed);
+  settings["christmas_pterosaur_enabled"] = christmasPterosaurEnabled.load(std::memory_order_relaxed);
   settings["boot_show_ip"] = bootShowIp.load(std::memory_order_relaxed);
   settings["matrix_rotation_180"] = matrixRotation180.load(std::memory_order_relaxed);
   settings["brightness_buttons_enabled"] = brightnessButtonsEnabled.load(std::memory_order_relaxed);
@@ -4733,6 +4736,9 @@ void handleConfigurationRestore() {
     webServer.send(400, "text/plain", "Invalid radar ground filter setting"); return;
   }
 #if FLIGHTWALL_HAS_MATRIX
+  if (!s["christmas_pterosaur_enabled"].isUnbound() && !s["christmas_pterosaur_enabled"].is<bool>()) {
+    webServer.send(400, "text/plain", "Invalid Christmas pterosaur setting"); return;
+  }
   if (!s["christmas_idle_enabled"].isUnbound() && !s["christmas_idle_enabled"].is<bool>()) {
     webServer.send(400, "text/plain", "Invalid Christmas idle setting"); return;
   }
@@ -4813,6 +4819,7 @@ void handleConfigurationRestore() {
 #if FLIGHTWALL_HAS_MATRIX
   putBool("matrixRain", "matrix_rain_enabled");
   putBool("xmasIdle", "christmas_idle_enabled");
+  putBool("xmasPtero", "christmas_pterosaur_enabled");
 #endif
   putBool("displayOn", "display_enabled"); putBool("envIdle", "environment_idle");
   putBool("mqttOn", "mqtt_enabled"); putString("mqttHost", "mqtt_host");
@@ -5501,6 +5508,12 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += "<p class='muted fieldWide'>" + String(uiText(
       "Weihnachtsbaum mit funkelnden Lichtern, Schnee sowie Schlitten und Flugzeug im Wechsel. Nur ohne angezeigtes Flugzeug; ersetzt Matrix-Regen, Wetter und Radar. Nachtruhe und Display-Aus haben Vorrang. Standardmäßig aus.",
       "Christmas tree with twinkling lights, snow and alternating sleigh and airplane. Only without a displayed aircraft; replaces Matrix rain, weather and radar. Quiet hours and display off take priority. Disabled by default.")) + "</p>";
+  html += "<label class='check fieldWide'><input type='checkbox' name='christmasPterosaur' value='1'" +
+      String(checked(christmasPterosaurEnabled.load(std::memory_order_relaxed))) + "> " +
+      uiText("Flugsaurier im Weihnachtsmotiv", "Pterosaur in Christmas scene") + "</label>";
+  html += "<p class='muted fieldWide'>" + String(uiText(
+      "Nur bei aktivierter Weihnachts-Ruheanzeige: Schlitten, Flugzeug und Flugsaurier mit schlagenden Flügeln wechseln sich alle 15 Sekunden ab. Standardmäßig aus; aktiviert Weihnachten nicht automatisch.",
+      "Only with Christmas idle display enabled: sleigh, airplane and a flapping pterosaur alternate every 15 seconds. Disabled by default; does not enable Christmas automatically.")) + "</p>";
   html += F("<label class='third'>Status-LED<select name='statusLedBrightness'><option value='0'");
   html += selected(statusLedBrightnessMode == 0);
   html += F(">aus</option><option value='1'");
@@ -6519,6 +6532,7 @@ bool applyWebSettings() {
     environmentIdleDisplayEnabled = webServer.hasArg("environmentIdle");
     matrixRainEnabled.store(webServer.hasArg("matrixRain"), std::memory_order_relaxed);
     christmasIdleEnabled.store(webServer.hasArg("christmasIdle"), std::memory_order_relaxed);
+    christmasPterosaurEnabled.store(webServer.hasArg("christmasPterosaur"), std::memory_order_relaxed);
 #endif
     statusLedBrightnessMode = constrain(
         webServer.arg("statusLedBrightness").toInt(), 0, 2);
@@ -6674,6 +6688,7 @@ bool applyWebSettings() {
     preferences.putBool("envIdle", environmentIdleDisplayEnabled);
     preferences.putBool("matrixRain", matrixRainEnabled.load(std::memory_order_relaxed));
     preferences.putBool("xmasIdle", christmasIdleEnabled.load(std::memory_order_relaxed));
+    preferences.putBool("xmasPtero", christmasPterosaurEnabled.load(std::memory_order_relaxed));
 #endif
     preferences.putBool("mqttOn", mqttWeatherEnabled);
     preferences.putString("mqttHost", mqttHost);
@@ -7423,6 +7438,8 @@ void handleStatusApi() {
   json += brightnessButtonsEnabled.load(std::memory_order_relaxed) ? "true" : "false";
   json += ",\"matrix_rotation_180\":";
   json += matrixRotation180.load(std::memory_order_relaxed) ? "true" : "false";
+  json += ",\"christmas_pterosaur_enabled\":";
+  json += christmasPterosaurEnabled.load(std::memory_order_relaxed) ? "true" : "false";
   json += ",\"christmas_idle_enabled\":";
   json += christmasIdleEnabled.load(std::memory_order_relaxed) ? "true" : "false";
   json += ",\"matrix_rain_enabled\":";
@@ -9186,6 +9203,7 @@ void setup() {
   environmentIdleDisplayEnabled = preferences.getBool("envIdle", true);
   matrixRainEnabled.store(preferences.getBool("matrixRain", false), std::memory_order_relaxed);
   christmasIdleEnabled.store(preferences.getBool("xmasIdle", false), std::memory_order_relaxed);
+  christmasPterosaurEnabled.store(preferences.getBool("xmasPtero", false), std::memory_order_relaxed);
 #else
   environmentIdleDisplayEnabled = false;
 #endif

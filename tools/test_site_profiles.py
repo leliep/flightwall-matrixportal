@@ -174,6 +174,16 @@ int main(){
  request["settings"]["christmas_idle_enabled"]=false;post();assert(webServer.status==200&&preferences.numbers["xmasIdle"]==0);
  request["settings"].remove("christmas_idle_enabled");
 #endif
+#if FLIGHTWALL_HAS_MATRIX
+ request["settings"]["christmas_pterosaur_enabled"]=true;post();assert(webServer.status==200&&preferences.numbers["xmasPtero"]==1);
+ request["settings"].remove("christmas_pterosaur_enabled");post();assert(webServer.status==200&&preferences.numbers["xmasPtero"]==1);
+ const int pteroWrites=preferences.writes;manualRebootAt=0;
+ request["settings"]["christmas_pterosaur_enabled"]="true";post();assert(webServer.status==400&&preferences.writes==pteroWrites&&!manualRebootAt);
+ request["settings"]["christmas_pterosaur_enabled"]=nullptr;post();assert(webServer.status==400&&preferences.writes==pteroWrites);
+ request["settings"]["christmas_pterosaur_enabled"]=1;post();assert(webServer.status==400&&preferences.writes==pteroWrites);
+ request["settings"]["christmas_pterosaur_enabled"]=false;post();assert(webServer.status==200&&preferences.numbers["xmasPtero"]==0);
+ request["settings"].remove("christmas_pterosaur_enabled");
+#endif
  // Shared radar filter is restored on matrix and headless, preserving old backups.
  request["settings"]["radar_hide_ground"]=true;post();assert(webServer.status==200&&preferences.numbers["radarHideGnd"]==1);
  request["settings"].remove("radar_hide_ground");post();assert(webServer.status==200&&preferences.numbers["radarHideGnd"]==1);

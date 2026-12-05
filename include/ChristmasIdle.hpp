@@ -75,22 +75,155 @@ void drawAirplane(uint32_t elapsed, int width, int height, Pixel pixel) {
     }
   }
 }
+// Own pixel drawings for both panels, with up / glide / down wing poses.
+template<class Pixel>
+void drawPterosaur(uint32_t elapsed, int width, int height, Pixel pixel) {
+  static const char smallBody[8][26] = {
+      "            O            ",
+      "             O GEG       ",
+      "              GGGGGKKKKKK",
+      "             GGGGGOOOO   ",
+      "DDDD    GGGGGGG          ",
+      "  DDDDDDDDDDDD           ",
+      "            O            ",
+      "          OO             ",
+  };
+  static const char smallWings[3][8][26] = {
+    {
+      "   P                     ",
+      "    PP                   ",
+      "    PPPP                 ",
+      "    PPPPPP               ",
+      "    PPPPPPPP             ",
+      "                         ",
+      "                         ",
+      "                         ",
+    },
+    {
+      "                         ",
+      "                         ",
+      "                         ",
+      " P                       ",
+      "   PPPPPPPPP             ",
+      "    P                    ",
+      "                         ",
+      "                         ",
+    },
+    {
+      "                         ",
+      "                         ",
+      "                         ",
+      "                         ",
+      "           P             ",
+      "    PPPPP                ",
+      "    PP                   ",
+      "   P                     ",
+    },
+  };
+  static const char largeBody[13][38] = {
+      "                  O                  ",
+      "                   O                 ",
+      "                    OO   GEIG        ",
+      "                     OOOGGGGGGKKKKKK ",
+      "                      OOGGGGGKKKKKKKK",
+      "                      GGGGG  OOOO    ",
+      "DDDD           GGGGGGGGGG            ",
+      " DDDDDD     GGGGGGGGGGGG             ",
+      "     DDDDDDDDDDDDDDDDD               ",
+      "              DDDDD OO               ",
+      "                    OOO              ",
+      "                                     ",
+      "                                     ",
+  };
+  static const char largeWings[3][13][38] = {
+    {
+      "    P                                ",
+      "     PP                              ",
+      "     PPPP                            ",
+      "     PPPPPP                          ",
+      "      PPPPPPP                        ",
+      "      PPPPPPPPP                      ",
+      "      PPPPPPPPPPP                    ",
+      "      PPPPPPPPPPPPP                  ",
+      "                                     ",
+      "                                     ",
+      "                                     ",
+      "                                     ",
+      "                                     ",
+    },
+    {
+      "                                     ",
+      "                                     ",
+      "                                     ",
+      "                                     ",
+      "                                     ",
+      " P                                   ",
+      "   PPPPPPP                           ",
+      "    PPPPPPPPPPPPPPP                  ",
+      "     P                               ",
+      "                                     ",
+      "                                     ",
+      "                                     ",
+      "                                     ",
+    },
+    {
+      "                                     ",
+      "                                     ",
+      "                                     ",
+      "                                     ",
+      "                                     ",
+      "                                     ",
+      "                                     ",
+      "                  P                  ",
+      "      PPPPPPPPPP                     ",
+      "      PPPPPPP                        ",
+      "     PPPPP                           ",
+      "     PP                              ",
+      "    P                                ",
+    },
+  };
+  const bool detailed = height >= 64;
+  const int spriteWidth = detailed ? 37 : 25;
+  const int spriteHeight = detailed ? 13 : 8;
+  const int sx = int(elapsed * uint32_t(width + 2 * spriteWidth) / 9000U) - spriteWidth;
+  const unsigned step = (elapsed / 300U) % 4U;
+  const unsigned pose = step == 3 ? 1 : step;
+  for (int y = 0; y < spriteHeight; ++y) {
+    for (int x = 0; x < spriteWidth; ++x) {
+      char cell = detailed ? largeBody[y][x] : smallBody[y][x];
+      if (cell == ' ') cell = detailed ? largeWings[pose][y][x] : smallWings[pose][y][x];
+      uint16_t color;
+      switch (cell) {
+        case 'G': color = 0x45e0; break;
+        case 'D': color = 0x2360; break;
+        case 'P': color = 0x881f; break;
+        case 'O': color = 0xfc00; break;
+        case 'K': color = 0xff20; break;
+        case 'E': color = 0xffff; break;
+        case 'I': color = 0; break;
+        default: continue;
+      }
+      pixel(sx + x, y, color);
+    }
+  }
+}
 class Animation {
  public:
   void reset() { active_ = false; }
   template<class Pixel>
-  void draw(uint32_t now, int width, int height, Pixel pixel) {
+  void draw(uint32_t now, int width, int height, Pixel pixel, bool pterosaur = false) {
     if (width < 32 || height < 16) return;
-    if (!active_ || uint32_t(now - last_) > 500) {
+    if (!active_ || uint32_t(now - last_) > 500 || pterosaur != pterosaur_) {
       phase_ = 0;
       snowMs_ = 0;
     } else {
       const uint32_t elapsed = now - last_;
-      phase_ = (phase_ + elapsed) % 30000U;
+      phase_ = (phase_ + elapsed) % (pterosaur ? 45000U : 30000U);
       snowMs_ += elapsed;
     }
     last_ = now;
     active_ = true;
+    pterosaur_ = pterosaur;
     const uint32_t tick = phase_ / 100U;
     auto dot = [&](int x, int y, uint16_t color) {
       if (x >= 0 && x < width && y >= 0 && y < height) pixel(x, y, color);
@@ -139,6 +272,9 @@ class Animation {
     dot(cx - 1, top - 2, star);
     dot(cx + 1, top - 2, star);
     dot(cx, top - 1, star);
+    // Optional third visitor; without it the original two-visitor cycle stays intact.
+    if (pterosaur && phase_ >= 30000U && phase_ < 39000U)
+      drawPterosaur(phase_ - 30000U, width, height, dot);
     // Alternate sky visitors, fifteen seconds apart, without restarting snow.
     if (phase_ >= 15000U && phase_ < 24000U)
       drawAirplane(phase_ - 15000U, width, height, dot);
@@ -164,6 +300,6 @@ class Animation {
  private:
   uint64_t snowMs_ = 0;
   uint32_t last_ = 0, phase_ = 0;
-  bool active_ = false;
+  bool active_ = false, pterosaur_ = false;
 };
 } // namespace ChristmasIdle

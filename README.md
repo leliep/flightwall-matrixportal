@@ -63,7 +63,7 @@ unterschiedlichen Firmwareimages und WLAN-Rückfallmodus weiter unten.
 
 | Merkmal | Stand |
 |---|---|
-| Firmware | `3.6.1-dual-target.88` |
+| Firmware | `3.6.1-dual-target.89` |
 | Controller | Adafruit MatrixPortal S3 oder ESP32-S3 DevKitC-1 N16R8 |
 | Anzeige Matrixcontroller | 2 × 64×32 HUB75 (128×32 Pixel) oder eigener 128×64-Build, optional 125 nutzbare Spalten, und Web-Display |
 | Anzeige Headless-Controller | responsives Web-Display |
@@ -881,6 +881,16 @@ Bildpuffer und keine dynamischen Speicherreservierungen für die Animation.
 Beim Headless-Build wird die Option nicht angeboten; das Webdisplay bleibt
 unverändert.
 
+Ab `.89` ergänzt die eigene Checkbox **Flugsaurier im Weihnachtsmotiv** einen
+kleinen Flugsaurier mit langem Schnabel, Kopfkamm und schlagenden Flügeln.
+Standardmäßig aus; sie wirkt nur bei eingeschalteter Weihnachts-Ruheanzeige
+und aktiviert diese nicht automatisch. Ist sie an, wechseln Schlitten, Flugzeug
+und Flugsaurier alle 15 Sekunden; sonst bleibt der bisherige Zweierwechsel
+erhalten. Eigene 25×8- und 37×13-Pixelzeichnungen sowie drei Flügelstellungen
+benötigen keinen zusätzlichen Bildpuffer. Gespeichert als
+`christmas_pterosaur_enabled`, einschließlich Status-API und Sicherung; alte
+Sicherungen ohne diesen Wert behalten die vorhandene Auswahl bei.
+
 ### Matrix-Regen als Ruhebild
 
 Ab `.75` kann unter **Display → Matrix-Regen als Ruhebild** ein grüner
@@ -1089,7 +1099,7 @@ Das Routentest-Feld wird beim Seitenaufruf mit dem aktuellen Callsign vorbelegt.
 
 ### Liste der Konfigurationsoptionen
 
-Stand: **`3.6.1-dual-target.88` · 5. Dezember 2026**. Die Tabellen beschreiben
+Stand: **`3.6.1-dual-target.89` · 5. Dezember 2026**. Die Tabellen beschreiben
 die Bedienung unter `/config`.
 **Beide** bedeutet Matrix- und Headless-Variante, **Matrix** nur den
 Matrixcontroller. Angegebene Grenzen und Schrittweiten entsprechen dem Formular.
@@ -1185,6 +1195,7 @@ BME280 und BH1750 werden automatisch erkannt; ihre I²C-Adressen werden nicht
 | Option | Auswahl / Eingabe | Variante |
 |---|---|---|
 | Display eingeschaltet | Matrixausgabe ein / aus | Matrix |
+| Flugsaurier im Weihnachtsmotiv | Ein / aus, standardmäßig aus; zusätzlicher Besucher mit Flügelschlag bei aktiver Weihnachtsanzeige | Beide Matrixgrößen |
 | Weihnachts-Ruheanzeige | Ein / aus, standardmäßig aus; Baum, Schnee und Schlitten statt anderer Ruheanzeigen | Beide Matrixgrößen |
 | Matrix-Regen als Ruhebild | Ein / aus, standardmäßig aus; ersetzt Wetter/Radar ohne angezeigtes Flugzeug | Beide Matrixgrößen |
 | Status-LED | Aus, schwach oder normal | Beide |
@@ -1497,7 +1508,7 @@ bevorzugte Downloadweg. Der Release-Job veröffentlicht derzeit diese beiden
 Images. **Das 128×64-Image ist als eigenes Actions-Artefakt oder aus einem
 lokalen Build erhältlich; das 128×32-Release-Image ist dafür ungeeignet.**
 Ein Versionstag im Format `v<APP_VERSION>`, beispielsweise
-`v3.6.1-dual-target.88`, veröffentlicht nach erfolgreichem Build-Job
+`v3.6.1-dual-target.89`, veröffentlicht nach erfolgreichem Build-Job
 automatisch:
 
 - `flightwall-matrixportal-<VERSION>.bin`

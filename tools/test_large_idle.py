@@ -13,7 +13,7 @@ code=r'''
 #include <cassert>
 #include <cmath>
 using std::isfinite;
-std::atomic<bool>matrixRainEnabled{false},radarIdleEnabled{true},christmasIdleEnabled{false};
+std::atomic<bool>matrixRainEnabled{false},radarIdleEnabled{true},christmasIdleEnabled{false},christmasPterosaurEnabled{false};
 MatrixRain::Animation matrixRainAnimation;
 ChristmasIdle::Animation christmasIdleAnimation;
 uint32_t millis(){return 100;}

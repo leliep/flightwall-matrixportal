@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.6.1-dual-target.89 – 2026-12-05
+
+- Optionale Checkbox „Flugsaurier im Weihnachtsmotiv“, standardmäßig aus
+- Eigene Zeichnungen für beide Matrixgrößen mit langem Schnabel, Kopfkamm und drei Flügelstellungen
+- Bei aktiver Option Schlitten, Flugzeug und Flugsaurier im 15-Sekunden-Wechsel; sonst bisheriger Ablauf
+- Dauerhaft gespeichert, Status-API und kompatible Wiederherstellung; Weihnachten wird nicht automatisch aktiviert
+- Unveränderte Anzeigeprioritäten und weiterhin kein zusätzlicher Bildpuffer
+
 ## 3.6.1-dual-target.88 – 2026-12-05
 
 - 128×64-Ruhe-Vollbildradar mit kleiner Callsign-Zeile am unteren Rand
