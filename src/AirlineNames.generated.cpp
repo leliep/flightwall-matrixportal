@@ -59,6 +59,7 @@ const AirlineName names[] = {
   {"AZG", "Silk Way West Airlines"},
   {"BA", "British Airways"},
   {"BAF", "Belgian Air Force"},
+  {"BAH", "BAHRAIN ROYAL FLIGHT (BAH)"},
   {"BAW", "British Airways"},
   {"BBB", "Blackbird Air"},
   {"BBC", "Biman Bangladesh Airlines"},

@@ -46,7 +46,7 @@ int main(int argc,char**argv){
    int beak=0,body=0;double sum=0;
    ChristmasIdle::drawPterosaur(2400+pose*300,width,height,[&](int x,int y,uint16_t c){
     assert(x>=0&&x<width&&y>=0&&y<(height==64?13:8));
-    if(c==0x881f){++wingCount[pose];sum+=y;}
+    if((c==0xb01f||c==0x6018)){++wingCount[pose];sum+=y;}
     beak+=c==0xff20;body+=c==0x45e0;
    });
    assert(wingCount[pose]>=3&&beak>=5&&body>10);center[pose]=sum/wingCount[pose];
@@ -56,7 +56,7 @@ int main(int argc,char**argv){
   ChristmasIdle::Animation a;uint32_t now=0xffffff00U;
   for(int n=0;n<1900;++n,now+=50){
    int ptero=0;
-   a.draw(now,width,height,[&](int x,int y,uint16_t c){assert(x>=0&&x<width&&y>=0&&y<height);ptero+=c==0x881f;},true);
+   a.draw(now,width,height,[&](int x,int y,uint16_t c){assert(x>=0&&x<width&&y>=0&&y<height);ptero+=(c==0xb01f||c==0x6018);},true);
    if(n%900==660)assert(ptero>0);
    if(n%900==100||n%900==400||n%900==820)assert(ptero==0);
   }

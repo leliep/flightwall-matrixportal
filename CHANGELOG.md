@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.6.1-dual-target.90 – 2026-12-05
+
+- Neuen Flugsaurier-Entwurf mit kurzem Körper, zwei spitzen Flügeln, rückwärts gerichtetem Kopfkamm und geöffnetem Schnabel übernommen
+- Für beide Matrixgrößen aufeinander abgestimmte Aufwärts-, Gleit- und Abwärtsstellungen; Kopf und Körper bleiben stabil
+- Checkbox, Aktivierungszustand, Besucherwechsel und alle anderen Einstellungen unverändert
+- Airlinecode BAH laut FAA ergänzt und Tabelle neu erzeugt/validiert
+
 ## 3.6.1-dual-target.89 – 2026-12-05
 
 - Optionale Checkbox „Flugsaurier im Weihnachtsmotiv“, standardmäßig aus

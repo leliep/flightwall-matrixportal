@@ -63,7 +63,7 @@ unterschiedlichen Firmwareimages und WLAN-Rückfallmodus weiter unten.
 
 | Merkmal | Stand |
 |---|---|
-| Firmware | `3.6.1-dual-target.89` |
+| Firmware | `3.6.1-dual-target.90` |
 | Controller | Adafruit MatrixPortal S3 oder ESP32-S3 DevKitC-1 N16R8 |
 | Anzeige Matrixcontroller | 2 × 64×32 HUB75 (128×32 Pixel) oder eigener 128×64-Build, optional 125 nutzbare Spalten, und Web-Display |
 | Anzeige Headless-Controller | responsives Web-Display |
@@ -887,7 +887,9 @@ Standardmäßig aus; sie wirkt nur bei eingeschalteter Weihnachts-Ruheanzeige
 und aktiviert diese nicht automatisch. Ist sie an, wechseln Schlitten, Flugzeug
 und Flugsaurier alle 15 Sekunden; sonst bleibt der bisherige Zweierwechsel
 erhalten. Eigene 25×8- und 37×13-Pixelzeichnungen sowie drei Flügelstellungen
-benötigen keinen zusätzlichen Bildpuffer. Gespeichert als
+benötigen keinen zusätzlichen Bildpuffer. Ab `.90` ist die Form prägnanter:
+kurzer Körper, zwei spitze Flügel, rückwärts gerichteter Kopfkamm und ein
+langer Schnabel mit sichtbarer Maulöffnung. Gespeichert als
 `christmas_pterosaur_enabled`, einschließlich Status-API und Sicherung; alte
 Sicherungen ohne diesen Wert behalten die vorhandene Auswahl bei.
 
@@ -1099,7 +1101,7 @@ Das Routentest-Feld wird beim Seitenaufruf mit dem aktuellen Callsign vorbelegt.
 
 ### Liste der Konfigurationsoptionen
 
-Stand: **`3.6.1-dual-target.89` · 5. Dezember 2026**. Die Tabellen beschreiben
+Stand: **`3.6.1-dual-target.90` · 5. Dezember 2026**. Die Tabellen beschreiben
 die Bedienung unter `/config`.
 **Beide** bedeutet Matrix- und Headless-Variante, **Matrix** nur den
 Matrixcontroller. Angegebene Grenzen und Schrittweiten entsprechen dem Formular.
@@ -1508,7 +1510,7 @@ bevorzugte Downloadweg. Der Release-Job veröffentlicht derzeit diese beiden
 Images. **Das 128×64-Image ist als eigenes Actions-Artefakt oder aus einem
 lokalen Build erhältlich; das 128×32-Release-Image ist dafür ungeeignet.**
 Ein Versionstag im Format `v<APP_VERSION>`, beispielsweise
-`v3.6.1-dual-target.89`, veröffentlicht nach erfolgreichem Build-Job
+`v3.6.1-dual-target.90`, veröffentlicht nach erfolgreichem Build-Job
 automatisch:
 
 - `flightwall-matrixportal-<VERSION>.bin`

@@ -75,37 +75,27 @@ void drawAirplane(uint32_t elapsed, int width, int height, Pixel pixel) {
     }
   }
 }
-// Own pixel drawings for both panels, with up / glide / down wing poses.
+// Reviewed short-body pterosaur: split beak, backward crest and two articulated wings.
 template<class Pixel>
 void drawPterosaur(uint32_t elapsed, int width, int height, Pixel pixel) {
   static const char smallBody[8][26] = {
-      "            O            ",
-      "             O GEG       ",
-      "              GGGGGKKKKKK",
-      "             GGGGGOOOO   ",
-      "DDDD    GGGGGGG          ",
-      "  DDDDDDDDDDDD           ",
-      "            O            ",
-      "          OO             ",
+      "              O          ",
+      "               OOEG      ",
+      "                 GGGKKKKK",
+      "                GGGOOOO  ",
+      "              GGG        ",
+      "         GGGGGGG         ",
+      "    DDDDDDDDDD           ",
+      "          O  O           ",
   };
   static const char smallWings[3][8][26] = {
     {
-      "   P                     ",
-      "    PP                   ",
-      "    PPPP                 ",
-      "    PPPPPP               ",
-      "    PPPPPPPP             ",
-      "                         ",
-      "                         ",
-      "                         ",
-    },
-    {
-      "                         ",
-      "                         ",
-      "                         ",
-      " P                       ",
-      "   PPPPPPPPP             ",
-      "    P                    ",
+      "   P        V            ",
+      "    P       V            ",
+      "    PPP    VV            ",
+      "    PPPPP  VVV           ",
+      "    PPPPPPPVVV           ",
+      "            P V          ",
       "                         ",
       "                         ",
     },
@@ -114,37 +104,47 @@ void drawPterosaur(uint32_t elapsed, int width, int height, Pixel pixel) {
       "                         ",
       "                         ",
       "                         ",
-      "           P             ",
-      "    PPPPP                ",
-      "    PP                   ",
-      "   P                     ",
+      " P                V      ",
+      "   PPPPPPPPPP VVVV       ",
+      "     P          V        ",
+      "                         ",
+    },
+    {
+      "                         ",
+      "                         ",
+      "                         ",
+      "                         ",
+      "                         ",
+      "            P V          ",
+      "      PP     VVV         ",
+      "   P             V       ",
     },
   };
   static const char largeBody[13][38] = {
       "                  O                  ",
-      "                   O                 ",
-      "                    OO   GEIG        ",
-      "                     OOOGGGGGGKKKKKK ",
-      "                      OOGGGGGKKKKKKKK",
-      "                      GGGGG  OOOO    ",
-      "DDDD           GGGGGGGGGG            ",
-      " DDDDDD     GGGGGGGGGGGG             ",
-      "     DDDDDDDDDDDDDDDDD               ",
-      "              DDDDD OO               ",
-      "                    OOO              ",
-      "                                     ",
+      "                    O                ",
+      "                      OO             ",
+      "                       OOOEIGKKKKKK  ",
+      "                        GGGGKKIIIIIKK",
+      "                      GGDDDDOOOOOO   ",
+      "                    GGGG             ",
+      "             GGGGGGGGG               ",
+      "        DDDDDDDDDDDDD                ",
+      "      DDDD   DDDDDD                  ",
+      "                O  O                 ",
+      "               OO  OO                ",
       "                                     ",
   };
   static const char largeWings[3][13][38] = {
     {
-      "    P                                ",
-      "     PP                              ",
-      "     PPPP                            ",
-      "     PPPPPP                          ",
-      "      PPPPPPP                        ",
-      "      PPPPPPPPP                      ",
-      "      PPPPPPPPPPP                    ",
-      "      PPPPPPPPPPPPP                  ",
+      "     P              V                ",
+      "      P            VV                ",
+      "      PPP         VVV                ",
+      "      PPPPP      VVVV                ",
+      "      PPPPPPP   VVVVV                ",
+      "       PPPPPPPPVVVVVV                ",
+      "      P  P  PPPPPVVVV                ",
+      "                  P V                ",
       "                                     ",
       "                                     ",
       "                                     ",
@@ -157,11 +157,11 @@ void drawPterosaur(uint32_t elapsed, int width, int height, Pixel pixel) {
       "                                     ",
       "                                     ",
       "                                     ",
-      " P                                   ",
-      "   PPPPPPP                           ",
-      "    PPPPPPPPPPPPPPP                  ",
-      "     P                               ",
       "                                     ",
+      " P                        V          ",
+      "   PPPPPPPPPPPPPPPP VVVVV            ",
+      "     PPPPPPPP          V             ",
+      "       P                             ",
       "                                     ",
       "                                     ",
       "                                     ",
@@ -174,12 +174,12 @@ void drawPterosaur(uint32_t elapsed, int width, int height, Pixel pixel) {
       "                                     ",
       "                                     ",
       "                                     ",
-      "                  P                  ",
-      "      PPPPPPPPPP                     ",
-      "      PPPPPPP                        ",
-      "     PPPPP                           ",
-      "     PP                              ",
-      "    P                                ",
+      "                  P V                ",
+      "              PP   VV                ",
+      "         PPPP     VVVV               ",
+      "        PPP      VVVVV               ",
+      "       P            VVV              ",
+      "     P                 V             ",
     },
   };
   const bool detailed = height >= 64;
@@ -196,7 +196,8 @@ void drawPterosaur(uint32_t elapsed, int width, int height, Pixel pixel) {
       switch (cell) {
         case 'G': color = 0x45e0; break;
         case 'D': color = 0x2360; break;
-        case 'P': color = 0x881f; break;
+        case 'P': color = 0xb01f; break;
+        case 'V': color = 0x6018; break;
         case 'O': color = 0xfc00; break;
         case 'K': color = 0xff20; break;
         case 'E': color = 0xffff; break;
