@@ -86,8 +86,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.85";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-04 independent smooth snow";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.86";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-05 Christmas airplane";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -5421,8 +5421,8 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
       String(checked(christmasIdleEnabled.load(std::memory_order_relaxed))) + "> " +
       uiText("Weihnachts-Ruheanzeige", "Christmas idle display") + "</label>";
   html += "<p class='muted fieldWide'>" + String(uiText(
-      "Weihnachtsbaum mit funkelnden Lichtern, Schnee und gelegentlichem Schlitten. Nur ohne angezeigtes Flugzeug; ersetzt Matrix-Regen, Wetter und Radar. Nachtruhe und Display-Aus haben Vorrang. Standardmäßig aus.",
-      "Christmas tree with twinkling lights, snow and an occasional sleigh. Only without a displayed aircraft; replaces Matrix rain, weather and radar. Quiet hours and display off take priority. Disabled by default.")) + "</p>";
+      "Weihnachtsbaum mit funkelnden Lichtern, Schnee sowie Schlitten und Flugzeug im Wechsel. Nur ohne angezeigtes Flugzeug; ersetzt Matrix-Regen, Wetter und Radar. Nachtruhe und Display-Aus haben Vorrang. Standardmäßig aus.",
+      "Christmas tree with twinkling lights, snow and alternating sleigh and airplane. Only without a displayed aircraft; replaces Matrix rain, weather and radar. Quiet hours and display off take priority. Disabled by default.")) + "</p>";
   html += F("<label class='third'>Status-LED<select name='statusLedBrightness'><option value='0'");
   html += selected(statusLedBrightnessMode == 0);
   html += F(">aus</option><option value='1'");

@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.6.1-dual-target.86 – 2026-12-05
+
+- Weihnachtsmotiv abwechselnd mit Schlitten und kleinem Flugzeug alle 15 Sekunden
+- Flugzeugsilhouette mit Flügeln, Leitwerk, Cockpit und blinkenden Positionslichtern; auf 128×64 doppelt skaliert
+- Baum, kontinuierliche Schneebewegung und Anzeigeprioritäten bleiben erhalten; kein zusätzlicher Bildpuffer
+- Flughafencodes PGF und BDL mit Koordinaten und Höhe ergänzt; Tabellen neu erzeugt und validiert
+
 ## 3.6.1-dual-target.85 – 2026-12-04
 
 - Individuelle Fallgeschwindigkeiten, Startphasen und seitliche Drift für Schneeflocken

@@ -23,6 +23,29 @@ inline uint16_t snowColor(uint16_t color, unsigned weight) {
       ((((color >> 5) & 63U) * weight / 1000U) << 5) |
       ((color & 31U) * weight / 1000U));
 }
+// A compact top-down jet: tail behind swept wings, long fuselage and cockpit.
+// Pixel clipping is provided by the caller, shared with the rest of the scene.
+template<class Pixel>
+void drawAirplane(uint32_t elapsed, int width, int height, Pixel pixel) {
+  const int scale = height >= 64 ? 2 : 1;
+  const int spriteWidth = 19 * scale;
+  const int sx = int(elapsed * uint32_t(width + 2 * spriteWidth) / 9000U) - spriteWidth;
+  const int sy = height >= 64 ? 2 : 0;
+  const uint32_t shape[] = {0x10800, 0x19c00, 0x7ffff, 0x19c00, 0x10800};
+  auto dot = [&](int x, int y, uint16_t color) {
+    for (int dy = 0; dy < scale; ++dy)
+      for (int dx = 0; dx < scale; ++dx)
+        pixel(sx + x * scale + dx, sy + y * scale + dy, color);
+  };
+  for (int y = 0; y < 5; ++y)
+    for (int x = 0; x < 19; ++x)
+      if (shape[y] & (1UL << (18 - x)))
+        dot(x, y, y == 2 && x >= 13 && x <= 15 ? 0x04ff : 0xdedb);
+  const bool lightsOn = (elapsed / 400U) % 2U == 0;
+  dot(7, 0, lightsOn ? 0xf800 : 0x8000);
+  dot(7, 4, lightsOn ? 0x07e0 : 0x0300);
+  if (elapsed % 1200U < 100U) dot(2, 2, 0xffff);
+}
 class Animation {
  public:
   void reset() { active_ = false; }
@@ -87,6 +110,9 @@ class Animation {
     dot(cx - 1, top - 2, star);
     dot(cx + 1, top - 2, star);
     dot(cx, top - 1, star);
+    // Alternate sky visitors, fifteen seconds apart, without restarting snow.
+    if (phase_ >= 15000U && phase_ < 24000U)
+      drawAirplane(phase_ - 15000U, width, height, dot);
     // Santa and a reindeer cross the sky for nine seconds every thirty seconds.
     if (phase_ < 9000U) {
       const int sx = int(phase_ * uint32_t(width + 56) / 9000U) - 36;
