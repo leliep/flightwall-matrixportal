@@ -39,21 +39,25 @@ int main(int argc,char**argv){
   }
   assert(schedules.size()>=24);
  }
- // Verify the actual airplane silhouette, scaling, motion and navigation lights.
+ // Verify both independently drawn side views, motion, details and lights.
  for(int height:{32,64})for(int width:{125,128}){
-  const int scale=height==64?2:1;
+  const int spriteWidth=height==64?41:27,spriteHeight=height==64?13:8;
   int previousMin=-1;
   for(uint32_t elapsed:{2500U,4500U}){
-   int minX=width,maxX=-1,minY=height,maxY=-1,body=0,red=0,green=0;
+   int minX=width,maxX=-1,minY=height,maxY=-1,body=0,red=0,tail=0,windows=0,engine=0;
    ChristmasIdle::drawAirplane(elapsed,width,height,[&](int x,int y,uint16_t c){
     if(x<0||x>=width||y<0||y>=height)return;
     minX=std::min(minX,x);maxX=std::max(maxX,x);minY=std::min(minY,y);maxY=std::max(maxY,y);
-    body+=c==0xdedb;red+=c==0xf800||c==0x8000;green+=c==0x07e0||c==0x0300;
+    body+=c==0xdedb;red+=c==0xf800||c==0x8000;tail+=c==0x041f;windows+=c==0x0210;engine+=c==0x632c;
    });
-   assert(maxX-minX+1==19*scale&&maxY-minY+1==5*scale);
-   assert(body>20*scale*scale&&red==scale*scale&&green==scale*scale);
+   assert(maxX-minX+1==spriteWidth-1&&maxY-minY+1==spriteHeight);
+   assert(body>20&&red==1&&tail>=10&&windows>=6&&engine>=3);
    assert(previousMin<minX);previousMin=minX;
   }
+  int strobeOn=0,strobeOff=0;
+  ChristmasIdle::drawAirplane(2400,width,height,[&](int,int,uint16_t c){strobeOn+=c==0xffff;});
+  ChristmasIdle::drawAirplane(2500,width,height,[&](int,int,uint16_t c){strobeOff+=c==0xffff;});
+  assert(strobeOn==1&&strobeOff==0);
  }
  for(int height:{32,64})for(int width:{125,128}){
   ChristmasIdle::Animation a;
@@ -92,4 +96,4 @@ with tempfile.TemporaryDirectory(prefix='flightwall-christmas-') as d:
  args=[str(p/'test')]
  if len(sys.argv)>1:Path(sys.argv[1]).mkdir(parents=True,exist_ok=True);args.append(sys.argv[1])
  subprocess.run(args,check=True)
-print('Christmas: 32/64 rows, 125/128 columns, snow, twinkling tree, alternating sleigh/plane, scaled silhouette/lights/motion, bounds, rollover, interruption reset and small fixed state passed')
+print('Christmas: 32/64 rows, 125/128 columns, snow, twinkling tree, alternating sleigh/plane, separate side-view silhouettes/fin/windows/engine/lights/motion, bounds, rollover, interruption reset and small fixed state passed')

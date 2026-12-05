@@ -23,28 +23,57 @@ inline uint16_t snowColor(uint16_t color, unsigned weight) {
       ((((color >> 5) & 63U) * weight / 1000U) << 5) |
       ((color & 31U) * weight / 1000U));
 }
-// A compact top-down jet: tail behind swept wings, long fuselage and cockpit.
-// Pixel clipping is provided by the caller, shared with the rest of the scene.
+// Separately drawn side views: rising fin, curved nose, swept wing and engine.
+// Pixel clipping is shared with the rest of the scene; no additional framebuffer.
 template<class Pixel>
 void drawAirplane(uint32_t elapsed, int width, int height, Pixel pixel) {
-  const int scale = height >= 64 ? 2 : 1;
-  const int spriteWidth = 19 * scale;
-  const int sx = int(elapsed * uint32_t(width + 2 * spriteWidth) / 9000U) - spriteWidth;
-  const int sy = height >= 64 ? 2 : 0;
-  const uint32_t shape[] = {0x10800, 0x19c00, 0x7ffff, 0x19c00, 0x10800};
-  auto dot = [&](int x, int y, uint16_t color) {
-    for (int dy = 0; dy < scale; ++dy)
-      for (int dx = 0; dx < scale; ++dx)
-        pixel(sx + x * scale + dx, sy + y * scale + dy, color);
+  static const char small[][ 28 ] = {
+      "   B                       ",
+      "   BB                      ",
+      "   BBB                     ",
+      "   BBBBWWWWWWWWWSWWWWWWW   ",
+      " WWWWWWWWCWWCWWCWWCWWWCCWWG",
+      "    GGGGGGGGWWWWWWGGGGGGG  ",
+      "          GGGGG  EEE       ",
+      "        RGGG               ",
   };
-  for (int y = 0; y < 5; ++y)
-    for (int x = 0; x < 19; ++x)
-      if (shape[y] & (1UL << (18 - x)))
-        dot(x, y, y == 2 && x >= 13 && x <= 15 ? 0x04ff : 0xdedb);
+  static const char large[][ 42 ] = {
+      "     B                                   ",
+      "     BB                                  ",
+      "     BBB                                 ",
+      "     BBBB                                ",
+      "     BBBBB                               ",
+      "     BBBBBBWWWWWWWWWWWWWWSWWWWWWWWW      ",
+      "     WWWWWWWCWWCWWCWWCWWCWWCWWCWWWCCCW   ",
+      " WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWCCCWWG",
+      "     GGGGGGGGGGGGGGGGWWWWWWWGGGGGGGGGGG  ",
+      "                  WWWWWWW GGGG           ",
+      "               GGGGGGG   EEEEEE          ",
+      "             GGGGGG       GGGG           ",
+      "           RGGGG                         ",
+  };
+  const bool detailed = height >= 64;
+  const int spriteWidth = detailed ? 41 : 27;
+  const int spriteHeight = detailed ? 13 : 8;
+  const int sx = int(elapsed * uint32_t(width + 2 * spriteWidth) / 9000U) - spriteWidth;
   const bool lightsOn = (elapsed / 400U) % 2U == 0;
-  dot(7, 0, lightsOn ? 0xf800 : 0x8000);
-  dot(7, 4, lightsOn ? 0x07e0 : 0x0300);
-  if (elapsed % 1200U < 100U) dot(2, 2, 0xffff);
+  for (int y = 0; y < spriteHeight; ++y) {
+    for (int x = 0; x < spriteWidth; ++x) {
+      const char cell = detailed ? large[y][x] : small[y][x];
+      uint16_t color;
+      switch (cell) {
+        case 'W': color = 0xdedb; break;
+        case 'G': color = 0x94b2; break;
+        case 'B': color = 0x041f; break;
+        case 'C': color = 0x0210; break;
+        case 'E': color = 0x632c; break;
+        case 'R': color = lightsOn ? 0xf800 : 0x8000; break;
+        case 'S': color = elapsed % 1200U < 100U ? 0xffff : 0xdedb; break;
+        default: continue;
+      }
+      pixel(sx + x, y, color);
+    }
+  }
 }
 class Animation {
  public:

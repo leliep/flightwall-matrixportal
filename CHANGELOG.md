@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.6.1-dual-target.87 – 2026-12-05
+
+- Weihnachtsflugzeug als eigenständige Seitenansichten für beide Matrixgrößen neu gezeichnet
+- 27×8 beziehungsweise 41×13 Pixel mit hohem Leitwerk, Fensterreihe, Cockpit, geformter Nase, schrägem Flügel und Triebwerk
+- Rotes Positionslicht und weißer Blitz; Wechselrhythmus, Baum und Schnee unverändert
+- Keine zusätzliche Konfiguration, Speicherreservierung oder Bildpuffer
+
 ## 3.6.1-dual-target.86 – 2026-12-05
 
 - Weihnachtsmotiv abwechselnd mit Schlitten und kleinem Flugzeug alle 15 Sekunden

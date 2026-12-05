@@ -63,7 +63,7 @@ unterschiedlichen Firmwareimages und WLAN-Rückfallmodus weiter unten.
 
 | Merkmal | Stand |
 |---|---|
-| Firmware | `3.6.1-dual-target.86` |
+| Firmware | `3.6.1-dual-target.87` |
 | Controller | Adafruit MatrixPortal S3 oder ESP32-S3 DevKitC-1 N16R8 |
 | Anzeige Matrixcontroller | 2 × 64×32 HUB75 (128×32 Pixel) oder eigener 128×64-Build, optional 125 nutzbare Spalten, und Web-Display |
 | Anzeige Headless-Controller | responsives Web-Display |
@@ -846,7 +846,10 @@ Helligkeitsübergänge glätten die Pixelschritte; der Schnee läuft unabhängig
 von der Wiederholung des Schlittens weiter. Ab `.86` fliegen Schlitten und
 ein kleines Flugzeug mit blinkenden Positionslichtern abwechselnd durchs
 Bild: alle 15 Sekunden beginnt ein Vorbeiflug, der neun Sekunden dauert.
-Das Flugzeug ist auf 128×64 doppelt so groß wie auf 128×32. Beide Matrixgrößen und 125 nutzbare
+Ab `.87` sind es zwei eigenständig gezeichnete Seitenansichten: kompakt mit
+27×8 Pixeln auf 128×32 und detailliert mit 41×13 Pixeln auf 128×64. Hohes
+Seitenleitwerk, Fenster, geformte Nase, schräger Flügel und Triebwerk machen
+die Silhouette als Verkehrsflugzeug erkennbar. Beide Matrixgrößen und 125 nutzbare
 Spalten werden unterstützt. Die Option ist **standardmäßig aus**, wird als
 `christmas_idle_enabled` gespeichert und gehört zu Status-API sowie Sicherung.
 Alte Sicherungen ohne das Feld erhalten die vorhandene Einstellung.
@@ -1068,7 +1071,7 @@ Das Routentest-Feld wird beim Seitenaufruf mit dem aktuellen Callsign vorbelegt.
 
 ### Liste der Konfigurationsoptionen
 
-Stand: **`3.6.1-dual-target.86` · 5. Dezember 2026**. Die Tabellen beschreiben
+Stand: **`3.6.1-dual-target.87` · 5. Dezember 2026**. Die Tabellen beschreiben
 die Bedienung unter `/config`.
 **Beide** bedeutet Matrix- und Headless-Variante, **Matrix** nur den
 Matrixcontroller. Angegebene Grenzen und Schrittweiten entsprechen dem Formular.
@@ -1476,7 +1479,7 @@ bevorzugte Downloadweg. Der Release-Job veröffentlicht derzeit diese beiden
 Images. **Das 128×64-Image ist als eigenes Actions-Artefakt oder aus einem
 lokalen Build erhältlich; das 128×32-Release-Image ist dafür ungeeignet.**
 Ein Versionstag im Format `v<APP_VERSION>`, beispielsweise
-`v3.6.1-dual-target.86`, veröffentlicht nach erfolgreichem Build-Job
+`v3.6.1-dual-target.87`, veröffentlicht nach erfolgreichem Build-Job
 automatisch:
 
 - `flightwall-matrixportal-<VERSION>.bin`
