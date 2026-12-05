@@ -39,6 +39,7 @@ void drawPersistentRadar(){
 }
 void drawIdleIndicator(){if(!climate&&!radar&&!lower)++pixel;}
 void showMatrix(){++shown;}
+void drawIdleFullRadar(){radarFullHeight=true;drawRadarPage();radarFullHeight=false;showMatrix();}
 '''+f+r'''
 int main(){
 #if FLIGHTWALL_HAS_MATRIX

@@ -1,5 +1,6 @@
 #pragma once
 #include "RadarTrails.hpp"
+#include "IdleRadarLabels.hpp"
 #include <new>
 
 // Only live target positions stay in internal RAM. All history and its
@@ -12,6 +13,9 @@ struct RadarTrailDot {
 struct RadarTrailSnapshot {
   RadarTrailDot trail[RadarTrails::Samples - 1];
   uint8_t trailCount = 0;
+#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
+  char callsign[IdleRadarLabels::NameCapacity]{};
+#endif
 };
 
 struct RadarTrailStorage {

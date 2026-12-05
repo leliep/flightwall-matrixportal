@@ -86,8 +86,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.87";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-05 side-view Christmas airliner";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.88";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-05 idle radar target labels";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -2376,6 +2376,81 @@ void drawRadarPage() {
 }
 
 
+#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
+IdleRadarLabels::Rotation idleRadarRotation;
+constexpr int16_t IDLE_RADAR_LABEL_Y = 56;
+
+bool idleRadarLabelVisible(size_t index) {
+  if (!radarTrailStorage || index >= radarPointCount || index >= RADAR_POINT_LIMIT) return false;
+  const RadarPoint &point = radarPoints[index];
+  if (!point.identity || !radarTrailStorage->consumer[index].callsign[0] ||
+      !radarGroundVisible(point.flags & RADAR_POINT_GROUND) ||
+      !(point.distanceKm > displayRadiusKm)) return false;
+  int16_t x = 0, y = 0;
+  return radarPointCoordinates(point.distanceKm, point.bearing, x, y, matrixLayoutWidth(), true) &&
+      radarDisplayY(y) < IDLE_RADAR_LABEL_Y;
+}
+
+void drawIdleRadarFocus(uint8_t index) {
+  const RadarPoint &point = radarPoints[index];
+  if (point.flags & RADAR_POINT_EMERGENCY) return;
+  int16_t x = 0, y = 0;
+  if (!radarPointCoordinates(point.distanceKm, point.bearing, x, y, matrixLayoutWidth(), true)) return;
+  const int8_t dx[] = {0, -1, 1, 0, 0}, dy[] = {0, 0, 0, -1, 1};
+  for (uint8_t dot = 0; dot < 5; ++dot) {
+    bool emergencyPixel = false;
+    // Never paint over an emergency target, including its blink-off phase.
+    for (size_t j = 0; j < radarPointCount && j < RADAR_POINT_LIMIT; ++j) {
+      const RadarPoint &other = radarPoints[j];
+      if (!(other.flags & RADAR_POINT_EMERGENCY) || !radarGroundVisible(other.flags & RADAR_POINT_GROUND)) continue;
+      int16_t ex = 0, ey = 0;
+      if (!radarPointCoordinates(other.distanceKm, other.bearing, ex, ey, matrixLayoutWidth(), true)) continue;
+      const int difference = abs(x + dx[dot] - ex) + abs(y + dy[dot] - ey);
+      if (difference == 0 || ((other.flags & RADAR_POINT_SELECTED) && difference <= 1)) emergencyPixel = true;
+    }
+    if (!emergencyPixel) drawRadarPixel(x + dx[dot], y + dy[dot], yellow);
+  }
+}
+
+void drawIdleFullRadar() {
+  radarFullHeight = true;
+  uint8_t visible[RADAR_POINT_LIMIT];
+  uint8_t count = 0;
+  for (size_t i = 0; i < radarPointCount && i < RADAR_POINT_LIMIT; ++i) {
+    if (!idleRadarLabelVisible(i)) continue;
+    uint8_t at = 0;
+    while (at < count && radarPoints[visible[at]].identity < radarPoints[i].identity) ++at;
+    if (at < count && radarPoints[visible[at]].identity == radarPoints[i].identity) continue;
+    for (uint8_t j = count; j > at; --j) visible[j] = visible[j - 1];
+    visible[at] = uint8_t(i); ++count;
+  }
+  drawRadarPage();
+  if (count) {
+    const uint8_t focus = idleRadarRotation.select(millis(), count,
+        [&](uint8_t i) { return radarPoints[visible[i]].identity; });
+    drawIdleRadarFocus(visible[focus]);
+    const auto page = IdleRadarLabels::pageFor(count, focus, matrixLayoutWidth(),
+        [&](uint8_t i) { return IdleRadarLabels::textWidth(radarTrailStorage->consumer[visible[i]].callsign); });
+    matrix.fillRect(0, IDLE_RADAR_LABEL_Y, matrixLayoutWidth(), 8, 0);
+    matrix.setFont(nullptr); matrix.setTextSize(1); matrix.setTextWrap(false);
+    int16_t x = 1;
+    for (uint8_t i = page.first; i < page.end; ++i) {
+      const uint8_t index = visible[i];
+      const char *name = radarTrailStorage->consumer[index].callsign;
+      matrix.setTextColor((radarPoints[index].flags & RADAR_POINT_EMERGENCY) ? red : i == focus ? yellow : 0x7bef);
+      matrix.setCursor(x, IDLE_RADAR_LABEL_Y); matrix.print(name);
+      x += IdleRadarLabels::textWidth(name) + 5;
+    }
+  } else {
+    idleRadarRotation.reset();
+    if (radarTrailStorage) matrix.fillRect(0, IDLE_RADAR_LABEL_Y, matrixLayoutWidth(), 8, 0);
+  }
+  radarFullHeight = false;
+  showMatrix();
+}
+#endif
+
+
 void drawPersistentRadar() {
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
   if (largeFullPagesEnabled() && aircraftIsInsideDisplayRadius()) return;
@@ -2437,10 +2512,7 @@ void drawIdleDisplay() {
     return;
   }
   if (mode == RadarIdle::Full || !environmentIdleDisplayEnabled) {
-    radarFullHeight = true;
-    drawRadarPage();
-    radarFullHeight = false;
-    showMatrix();
+    drawIdleFullRadar();
     return;
   }
 #endif
@@ -4215,7 +4287,13 @@ bool fetchLocalFlight() {
         RadarPoint &point = networkRadarPoints[networkRadarPointCount++];
         RadarTrailSnapshot *trail = radarTrailStorage
             ? &radarTrailStorage->network[networkRadarPointCount - 1] : nullptr;
-        if (trail) trail->trailCount = 0;
+        if (trail) {
+          trail->trailCount = 0;
+#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
+          IdleRadarLabels::copyName(trail->callsign, candidate.flight.c_str());
+          if (!trail->callsign[0]) IdleRadarLabels::copyName(trail->callsign, candidate.registration.c_str());
+#endif
+        }
         if (radarTrailsEnabled && trail &&
             (candidate.hex.length() || candidate.registration.length() || candidate.flight.length())) {
           const float angle = candidate.bearing * PI / 180.0F;

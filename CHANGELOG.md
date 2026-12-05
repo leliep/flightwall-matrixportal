@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.6.1-dual-target.88 – 2026-12-05
+
+- 128×64-Ruhe-Vollbildradar mit kleiner Callsign-Zeile am unteren Rand
+- Sichtbare Ziele außerhalb des Anzeigeradius werden alle drei Sekunden zusammen mit ihrem Callsign hervorgehoben; passende Seitenausschnitte
+- Notfallfarben/Blinken und Bodenfilter bleiben erhalten; keine Änderung der Flugzeug- oder Webauswahl
+- Callsign-Snapshots im vorhandenen PSRAM-Speicher; 128×32 und Headless unverändert
+- Airlinecode SGP laut FAA ergänzt und generierte Tabelle validiert
+
 ## 3.6.1-dual-target.87 – 2026-12-05
 
 - Weihnachtsflugzeug als eigenständige Seitenansichten für beide Matrixgrößen neu gezeichnet

@@ -36,6 +36,7 @@ jobs:
           python3 tools/test_christmas_idle.py
           python3 tools/test_brightness_buttons.py
           python3 tools/test_large_idle.py
+          python3 tools/test_idle_radar_labels.py
           python3 tools/test_large_pages.py
           python3 tools/test_wifi_ap.py
           python3 tools/test_wifi_scan.py

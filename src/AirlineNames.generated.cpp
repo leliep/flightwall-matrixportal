@@ -368,6 +368,7 @@ const AirlineName names[] = {
   {"SEH", "SKY express"},
   {"SEU", "SkyUp Malta"},
   {"SFG", "Spree Flug"},
+  {"SGP", "SAGOLAIR TRANSPORTES EJECUTIVOS S.L."},
   {"SHO", "German Airforce"},
   {"SIA", "Singapore Airlines"},
   {"SIO", "SIRIO S.P.A."},

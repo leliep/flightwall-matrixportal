@@ -63,7 +63,7 @@ unterschiedlichen Firmwareimages und WLAN-Rückfallmodus weiter unten.
 
 | Merkmal | Stand |
 |---|---|
-| Firmware | `3.6.1-dual-target.87` |
+| Firmware | `3.6.1-dual-target.88` |
 | Controller | Adafruit MatrixPortal S3 oder ESP32-S3 DevKitC-1 N16R8 |
 | Anzeige Matrixcontroller | 2 × 64×32 HUB75 (128×32 Pixel) oder eigener 128×64-Build, optional 125 nutzbare Spalten, und Web-Display |
 | Anzeige Headless-Controller | responsives Web-Display |
@@ -793,6 +793,24 @@ unterdrücken ihn vollständig, auch bei Fehlern. Bei Display-Aus oder Nachtruhe
 bleibt er dunkel. Die separate NeoPixel-Status-LED bleibt unverändert.
 Flash- und OTA-Zustände haben Vorrang vor der normalen Seitenausgabe.
 
+### Callsigns im 128×64-Ruhe-Vollbildradar
+
+Ab `.88` zeigt das alleinige Vollbildradar ohne anzeigbares Flugzeug im
+Anzeigeradius am unteren Rand die Callsigns der sichtbaren Ziele außerhalb
+dieses Radius. Eine kleine 5×7-Schrift liegt auf einem acht Pixel hohen
+schwarzen Streifen. Berücksichtigt werden Ziele im Radarbereich oberhalb
+dieser Zeile; fehlende Callsigns werden nach Möglichkeit durch Kennzeichen
+ersetzt. Ausgeblendeter Bodenverkehr bleibt ausgeblendet.
+
+Alle drei Sekunden werden ein Zielpunkt und sein Callsign gelb hervorgehoben.
+Passen nicht alle Namen gleichzeitig in die Zeile, wechselt der Ausschnitt
+zum aktiven Ziel. Notfallziele behalten Rot und ihre Blinkanzeige. Die
+Rotation ist rein optisch: Flugzeugauswahl, Webradar und manuelle Auswahl
+bleiben unverändert. Geteilte Wetter-/Radaransicht, Radar zwischen Flugseiten,
+Weihnachten, Matrix-Regen und Nachtruhe bleiben unverändert. Die zusätzlichen
+Texte liegen im PSRAM; bei fehlendem Speicher bleibt das Radar ohne Labels
+verfügbar. Keine neue Konfigurationsoption.
+
 ### Getrennte Radar-Ruheanzeige bei 128×32
 
 Ab `.82` steuert **Radar → Radar ohne angezeigtes Flugzeug** ausschließlich
@@ -1071,7 +1089,7 @@ Das Routentest-Feld wird beim Seitenaufruf mit dem aktuellen Callsign vorbelegt.
 
 ### Liste der Konfigurationsoptionen
 
-Stand: **`3.6.1-dual-target.87` · 5. Dezember 2026**. Die Tabellen beschreiben
+Stand: **`3.6.1-dual-target.88` · 5. Dezember 2026**. Die Tabellen beschreiben
 die Bedienung unter `/config`.
 **Beide** bedeutet Matrix- und Headless-Variante, **Matrix** nur den
 Matrixcontroller. Angegebene Grenzen und Schrittweiten entsprechen dem Formular.
@@ -1479,7 +1497,7 @@ bevorzugte Downloadweg. Der Release-Job veröffentlicht derzeit diese beiden
 Images. **Das 128×64-Image ist als eigenes Actions-Artefakt oder aus einem
 lokalen Build erhältlich; das 128×32-Release-Image ist dafür ungeeignet.**
 Ein Versionstag im Format `v<APP_VERSION>`, beispielsweise
-`v3.6.1-dual-target.87`, veröffentlicht nach erfolgreichem Build-Job
+`v3.6.1-dual-target.88`, veröffentlicht nach erfolgreichem Build-Job
 automatisch:
 
 - `flightwall-matrixportal-<VERSION>.bin`
