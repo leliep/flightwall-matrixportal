@@ -1,14 +1,25 @@
 #!/usr/bin/env python3
 """Exercise actual idle-label selection/rendering, PSRAM snapshots and geometry."""
 from pathlib import Path
-import subprocess,tempfile,sys
+import subprocess,tempfile,sys,re
 root=Path(__file__).resolve().parents[1];s=(root/'src/main.cpp').read_text()
 def function(signature):
  a=s.index(signature+' {');b=s.index('{',a);depth=1;c=b+1
  while depth:depth+=(s[c]=='{')-(s[c]=='}');c+=1
  return s[a:c]
 a=s.index('struct RadarPoint {');point=s[a:s.index('\n};',a)+3]
-font=root/'.pio/libdeps/adafruit_matrixportal_esp32s3/Adafruit GFX Library/glcdfont.c'
+# PlatformIO may suffix the directory with @version when a transitive GFX
+# dependency was installed first. Select the pinned library by its metadata.
+pinned=re.search(r'adafruit/Adafruit GFX Library\s*@\s*([^\s]+)',(root/'platformio.ini').read_text()).group(1)
+fonts=[]
+for properties in (root/'.pio/libdeps/adafruit_matrixportal_esp32s3').glob('*/library.properties'):
+ metadata=dict(line.split('=',1) for line in properties.read_text().splitlines() if '=' in line)
+ font_file=properties.parent/'glcdfont.c'
+ if metadata.get('name')=='Adafruit GFX Library' and metadata.get('version')==pinned and font_file.is_file():
+  fonts.append(font_file)
+if len(fonts)!=1:
+ raise SystemExit(f'Expected one installed Adafruit GFX {pinned} font; run pio run -e adafruit_matrixportal_esp32s3 first (found {len(fonts)})')
+font=fonts[0]
 code=r'''
 #include "RadarIdle.hpp"
 #include "IdleRadarLabels.hpp"
