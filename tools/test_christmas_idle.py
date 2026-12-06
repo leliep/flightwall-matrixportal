@@ -21,18 +21,39 @@ code=r'''
 #include <cstdint>
 int main(int argc,char**argv){
  static_assert(sizeof(ChristmasIdle::Animation)<=192,"Bounded column heights and fixed state; no extra canvas");
+ // Native truck silhouettes and two bright roof beacons: 120ms on, 100ms off,
+ // 120ms on, 660ms off. Verify actual rendered roof pixels, not just timing.
+ for(unsigned t:{0U,119U,220U,339U,1000U})assert(ChristmasIdle::snowplowBeaconsOn(t));
+ for(unsigned t:{120U,219U,340U,999U})assert(!ChristmasIdle::snowplowBeaconsOn(t));
+ for(int height:{32,64})for(int width:{125,128}){
+  const int h=height==64?20:13,top=height-2-h;
+  for(unsigned t:{3000U,3119U,3120U,3219U,3220U,3339U,3340U,3999U}){
+   int lamps=0,wheels=0,glass=0,body=0;
+   ChristmasIdle::drawSnowplow(t,width,height,[&](int x,int y,uint16_t c){
+    assert(x>=0&&x<width&&y>=0&&y<height);
+    lamps+=y==top+1&&c==0xffe0;
+    wheels+=c==0x528a;glass+=c==0x05ff;body+=c==0xfc00;
+   });
+   assert(lamps==(ChristmasIdle::snowplowBeaconsOn(t)?6:0));
+   assert(wheels>=8&&glass>2&&body>10);
+  }
+  for(unsigned t:{0U,6000U}){
+   int pixels=0;ChristmasIdle::drawSnowplow(t,width,height,[&](int,int,uint16_t){++pixels;});
+   assert(pixels==0);
+  }
+ }
  // Real deposition, bounded column heights, timed clearing and no cross-column writes.
  for(int height:{32,64})for(int width:{125,128}){
   ChristmasIdle::GroundSnow snow;
   for(int n=0;n<20;++n){snow.land(-1,height);snow.land(128,height);snow.land(10,height);}
   assert(snow.depth(10)==(height==64?8:4));assert(snow.depth(9)==0&&snow.depth(11)==0);
-  snow.advance(180000,8000,width);assert(snow.depth(10)>0);
-  snow.advance(0,9000,width);assert(snow.restartPhase()==9000);
-  snow.advance(3000,12000,width);assert(snow.depth(10)==0);
+  snow.advance(180000,8000,width,height);assert(snow.depth(10)>0);
+  snow.advance(0,9000,width,height);assert(snow.restartPhase()==9000);
+  snow.advance(3000,12000,width,height);assert(snow.depth(10)==0);
   int orange=0,blue=0;
   snow.draw(width,height,[&](int x,int y,uint16_t c){assert(x>=0&&x<width&&y>=0&&y<height);orange+=c==0xfc00;blue+=c==0x041f;});
   assert(orange>5&&blue>0);
-  snow.advance(3000,15000,width);assert(snow.restartPhase()==0);
+  snow.advance(3000,15000,width,height);assert(snow.restartPhase()==0);
   for(int x=0;x<128;++x)assert(snow.depth(x)==0);
   snow.land(25,height);assert(snow.depth(25)==1);
   ChristmasIdle::Animation a;std::array<uint16_t,128*64> frame{};
@@ -182,4 +203,4 @@ with tempfile.TemporaryDirectory(prefix='flightwall-christmas-') as d:
  args=[str(p/'test')]
  if len(sys.argv)>1:Path(sys.argv[1]).mkdir(parents=True,exist_ok=True);args.append(sys.argv[1])
  subprocess.run(args,check=True)
-print('Christmas: 32/64 rows, 125/128 columns, snow, twinkling tree, optional pterosaur/three wing poses/45s cycle, legacy sleigh/plane cycle, separate side-view silhouettes/fin/windows/engine/lights/motion, bounds, rollover, interruption reset and small fixed state passed')
+print('Christmas: 32/64 rows, 125/128 columns, snow, twinkling tree, optional pterosaur/three wing poses/45s cycle, legacy sleigh/plane cycle, separate side-view silhouettes/fin/windows/engine/lights/motion, bounds, rollover, interruption reset and bounded snow state, native snowplow and roof double-flash timing passed')

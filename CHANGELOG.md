@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.6.1-dual-target.93 – 2026-12-06
+
+- Schneeräumer für beide Matrixgrößen eigenständig gezeichnet: umrandete Kabine mit schräger Scheibe, erkennbare Räder und vorstehendes Räumschild
+- Zwei große gelbe Dachleuchten mit synchronem Doppelblitz und vollständig dunklen Pausen
+- Fahrstrecke an die Zeichnungsbreite angepasst; Schneeaufbau, Räumzeitpunkt und Einstellungen erhalten
+
 ## 3.6.1-dual-target.92 – 2026-12-06
 
 - Fallender Schnee erhöht die Schneeschicht an der Landestelle, begrenzt auf 4/8 Pixel

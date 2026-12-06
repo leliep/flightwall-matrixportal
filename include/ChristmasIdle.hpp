@@ -277,6 +277,78 @@ void drawSanta(uint32_t elapsed, int width, int height, Pixel pixel) {
   for (int x = hand; x < deer; ++x)
     pixel(sx + x, sy + (detailed ? 12 : 7), 0x5280);
 }
+// Two crisp yellow double flashes per second, fully dark between pulses.
+inline bool snowplowBeaconsOn(uint32_t elapsed) {
+  const unsigned t = elapsed % 1000U;
+  return t < 120U || (t >= 220U && t < 340U);
+}
+inline int snowplowFront(uint32_t elapsed, int width, int height) {
+  return int(elapsed * uint32_t(width + (height >= 64 ? 40 : 26)) / 6000U) - 1;
+}
+template<class Pixel>
+void drawSnowplow(uint32_t elapsed, int width, int height, Pixel pixel) {
+  static const char small[][27] = {
+    "                          ",
+    "          LLL  LLL        ",
+    "          KKKKKK          ",
+    "         KBBBBBBK         ",
+    "  KKK    KBBTCCBBK        ",
+    " KSSSK   KBBCCCCBBK    KK ",
+    " KSSSKKKKKBBCCCCCBBK  KYYK",
+    "KOOOOOOOOOBBBBBBBBBK KYYYK",
+    "KOOOOOOOOOBRROOOOOTKKYYYYK",
+    "KRRRRRRRRRBOOOOOOOOSSSYYYK",
+    "KSSIIISSSSSSSSSIIISSKKYYYK",
+    " KKIGIKKKKKKKKKIGIKK KYYYK",
+    "   III         III    KKK ",
+  };
+  static const char large[][41] = {
+    "                                        ",
+    "                   LLL    LLL           ",
+    "                  KLLLKKKKLLL           ",
+    "                 KBBBBBBBBBK            ",
+    "                 KBBBBBBBBBBK           ",
+    "                 KBBTTTTTCBBBK          ",
+    "                 KBBCCCCCCCBBK          ",
+    "   KKKKK         KBBCCCCCCCCBBK     KK  ",
+    "  KSSSSSK        KBBCCCCCCCCCBBK   KYYK ",
+    "  KSSSSSKKKKKKKKKKBBBBBBBBBBBBBK   KYYYK",
+    " KOOOOOOOOOOOOOOOOBBRRROOOOOOOBK  KYTYYK",
+    " KOOOOOOOOOOOOOOOOBBOOOOOOOOTTTK KYYTYYK",
+    " KOOOOOOOOOOOOOOOOBBOOOOOOOOOOBKKKKYTYYK",
+    " KRRRRRRRRRRRRRRRRBBOOOOOOOOOOSSSSSYTYYK",
+    " KRRRRRRRRRRRRRRRRRRKKKKKKKKKKSSSSSYTYYK",
+    " KSSSSIIISSSSSSSSSSSSSSSIIISSSSSKKKYTYYK",
+    "  KKKIIIIIKKKKKKKKKKKKKIIIIIKKKK  KYTYYK",
+    "     IIGII             IIGII      KYYYYK",
+    "     IIIII             IIIII       KKKK ",
+    "      III               III             ",
+  };
+  const bool detailed = height >= 64;
+  const int w = detailed ? 40 : 26, h = detailed ? 20 : 13;
+  const int left = snowplowFront(elapsed, width, height) - w + 1;
+  const int top = height - 2 - h;
+  for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+    const char cell = detailed ? large[y][x] : small[y][x];
+    uint16_t color;
+    switch (cell) {
+      case 'O': color = 0xfc00; break;
+      case 'R': color = 0xb240; break;
+      case 'B': color = 0x041f; break;
+      case 'C': color = 0x05ff; break;
+      case 'T': color = 0xbfff; break;
+      case 'S': color = 0x8410; break;
+      case 'G': color = 0xad55; break;
+      case 'K': color = 0x4208; break;
+      case 'I': color = 0x528a; break;
+      case 'Y': color = 0xffe0; break;
+      case 'L': color = snowplowBeaconsOn(elapsed) ? 0xffe0 : 0; break;
+      default: continue;
+    }
+    const int xx = left + x, yy = top + y;
+    if (xx >= 0 && xx < width && yy >= 0 && yy < height) pixel(xx, yy, color);
+  }
+}
 // One byte per physical column; no heap or additional image buffer.
 class GroundSnow {
  public:
@@ -285,7 +357,7 @@ class GroundSnow {
   void land(int x, int height) {
     if (x >= 0 && x < 128 && depth_[x] < (height >= 64 ? 8 : 4)) ++depth_[x];
   }
-  void advance(uint32_t elapsed, uint32_t visitorPhase, int width) {
+  void advance(uint32_t elapsed, uint32_t visitorPhase, int width, int height) {
     if (plow_ == Idle) {
       if (age_ < 180000U) age_ += elapsed;
       // A separate six-second window after Santa, before the airplane.
@@ -298,7 +370,7 @@ class GroundSnow {
       }
     }
     if (plow_ != Idle) {
-      const int front = int(plow_ * uint32_t(width + 24) / 6000U) - 1;
+      const int front = snowplowFront(plow_, width, height);
       for (int x = 0; x < width && x < 128 && x <= front; ++x) depth_[x] = 0;
     }
   }
@@ -309,24 +381,9 @@ class GroundSnow {
       for (int n = 1; n <= depth(x); ++n)
         pixel(x, ground - n, n == depth(x) ? 0xffff : 0xc618);
     if (plow_ == Idle) return;
-    const int front = int(plow_ * uint32_t(width + 24) / 6000U) - 1;
+    const int front = snowplowFront(plow_, width, height);
     const int scale = height >= 64 ? 2 : 1;
-    // Blue cab, orange body, dark wheels and an angled yellow snow blade.
-    for (int y = 0; y < 8 * scale; ++y) {
-      for (int x = 0; x < 17 * scale; ++x) {
-        uint16_t color = 0; bool paint = false;
-        const int px = x / scale, py = y / scale;
-        if (px >= 5 && px <= 10 && py >= 1 && py <= 4) {
-          color = py < 4 && px >= 7 ? 0x05ff : 0x041f; paint = true;
-        }
-        if (px <= 12 && py >= 4 && py <= 5) { color = 0xfc00; paint = true; }
-        if ((px == 3 || px == 4 || px == 10 || px == 11) && py >= 6) { color = 0x2104; paint = true; }
-        if (px == 15 - py / 3 && py >= 3) { color = 0xffe0; paint = true; }
-        if (py == 0 && px == 8) { color = (plow_ / 250U) % 2 ? 0xffe0 : 0x8200; paint = true; }
-        const int xx = front - 16 * scale + x, yy = ground - 8 * scale + y;
-        if (paint && xx >= 0 && xx < width && yy >= 0) pixel(xx, yy, color);
-      }
-    }
+    drawSnowplow(plow_, width, height, pixel);
     // Small moving mound ahead of the blade, pushed off the right edge.
     for (int x = 0; x < 4 * scale; ++x)
       for (int y = 0; y < (4 * scale - x) / 2; ++y)
@@ -370,7 +427,7 @@ class Animation {
       if (flake.y < surface) dot(flake.x, flake.y, snowColor(color, 1000U - flake.fraction));
       if (flake.y + 1 < surface) dot(flake.x, flake.y + 1, snowColor(color, flake.fraction));
     }
-    snow_.advance(elapsed, phase_, width);
+    snow_.advance(elapsed, phase_, width, height);
     if (snow_.restartPhase()) phase_ = snow_.restartPhase();
     const int ground = height - 2;
     for (int x = 0; x < width; ++x) {
