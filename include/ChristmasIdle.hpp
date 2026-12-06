@@ -4,18 +4,31 @@
 // Draw directly into the existing matrix canvas. No heap, particles or extra frame.
 namespace ChristmasIdle {
 struct SnowPosition { int x, y; uint16_t fraction; };
-// Independent subpixel fall/drift phases. Snow is not tied to the sleigh's loop.
+// Avalanche mixing avoids the regular column spacing of the original linear seed.
+inline uint32_t snowHash(uint32_t value) {
+  value ^= value >> 16; value *= 0x7feb352dU;
+  value ^= value >> 15; value *= 0x846ca68bU;
+  return value ^ (value >> 16);
+}
+// Each new fall gets its own horizontal origin and drift, with no particle array.
+// A flake only changes origin after wrapping from the hidden ground to the sky.
 inline SnowPosition snowPosition(uint64_t ms, int width, int height, unsigned index) {
   const uint32_t seed = (index + 1U) * 2654435761U;
   const unsigned speed = 2400U + seed % 4001U; // 2.4 .. 6.4 pixels per second.
-  const uint64_t y = ((seed >> 8) % unsigned(height * 1000) + ms * speed / 1000U)
-      % unsigned(height * 1000);
-  const unsigned period = 3800U + seed % 6101U;
-  const unsigned phase = unsigned((ms + (seed >> 4)) % period);
+  const unsigned span = unsigned(height * 1000);
+  const uint64_t travel = (seed >> 8) % span + ms * speed / 1000U;
+  const uint64_t fall = travel / span;
+  const unsigned y = unsigned(travel % span);
+  const uint32_t origin = snowHash(seed ^ snowHash(uint32_t(fall)) ^ snowHash(uint32_t(fall >> 32)));
+  const uint32_t driftSeed = snowHash(origin ^ 0xa511e9b3U);
+  const unsigned period = 3800U + driftSeed % 6101U;
+  const unsigned phase = unsigned((ms + (driftSeed >> 4)) % period);
   const int triangle = phase < period / 2U ? int(phase) : int(period - phase);
-  const int drift = (triangle * 4000 / int(period / 2U) - 2000);
-  const int xMilli = int((seed >> 8) % unsigned(width)) * 1000 + drift;
-  const int x = (xMilli + 2500) / 1000 - 2;
+  const int amplitude = 1000 + int((driftSeed >> 12) % 2001U);
+  const int drift = triangle * 2 * amplitude / int(period / 2U) - amplitude;
+  int x = (int(origin % unsigned(width)) * 1000 + drift + 500) / 1000;
+  if (x < 0) x = 0;
+  if (x >= width) x = width - 1;
   return {x, int(y / 1000U), uint16_t(y % 1000U)};
 }
 inline uint16_t snowColor(uint16_t color, unsigned weight) {
@@ -423,7 +436,14 @@ class Animation {
       const uint16_t color = i % 4 ? 0x8410 : 0xc618;
       const auto previous = snowPosition(previousSnowMs, width, height, unsigned(i));
       const int surface = height - 2 - snow_.depth(flake.x);
-      if (elapsed && previous.y < surface && (flake.y >= surface || flake.y < previous.y)) snow_.land(flake.x, height);
+      if (elapsed) {
+        if (flake.y < previous.y) {
+          // Finish a landing at the OLD origin before the next fall changes x.
+          if (previous.y < height - 2 - snow_.depth(previous.x)) snow_.land(previous.x, height);
+        } else if (previous.y < surface && flake.y >= surface) {
+          snow_.land(flake.x, height);
+        }
+      }
       if (flake.y < surface) dot(flake.x, flake.y, snowColor(color, 1000U - flake.fraction));
       if (flake.y + 1 < surface) dot(flake.x, flake.y + 1, snowColor(color, flake.fraction));
     }

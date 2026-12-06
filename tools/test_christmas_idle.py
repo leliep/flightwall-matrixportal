@@ -81,13 +81,35 @@ int main(int argc,char**argv){
     auto next=ChristmasIdle::snowPosition(28000+step*50,128,height,i);
     assert(next.fraction<1000);
     assert((next.y-previous.y+height)%height<=1);
-    assert(next.x-previous.x>=-1&&next.x-previous.x<=1);
+    if(next.y>=previous.y)assert(next.x-previous.x>=-1&&next.x-previous.x<=1);
     if(next.y!=previous.y)signature|=uint64_t(1)<<(step-1);
     previous=next;
    }
    schedules.insert(signature);
   }
   assert(schedules.size()>=24);
+ }
+ // New origins on successive falls; smooth drift within each fall and broad,
+ // irregular landing coverage even with only 18 flakes on the small panel.
+ for(int height:{32,64})for(int width:{125,128}){
+  std::array<int,128> landings{};
+  for(unsigned i=0;i<unsigned(height==64?32:18);++i){
+   std::set<int> origins;
+   auto previous=ChristmasIdle::snowPosition(0,width,height,i);
+   for(unsigned ms=50;ms<=180000;ms+=50){
+    const auto next=ChristmasIdle::snowPosition(ms,width,height,i);
+    assert(next.x>=0&&next.x<width&&next.y>=0&&next.y<height);
+    if(next.y<previous.y)origins.insert(next.x);
+    else assert(next.x-previous.x>=-1&&next.x-previous.x<=1);
+    if(previous.y<height-2&&next.y>=height-2)++landings[next.x];
+    previous=next;
+   }
+   assert(origins.size()>=4);
+  }
+  int occupied=0;std::set<int> gaps;int last=-1;
+  for(int x=0;x<width;++x)if(landings[x]){++occupied;if(last>=0)gaps.insert(x-last);last=x;}
+  assert(occupied>width*8/10); // No sparse, repeated lattice of landing columns.
+  assert(gaps.size()>1); // Actual gaps are not a single regular spacing.
  }
  // Santa has separate face/beard/sack/runners and moves continuously in both sizes.
  for(int height:{32,64})for(int width:{125,128}){

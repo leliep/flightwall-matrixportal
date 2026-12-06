@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.6.1-dual-target.94 – 2026-12-06
+
+- Für jeden neuen Fall einer Schneeflocke unabhängig gemischte horizontale Startposition und Drift
+- Regelmäßige Landespalten durch lineare Startwerte beseitigt; sanfte Bewegung innerhalb eines Falls erhalten
+- Bei vertikalem Umlauf wird eine etwaige Landung noch der bisherigen Spalte zugeordnet
+- Kein zusätzlicher Speicher; Schneeaufbau, Räumer, Besucher und Konfiguration unverändert
+
 ## 3.6.1-dual-target.93 – 2026-12-06
 
 - Schneeräumer für beide Matrixgrößen eigenständig gezeichnet: umrandete Kabine mit schräger Scheibe, erkennbare Räder und vorstehendes Räumschild
