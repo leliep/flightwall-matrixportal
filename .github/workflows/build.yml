@@ -36,7 +36,6 @@ jobs:
           python3 tools/test_christmas_idle.py
           python3 tools/test_brightness_buttons.py
           python3 tools/test_large_idle.py
-          python3 tools/test_idle_radar_labels.py
           python3 tools/test_large_pages.py
           python3 tools/test_wifi_ap.py
           python3 tools/test_wifi_scan.py
@@ -48,6 +47,9 @@ jobs:
           node tools/test_site_name.mjs
       - name: Build MatrixPortal firmware
         run: pio run -e adafruit_matrixportal_esp32s3
+      # The real GFX font is installed by the preceding MatrixPortal build.
+      - name: Test idle radar labels with installed GFX font
+        run: python3 tools/test_idle_radar_labels.py
       - name: Build 128x64 MatrixPortal firmware
         run: pio run -e adafruit_matrixportal_esp32s3_128x64
       - name: Test temporary PSRAM buffers and TLS cleanup
