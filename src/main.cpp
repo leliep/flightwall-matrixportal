@@ -86,8 +86,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.94";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-06 irregular snowfall origins";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.95";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-06 random snowplow direction";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -2492,7 +2492,7 @@ void drawIdleDisplay() {
     matrixRainAnimation.reset();
     christmasIdleAnimation.draw(millis(), matrixLayoutWidth(), matrix.height(),
         [](int x, int y, uint16_t color) { matrix.drawPixel(x, y, color); },
-        christmasPterosaurEnabled.load(std::memory_order_relaxed));
+        christmasPterosaurEnabled.load(std::memory_order_relaxed), esp_random());
     showMatrix();
     return;
   }

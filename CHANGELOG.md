@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.6.1-dual-target.95 – 2026-12-06
+
+- Schneeräumer wählt pro Einsatz zufällig die linke oder rechte Startseite über den ESP32-Zufallsgenerator
+- Fahrzeug, Räumschild, Schneehaufen und abgeräumte Spalten werden passend zur Fahrtrichtung gespiegelt
+- Richtung bleibt bei Unterbrechungen erhalten; Doppelblitze, Räumzeitpunkt und Konfiguration unverändert
+
 ## 3.6.1-dual-target.94 – 2026-12-06
 
 - Für jeden neuen Fall einer Schneeflocke unabhängig gemischte horizontale Startposition und Drift

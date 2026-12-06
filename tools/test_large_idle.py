@@ -17,6 +17,7 @@ std::atomic<bool>matrixRainEnabled{false},radarIdleEnabled{true},christmasIdleEn
 MatrixRain::Animation matrixRainAnimation;
 ChristmasIdle::Animation christmasIdleAnimation;
 uint32_t millis(){return 100;}
+uint32_t esp_random(){return 0;}
 int16_t matrixLayoutWidth(){return 125;}
 std::atomic<uint8_t>matrixIdleRadar{RadarIdle::Lower};
 bool radarFullHeight=false,environmentIdleDisplayEnabled=true,environmentSensorAvailable=true;

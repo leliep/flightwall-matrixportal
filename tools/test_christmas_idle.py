@@ -3,6 +3,7 @@
 from pathlib import Path
 import subprocess,tempfile,sys
 root=Path(__file__).resolve().parents[1];s=(root/'src/main.cpp').read_text()
+assert 'christmasPterosaurEnabled.load(std::memory_order_relaxed), esp_random())' in s
 assert 'preferences.getBool("xmasIdle", false)' in s
 assert 'putBool("xmasIdle", "christmas_idle_enabled")' in s
 assert 'preferences.putBool("xmasIdle", christmasIdleEnabled.load' in s
@@ -41,6 +42,34 @@ int main(int argc,char**argv){
    int pixels=0;ChristmasIdle::drawSnowplow(t,width,height,[&](int,int,uint16_t){++pixels;});
    assert(pixels==0);
   }
+ }
+ // Mirror the entire run, including blade, mound and cleared columns. The
+ // hardware entropy is sampled only when a new run starts, never mid-run.
+ for(int height:{32,64})for(int width:{125,128}){
+  ChristmasIdle::GroundSnow left,right;
+  for(int x=0;x<width;++x){left.land(x,height);right.land(x,height);}
+  left.advance(180000,9000,width,height,0);right.advance(180000,9000,width,height,1);
+  for(unsigned ms:{1000U,2000U,3000U}){
+   left.advance(1000,9000+ms,width,height,1);right.advance(1000,9000+ms,width,height,0);
+   std::array<uint16_t,128*64> a{},b{};
+   left.draw(width,height,[&](int x,int y,uint16_t c){assert(x>=0&&x<width&&y>=0&&y<height);a[y*128+x]=c;});
+   right.draw(width,height,[&](int x,int y,uint16_t c){assert(x>=0&&x<width&&y>=0&&y<height);b[y*128+x]=c;});
+   for(int x=0;x<width;++x){
+    assert(left.depth(x)==right.depth(width-1-x));
+    for(int y=0;y<height;++y)assert(a[y*128+x]==b[y*128+width-1-x]);
+   }
+  }
+  assert(left.depth(0)==0&&left.depth(width-1)==1);
+  assert(right.depth(0)==1&&right.depth(width-1)==0);
+  left.advance(0,12000,width,height,1);right.advance(0,12000,width,height,0); // Pause keeps direction.
+  left.advance(3000,15000,width,height,1);right.advance(3000,15000,width,height,0);
+  for(int x=0;x<width;++x)assert(left.depth(x)==0&&right.depth(x)==0);
+  // New entropy is honored at the next run: the two instances swap sides.
+  for(int x=0;x<width;++x){left.land(x,height);right.land(x,height);}
+  left.advance(180000,9000,width,height,1);right.advance(180000,9000,width,height,0);
+  left.advance(3000,12000,width,height,0);right.advance(3000,12000,width,height,1);
+  assert(left.depth(0)==1&&left.depth(width-1)==0);
+  assert(right.depth(0)==0&&right.depth(width-1)==1);
  }
  // Real deposition, bounded column heights, timed clearing and no cross-column writes.
  for(int height:{32,64})for(int width:{125,128}){

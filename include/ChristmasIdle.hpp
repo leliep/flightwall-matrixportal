@@ -299,7 +299,7 @@ inline int snowplowFront(uint32_t elapsed, int width, int height) {
   return int(elapsed * uint32_t(width + (height >= 64 ? 40 : 26)) / 6000U) - 1;
 }
 template<class Pixel>
-void drawSnowplow(uint32_t elapsed, int width, int height, Pixel pixel) {
+void drawSnowplow(uint32_t elapsed, int width, int height, Pixel pixel, bool fromRight = false) {
   static const char small[][27] = {
     "                          ",
     "          LLL  LLL        ",
@@ -358,7 +358,8 @@ void drawSnowplow(uint32_t elapsed, int width, int height, Pixel pixel) {
       case 'L': color = snowplowBeaconsOn(elapsed) ? 0xffe0 : 0; break;
       default: continue;
     }
-    const int xx = left + x, yy = top + y;
+    const int localX = left + x;
+    const int xx = fromRight ? width - 1 - localX : localX, yy = top + y;
     if (xx >= 0 && xx < width && yy >= 0 && yy < height) pixel(xx, yy, color);
   }
 }
@@ -370,11 +371,14 @@ class GroundSnow {
   void land(int x, int height) {
     if (x >= 0 && x < 128 && depth_[x] < (height >= 64 ? 8 : 4)) ++depth_[x];
   }
-  void advance(uint32_t elapsed, uint32_t visitorPhase, int width, int height) {
+  void advance(uint32_t elapsed, uint32_t visitorPhase, int width, int height, uint32_t entropy = 0) {
     if (plow_ == Idle) {
       if (age_ < 180000U) age_ += elapsed;
       // A separate six-second window after Santa, before the airplane.
-      if (age_ >= 180000U && visitorPhase >= 9000U && visitorPhase < 15000U) plow_ = 0;
+      if (age_ >= 180000U && visitorPhase >= 9000U && visitorPhase < 15000U) {
+        plow_ = 0;
+        fromRight_ = (entropy & 1U) != 0; // Choose once per run; keep it through pauses.
+      }
     } else {
       plow_ += elapsed;
       if (plow_ >= 6000U) {
@@ -384,7 +388,8 @@ class GroundSnow {
     }
     if (plow_ != Idle) {
       const int front = snowplowFront(plow_, width, height);
-      for (int x = 0; x < width && x < 128 && x <= front; ++x) depth_[x] = 0;
+      for (int x = 0; x < width && x < 128; ++x)
+        if (fromRight_ ? x >= width - 1 - front : x <= front) depth_[x] = 0;
     }
   }
   template<class Pixel>
@@ -396,22 +401,26 @@ class GroundSnow {
     if (plow_ == Idle) return;
     const int front = snowplowFront(plow_, width, height);
     const int scale = height >= 64 ? 2 : 1;
-    drawSnowplow(plow_, width, height, pixel);
-    // Small moving mound ahead of the blade, pushed off the right edge.
+    drawSnowplow(plow_, width, height, pixel, fromRight_);
+    // Mirror the moving mound with the truck, pushing it off the exit edge.
     for (int x = 0; x < 4 * scale; ++x)
       for (int y = 0; y < (4 * scale - x) / 2; ++y)
-        if (front + x >= 0 && front + x < width) pixel(front + x, ground - 1 - y, 0xffff);
+        {
+          const int xx = fromRight_ ? width - 1 - front - x : front + x;
+          if (xx >= 0 && xx < width) pixel(xx, ground - 1 - y, 0xffff);
+        }
   }
  private:
   static constexpr uint32_t Idle = 0xffffffffU;
   uint8_t depth_[128]{};
   uint32_t age_ = 0, plow_ = Idle;
+  bool fromRight_ = false;
 };
 class Animation {
  public:
   void reset() { active_ = false; }
   template<class Pixel>
-  void draw(uint32_t now, int width, int height, Pixel pixel, bool pterosaur = false) {
+  void draw(uint32_t now, int width, int height, Pixel pixel, bool pterosaur = false, uint32_t entropy = 0) {
     if (width < 32 || height < 16) return;
     const uint64_t previousSnowMs = snowMs_;
     uint32_t elapsed = 0;
@@ -447,7 +456,7 @@ class Animation {
       if (flake.y < surface) dot(flake.x, flake.y, snowColor(color, 1000U - flake.fraction));
       if (flake.y + 1 < surface) dot(flake.x, flake.y + 1, snowColor(color, flake.fraction));
     }
-    snow_.advance(elapsed, phase_, width, height);
+    snow_.advance(elapsed, phase_, width, height, entropy);
     if (snow_.restartPhase()) phase_ = snow_.restartPhase();
     const int ground = height - 2;
     for (int x = 0; x < width; ++x) {
