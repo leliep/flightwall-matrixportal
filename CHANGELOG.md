@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.6.1-dual-target.92 – 2026-12-06
+
+- Fallender Schnee erhöht die Schneeschicht an der Landestelle, begrenzt auf 4/8 Pixel
+- Schneeräumer mit Blinklicht räumt nach etwa drei Minuten aktiver Weihnachtsanzeige im eigenen Besucherzeitfenster
+- Schneeaufbau und Räumer pausieren bei Unterbrechungen; Schneehöhe bleibt erhalten, kein Zusatzbildpuffer
+- PIK mit Koordinaten sowie FJK, KOC und SSG ergänzt; Lookup-Tabellen neu erzeugt und validiert
+
 ## 3.6.1-dual-target.91 – 2026-12-05
 
 - Weihnachtsmann und Schlitten für beide Matrixgrößen als eigene Seitenansichten neu gezeichnet

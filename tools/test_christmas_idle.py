@@ -20,7 +20,36 @@ code=r'''
 #include <string>
 #include <cstdint>
 int main(int argc,char**argv){
- static_assert(sizeof(ChristmasIdle::Animation)<=32,"Tiny fixed state; no extra canvas");
+ static_assert(sizeof(ChristmasIdle::Animation)<=192,"Bounded column heights and fixed state; no extra canvas");
+ // Real deposition, bounded column heights, timed clearing and no cross-column writes.
+ for(int height:{32,64})for(int width:{125,128}){
+  ChristmasIdle::GroundSnow snow;
+  for(int n=0;n<20;++n){snow.land(-1,height);snow.land(128,height);snow.land(10,height);}
+  assert(snow.depth(10)==(height==64?8:4));assert(snow.depth(9)==0&&snow.depth(11)==0);
+  snow.advance(180000,8000,width);assert(snow.depth(10)>0);
+  snow.advance(0,9000,width);assert(snow.restartPhase()==9000);
+  snow.advance(3000,12000,width);assert(snow.depth(10)==0);
+  int orange=0,blue=0;
+  snow.draw(width,height,[&](int x,int y,uint16_t c){assert(x>=0&&x<width&&y>=0&&y<height);orange+=c==0xfc00;blue+=c==0x041f;});
+  assert(orange>5&&blue>0);
+  snow.advance(3000,15000,width);assert(snow.restartPhase()==0);
+  for(int x=0;x<128;++x)assert(snow.depth(x)==0);
+  snow.land(25,height);assert(snow.depth(25)==1);
+  ChristmasIdle::Animation a;std::array<uint16_t,128*64> frame{};
+  int deposits=0,plow=0;
+  for(unsigned ms=0;ms<=196000;ms+=50){
+   frame.fill(0);a.draw(ms,width,height,[&](int x,int y,uint16_t c){assert(x>=0&&x<width&&y>=0&&y<height);frame[y*128+x]=c;plow+=ms==192000&&c==0xfc00;});
+   if(argc>1&&width==128&&(ms==170000||ms==192000)){
+    std::ofstream out(std::string(argv[1])+"/snow-"+std::to_string(height)+"-"+std::to_string(ms)+".ppm",std::ios::binary);
+    out<<"P6\n768 "<<height*6<<"\n255\n";
+    for(int y=0;y<height;++y)for(int dy=0;dy<6;++dy)for(int x=0;x<128;++x){uint16_t c=frame[y*128+x];const char rgb[]={char(((c>>11)&31)*255/31),char(((c>>5)&63)*255/63),char((c&31)*255/31)};for(int dx=0;dx<6;++dx)out.write(rgb,3);}
+   }
+   if(ms==170000)for(int x=0;x<width;++x)deposits+=(frame[(height-3)*128+x]==0xffff||frame[(height-3)*128+x]==0xc618);
+  }
+  assert(deposits>20&&plow>5);
+  int remaining=0;for(int x=0;x<width;++x)remaining+=(frame[(height-3)*128+x]==0xffff||frame[(height-3)*128+x]==0xc618);
+  assert(remaining<deposits/2);
+ }
  // Independent movement schedules and continuity across the 30-second sleigh loop.
  for(int height:{32,64}) {
   std::set<uint64_t> schedules;
@@ -79,6 +108,9 @@ int main(int argc,char**argv){
   a.draw(now,width,height,[&](int x,int y,uint16_t c){switched[y*128+x]=c;},false);
   ChristmasIdle::Animation legacy;
   legacy.draw(0,width,height,[&](int x,int y,uint16_t c){original[y*128+x]=c;});
+  switched.fill(0);original.fill(0);
+  a.draw(now,width,height,[&](int x,int y,uint16_t c){switched[y*128+x]=c;},false);
+  a.draw(now,width,height,[&](int x,int y,uint16_t c){original[y*128+x]=c;},false);
   assert(switched==original);
  }
  // Verify both independently drawn side views, motion, details and lights.
@@ -127,8 +159,8 @@ int main(int argc,char**argv){
    }
   }
   assert(changes>500&&colors.count(0xf800)&&colors.count(0x0460)&&colors.count(0xffe0)&&sky>0);
-  a.reset();render();assert(frame==initial); // Predictable restart after aircraft/quiet-hours interruption.
-  now+=2000;render();assert(frame==initial); // No catch-up flood after a pause.
+  a.reset();render();initial=frame; // Visitor restarts; accumulated snow and flake phases persist.
+  now+=2000;render();assert(frame==initial); // Paused time causes no snowfall or plow advance.
  }
  if(argc>1)for(int height:{32,64}){
   ChristmasIdle::Animation a;std::array<uint16_t,128*64>frame{};

@@ -277,17 +277,78 @@ void drawSanta(uint32_t elapsed, int width, int height, Pixel pixel) {
   for (int x = hand; x < deer; ++x)
     pixel(sx + x, sy + (detailed ? 12 : 7), 0x5280);
 }
+// One byte per physical column; no heap or additional image buffer.
+class GroundSnow {
+ public:
+  uint32_t restartPhase() const { return plow_ == Idle ? 0 : 9000U + plow_; }
+  uint8_t depth(int x) const { return x >= 0 && x < 128 ? depth_[x] : 0; }
+  void land(int x, int height) {
+    if (x >= 0 && x < 128 && depth_[x] < (height >= 64 ? 8 : 4)) ++depth_[x];
+  }
+  void advance(uint32_t elapsed, uint32_t visitorPhase, int width) {
+    if (plow_ == Idle) {
+      if (age_ < 180000U) age_ += elapsed;
+      // A separate six-second window after Santa, before the airplane.
+      if (age_ >= 180000U && visitorPhase >= 9000U && visitorPhase < 15000U) plow_ = 0;
+    } else {
+      plow_ += elapsed;
+      if (plow_ >= 6000U) {
+        for (auto &d : depth_) d = 0;
+        plow_ = Idle; age_ = 0;
+      }
+    }
+    if (plow_ != Idle) {
+      const int front = int(plow_ * uint32_t(width + 24) / 6000U) - 1;
+      for (int x = 0; x < width && x < 128 && x <= front; ++x) depth_[x] = 0;
+    }
+  }
+  template<class Pixel>
+  void draw(int width, int height, Pixel pixel) const {
+    const int ground = height - 2;
+    for (int x = 0; x < width; ++x)
+      for (int n = 1; n <= depth(x); ++n)
+        pixel(x, ground - n, n == depth(x) ? 0xffff : 0xc618);
+    if (plow_ == Idle) return;
+    const int front = int(plow_ * uint32_t(width + 24) / 6000U) - 1;
+    const int scale = height >= 64 ? 2 : 1;
+    // Blue cab, orange body, dark wheels and an angled yellow snow blade.
+    for (int y = 0; y < 8 * scale; ++y) {
+      for (int x = 0; x < 17 * scale; ++x) {
+        uint16_t color = 0; bool paint = false;
+        const int px = x / scale, py = y / scale;
+        if (px >= 5 && px <= 10 && py >= 1 && py <= 4) {
+          color = py < 4 && px >= 7 ? 0x05ff : 0x041f; paint = true;
+        }
+        if (px <= 12 && py >= 4 && py <= 5) { color = 0xfc00; paint = true; }
+        if ((px == 3 || px == 4 || px == 10 || px == 11) && py >= 6) { color = 0x2104; paint = true; }
+        if (px == 15 - py / 3 && py >= 3) { color = 0xffe0; paint = true; }
+        if (py == 0 && px == 8) { color = (plow_ / 250U) % 2 ? 0xffe0 : 0x8200; paint = true; }
+        const int xx = front - 16 * scale + x, yy = ground - 8 * scale + y;
+        if (paint && xx >= 0 && xx < width && yy >= 0) pixel(xx, yy, color);
+      }
+    }
+    // Small moving mound ahead of the blade, pushed off the right edge.
+    for (int x = 0; x < 4 * scale; ++x)
+      for (int y = 0; y < (4 * scale - x) / 2; ++y)
+        if (front + x >= 0 && front + x < width) pixel(front + x, ground - 1 - y, 0xffff);
+  }
+ private:
+  static constexpr uint32_t Idle = 0xffffffffU;
+  uint8_t depth_[128]{};
+  uint32_t age_ = 0, plow_ = Idle;
+};
 class Animation {
  public:
   void reset() { active_ = false; }
   template<class Pixel>
   void draw(uint32_t now, int width, int height, Pixel pixel, bool pterosaur = false) {
     if (width < 32 || height < 16) return;
+    const uint64_t previousSnowMs = snowMs_;
+    uint32_t elapsed = 0;
     if (!active_ || uint32_t(now - last_) > 500 || pterosaur != pterosaur_) {
-      phase_ = 0;
-      snowMs_ = 0;
+      phase_ = snow_.restartPhase();
     } else {
-      const uint32_t elapsed = now - last_;
+      elapsed = now - last_;
       phase_ = (phase_ + elapsed) % (pterosaur ? 45000U : 30000U);
       snowMs_ += elapsed;
     }
@@ -303,9 +364,14 @@ class Animation {
     for (int i = 0; i < flakes; ++i) {
       const SnowPosition flake = snowPosition(snowMs_, width, height, unsigned(i));
       const uint16_t color = i % 4 ? 0x8410 : 0xc618;
-      dot(flake.x, flake.y, snowColor(color, 1000U - flake.fraction));
-      dot(flake.x, (flake.y + 1) % height, snowColor(color, flake.fraction));
+      const auto previous = snowPosition(previousSnowMs, width, height, unsigned(i));
+      const int surface = height - 2 - snow_.depth(flake.x);
+      if (elapsed && previous.y < surface && (flake.y >= surface || flake.y < previous.y)) snow_.land(flake.x, height);
+      if (flake.y < surface) dot(flake.x, flake.y, snowColor(color, 1000U - flake.fraction));
+      if (flake.y + 1 < surface) dot(flake.x, flake.y + 1, snowColor(color, flake.fraction));
     }
+    snow_.advance(elapsed, phase_, width);
+    if (snow_.restartPhase()) phase_ = snow_.restartPhase();
     const int ground = height - 2;
     for (int x = 0; x < width; ++x) {
       dot(x, ground, 0x632c);
@@ -350,8 +416,10 @@ class Animation {
       drawAirplane(phase_ - 15000U, width, height, dot);
     // Santa follows the same nine-second visitor window.
     if (phase_ < 9000U) drawSanta(phase_, width, height, dot);
+    snow_.draw(width, height, dot);
   }
  private:
+  GroundSnow snow_;
   uint64_t snowMs_ = 0;
   uint32_t last_ = 0, phase_ = 0;
   bool active_ = false, pterosaur_ = false;

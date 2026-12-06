@@ -399,6 +399,7 @@ const AirportName names[] = {
   {"PGF", "Perpignan-Rivesaltes"},
   {"PHE", "Port Hedland"},
   {"PHL", "Philadelphia"},
+  {"PIK", "Glasgow Prestwick Airport"},
   {"PKX", "Peking-Daxing"},
   {"PMF", "Parma"},
   {"PMI", "Palma de Mallorca"},
