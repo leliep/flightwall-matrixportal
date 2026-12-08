@@ -1,5 +1,13 @@
 # Changelog
 
+## Dokumentation und CI nach .95 – 2026-12-08
+
+- Getting Started und PlatformIO-Anleitung an alle drei Buildziele, 128×64-Verkabelung, Standortprofile, Radar-Ruheanzeige und MQTT-Klima angepasst
+- 128×64-Actions-Artefakt und getrennte OTA-Ziele erklärt; bestehende VS-Code-OTA-Aufgabe ausdrücklich als 128×32 gekennzeichnet
+- Workflow-Korrekturen vom 6. Dezember: Radar-Labeltest nach dem ersten Matrix-Build; GFX-Schrift anhand der gepinnten Bibliotheksversion statt eines festen Verzeichnisnamens finden
+- Commits `4fa108c` und `314d411`; GitHub-Lauf [47666831616](https://github.com/leliep/flightwall-matrixportal/actions/runs/47666831616) baut alle drei Varianten erfolgreich
+- Keine Änderung der Firmwareversion .95, kein OTA
+
 ## 3.6.1-dual-target.95 – 2026-12-06
 
 - Schneeräumer wählt pro Einsatz zufällig die linke oder rechte Startseite über den ESP32-Zufallsgenerator

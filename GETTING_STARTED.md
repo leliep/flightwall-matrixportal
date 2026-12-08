@@ -1,8 +1,9 @@
 # FlightWall – Getting Started
 
 Diese Anleitung beschreibt die grundlegende Einrichtung von FlightWall in der
-Firmwareversion `3.6.1-dual-target.14`. Sie führt vom Hardwareaufbau bis zur
-ersten Flugzeuganzeige und erklärt auch alle optionalen Komponenten.
+Firmwareversion `3.6.1-dual-target.95` (Stand: 8. Dezember 2026). Sie führt
+vom Hardwareaufbau bis zur ersten Flugzeuganzeige und erklärt auch die
+optionalen Komponenten.
 
 FlightWall arbeitet eigenständig auf dem ESP32-S3. Ein Raspberry Pi oder
 FlightMatrixServer wird nicht benötigt. Die Firmware steht als MatrixPortal-
@@ -20,10 +21,10 @@ Für die Matrixvariante:
 | Komponente | Anforderung |
 |---|---|
 | Controller | Adafruit MatrixPortal S3 |
-| LED-Matrix | zwei 64×32-HUB75-Panels, 1/16-Scan |
-| Gesamtanzeige | 128×32 Pixel, beide Panels horizontal verkettet |
+| LED-Matrix | zwei 64×32-HUB75-Panels mit 1/16-Scan oder ein unterstütztes 128×64-HUB75E-Panel mit 1/32-Scan |
+| Gesamtanzeige | 128×32 Pixel aus zwei horizontal verketteten Panels oder 128×64 Pixel mit eigenem Build |
 | Stromversorgung | stabilisiertes 5-V-Netzteil mit ausreichender Stromreserve |
-| Datenkabel | zwei HUB75-Flachbandkabel |
+| Datenkabel | passende HUB75-Verbindung; 128×64 benötigt zusätzlich die E-Adressleitung |
 | Einrichtung | USB-C-Datenkabel und Rechner mit PlatformIO |
 | Netzwerk | 2,4-GHz-WLAN mit Zugriff auf eine ADS-B-Quelle oder das Internet |
 
@@ -42,7 +43,7 @@ USB-Anschluss des MatrixPortal versorgt werden.
 |---|---|---|
 | BH1750 | automatische Helligkeitsregelung | manuelle Helligkeit bleibt verfügbar |
 | BME280 | Raumtemperatur, Feuchte, Luftdruck und Schimmelindikator | keine lokalen Klimawerte |
-| MQTT-Broker | Windrichtung, Wind, Böen und Regen heute | Wetterseite zeigt nur BME280-Werte |
+| MQTT-Broker | Außenklima als Ersatz fehlender BME280-Werte sowie Wind, Böen und Regen | ohne MQTT bleiben verfügbare lokale BME280-Werte |
 | zweite lokale ADS-B-Quelle | schneller Wechsel zwischen zwei Empfängern | eine Quelle genügt vollständig |
 | adsb.fi | ADS-B-Empfang ohne eigenen Empfänger | lokale Quelle kann allein verwendet werden |
 | adsb.im/ADSBDB | Route, Airline sowie Start und Ziel | Flugzeugdaten funktionieren ohne Route |
@@ -51,7 +52,9 @@ USB-Anschluss des MatrixPortal versorgt werden.
 
 ## 2. Matrix anschließen
 
-Die beiden Panels werden von links nach rechts verkettet:
+### 128×32: zwei Panels
+
+Die beiden 64×32-Panels werden von links nach rechts verkettet:
 
 ```text
 MatrixPortal HUB75 ──> IN Panel 1
@@ -69,9 +72,18 @@ Vor dem Einschalten prüfen:
 4. Es liegen keine 12 V oder eine andere höhere Spannung an.
 5. Kabel werden nur bei ausgeschalteter Panelversorgung umgesteckt.
 
-Die aktuelle Firmware ist für zwei 64×32-Panels mit vier Adressleitungen A–D
-ausgelegt. Andere Auflösungen und Scanverfahren benötigen eine angepasste
-Firmwarekonfiguration.
+### 128×64: ein HUB75E-Panel
+
+Für 128×64 gibt es einen eigenen Build für binäre ABCDE-Adressierung mit
+1/32-Scan. Das Panel wird direkt an seinen **IN**-Anschluss angeschlossen und
+separat mit 5 V versorgt. Es benötigt die fünfte Adressleitung **E auf GPIO 21**.
+Beim unterstützten Aufbau liegt E auf HUB75-Pin 8; den **8/16-Jumper auf 8**
+einstellen und die Verbindung stromlos prüfen. Bei Nachbauten die tatsächliche
+Verdrahtung kontrollieren. Die Größe allein garantiert keine Kompatibilität.
+
+Der 128×64-Build enthält den Rot-Blau-Tausch des getesteten Panels; das
+128×32-Image enthält diesen Tausch nicht. Details zum getesteten Panel und
+zur Verkabelung stehen in der [README](README.md#hardware).
 
 ## 3. Firmware erstmals installieren
 
@@ -113,11 +125,18 @@ Hinweise:
 - WLAN-Zugangsdaten lassen sich später über die Webseite ändern und bleiben
   bei Firmwareupdates erhalten.
 
-MatrixPortal-Firmware bauen und per USB übertragen:
+128×32-MatrixPortal-Firmware bauen und per USB übertragen:
 
 ```bash
-pio run
-pio run -t upload
+pio run -e adafruit_matrixportal_esp32s3
+pio run -e adafruit_matrixportal_esp32s3 -t upload
+```
+
+128×64-MatrixPortal-Firmware bauen und übertragen:
+
+```bash
+pio run -e adafruit_matrixportal_esp32s3_128x64
+pio run -e adafruit_matrixportal_esp32s3_128x64 -t upload
 ```
 
 Headless-Firmware für das ESP32-S3-N16R8-Board bauen und übertragen:
@@ -196,6 +215,16 @@ Konfigurationsseite, Status, Diagnose und Web-Display.
 
 ### Standort und Ausrichtung
 
+Unter `/config` lassen sich bis zu **16 Standortprofile** mit Bezeichnung,
+Koordinaten, Höhe und Blickrichtung anlegen und per Pulldown auswählen.
+Flughafen-Vorlagen aus den vorhandenen Lookups werden im Umkreis von **150 km**
+angeboten. Sie sind Ausgangspunkte, kein vollständiges Flugplatzverzeichnis;
+Höhe und Blickrichtung für den tatsächlichen Aufstellort prüfen.
+**Änderungen übernehmen** aktualisiert das Profil im Formular, erst
+**Einstellungen speichern** speichert und aktiviert die Auswahl. Jeder
+Controller behält seine eigenen Standorte. Die Bezeichnung erscheint auch im
+Webdisplay sowie in den Titeln von Status und Konfiguration.
+
 Eintragen beziehungsweise kontrollieren:
 
 - Breitengrad des Aufstellorts
@@ -263,22 +292,45 @@ Anzeigedauer versehen werden. Für einen ersten Test genügen beispielsweise:
 Danach können Flughafennamen, Freitext und weitere Ansichten ergänzt werden.
 Der Radar-Kreis entspricht unverzerrt dem konfigurierten Auswahlradius. Die
 maßstabstreue Umgebung wird links und rechts bis zum Matrixrand fortgesetzt.
-Ist die Wetteranzeige deaktiviert und die Radaransicht aktiviert, bleibt das
-Radar auch ohne aktuell ausgewähltes Flugzeug sichtbar.
-Der helle Radar-Umlaufpunkt wird in der Konfiguration auf ein Intervall von
-1 bis 10 Sekunden eingestellt. Ein Umlauf dauert etwa 0,8 Sekunden; mit dem
-Wert `0` wird der Umlaufpunkt vollständig ausgeschaltet.
+Auf 128×32 gibt es eine eigene, standardmäßig aktivierte **Radar-Ruheanzeige**,
+unabhängig von der Radarseite während der Flugzeuganzeige. Für ein leeres
+Display ohne Flugzeug Wetter, Radar-Ruheanzeige und andere Ruheanimationen
+abschalten; dann bleibt nur das Betriebs-Pixel links unten. Während Nachtruhe
+blinkt es nicht.
+
+Auf 128×64 sind großzügige Vollbildseiten mit wechselndem Radar oder eine
+geteilte Ansicht wählbar. Im Leerlauf kann das Radar ausgeschaltet, automatisch
+in der unteren Hälfte mit Wetter darüber oder über die volle Höhe angezeigt
+werden. Ist bei automatischer Wahl Wetter abgewählt, verwendet das Radar die
+volle Höhe. Dort zeigt eine Callsign-Zeile sichtbare Ziele außerhalb des
+Suchradius und hebt alle drei Sekunden ein Ziel hervor.
+
+Der Radar-Umlauf ist als **Punkt oder Strich** wählbar. Das Intervall reicht
+von 0 bis 10 Sekunden; `0` schaltet den Umlauf aus. Seine Dauer ist getrennt
+von **0,8 bis 4 Sekunden** in 0,1-Sekunden-Schritten einstellbar. Optional
+lassen sich Bodenverkehr ausblenden und punktierte 60-Sekunden-Spuren anzeigen.
 Auf der Headless-Variante zeigt das responsive Webdisplay denselben
 Radar-Ausschnitt in kompakter Form unterhalb der aktuellen Flugzeugdaten.
 Mit dem integrierten Matrixtest lassen sich Farben, Pixel, Linien, Schriften
 und Special-Symbole unabhängig von einem realen Flugzeug kontrollieren.
+
+Weitere Matrixoptionen sind eine **180°-Drehung**, eine auf **125 nutzbare
+Spalten** angepasste Darstellung bei defektem rechten Rand und eine
+Startanzeige mit Version, Standort und optionaler IP-Adresse. Matrix-Regen
+und Weihnachts-Ruheanzeige sind standardmäßig aus. Weihnachten bietet Baum,
+unregelmäßig wachsenden Schnee, Schlitten und Flugzeug sowie optional einen
+Flugsaurier. Nach etwa drei Minuten aktiver Weihnachtsanzeige räumt ein
+Schneeräumer mit gelben Doppelblitzen von zufällig links oder rechts.
+Fluganzeigen und Nachtruhe haben Vorrang und pausieren den Schneeaufbau.
 
 ### Helligkeit und Nachtruhe
 
 Ohne BH1750 wird eine feste Helligkeit eingestellt. Zusätzlich können
 Nachtruhe, Ein-/Ausschaltzeit und sanfte Seitenübergänge konfiguriert werden.
 
-Die Tasten am MatrixPortal haben folgende Funktion:
+Die Option **Helligkeit über Taster ändern** ist standardmäßig aktiviert.
+Ist sie ausgeschaltet, bleiben Webbedienung und BH1750-Regelung nutzbar.
+Bei aktiver Option haben die Tasten am MatrixPortal folgende Funktion:
 
 - **UP:** manueller Modus und heller
 - **DOWN:** manueller Modus und dunkler
@@ -358,33 +410,45 @@ BME280-Werte.
 
 ## 9. Optionale MQTT-Wetterdaten
 
-Über einen Mosquitto-kompatiblen Broker kann die Wetterseite zusätzlich
-anzeigen:
+Über einen Mosquitto-kompatiblen Broker können beide Varianten auch ohne
+BME280 Wetterwerte beziehen. Unter `/config` Broker, Port, gegebenenfalls
+Benutzer/Passwort und die benötigten Topics einstellen. Nicht benötigte
+Topics können leer bleiben. **MQTT-Verbindung testen** startet einen
+passwortgeschützten Hintergrundtest. Dafür muss ein OTA-Passwort mit mindestens
+acht Zeichen gespeichert sein; die Anmeldung erfolgt als `admin` mit diesem
+Passwort.
 
-- Windrichtung
-- Windgeschwindigkeit in km/h
-- Böengeschwindigkeit in km/h
-- Regen heute
+| Messwert | Beispiel beziehungsweise voreingestelltes Topic | Einheit |
+|---|---|---|
+| Außentemperatur | `zons/weather/outTemp_C` | °C |
+| Außenfeuchte | `zons/weather/outHumidity` | % relative Feuchte |
+| Stationsdruck | `zons/weather/pressure_mbar` | hPa/mbar |
+| Außentaupunkt | `zons/weather/dewpoint_C` | °C |
+| Windrichtung | `wetter/windrichtung` (Beispiel) | Grad oder kurze Himmelsrichtung |
+| Windgeschwindigkeit | `wetter/wind_kmh` (Beispiel) | km/h |
+| Böengeschwindigkeit | `wetter/boeen_kmh` (Beispiel) | km/h |
+| Regen heute | `wetter/regen_heute_cm` (Beispiel) | cm, für die Anzeige in mm umgerechnet |
 
-In der Konfigurationsseite werden Brokername oder IP-Adresse, Port, Benutzer,
-Passwort und vier Topics eingetragen. Typische Topic-Namen könnten sein:
+Die Payload enthält eine einzelne Zahl ohne Einheit oder JSON-Hülle;
+Temperatur und Taupunkt dürfen negativ sein. MQTT-Werte verfallen nach
+15 Minuten ohne gültige Nachricht. Frische lokale BME280-Werte haben pro
+Messwert Vorrang. Die Wetterseite kann bereits verfügbare Teilwerte anzeigen.
 
-```text
-wetter/windrichtung
-wetter/wind_kmh
-wetter/boeen_kmh
-wetter/regen_heute_cm
-```
+Die **Stationshöhe der MQTT-Wetterstation** ist unabhängig vom Controller-
+Standort einzustellen (Voreinstellung 40 m). Sie dient ausschließlich zur
+Meereshöhenkorrektur des MQTT-Stationsdrucks; der BME280 verwendet die lokale
+Standorthöhe. Für Taupunktberechnungen werden keine unterschiedlichen
+Messorte gemischt.
 
-Die Payloads sollen jeweils nur den aktuellen Wert enthalten. Die
-Windrichtung darf als Gradzahl oder kurze Himmelsrichtung geliefert werden.
-Wind und Böen werden als km/h erwartet. Der Regenwert wird in Zentimetern
-empfangen und auf der Matrix in Millimeter umgerechnet.
+**Sobald Temperatur oder Feuchte aus MQTT stammen, ist das Schimmelrisiko
+N/A.** Diese Werte gelten als Außenklima. Nur ein frisches lokales BME280-
+Temperatur-/Feuchtepaar wird für die Schimmelbewertung verwendet.
 
-MQTT ist vollständig optional. Bei fehlender Verbindung laufen ADS-B,
-Routenauflösung, Matrix und BME280 normal weiter. Wetterwerte gelten nach
-15 Minuten ohne neue Nachricht als veraltet und werden dann nicht mehr
-angezeigt.
+Die Wetter-Ruheanzeige muss eingeschaltet sein. Auf 128×64 zusätzlich die
+automatische/untere Radar-Ruheansicht wählen, um Wetter oben und Radar unten
+zu sehen; eine ausdrücklich gewählte Vollbild-Radaransicht ersetzt Wetter.
+MQTT-Empfang und Statuswerte laufen unabhängig vom Anzeige-Schalter weiter.
+Bei MQTT-Ausfall bleiben ADS-B und die übrigen Funktionen nutzbar.
 
 ## 10. Weboberfläche und Web-Display
 
@@ -407,6 +471,8 @@ Die wichtigsten Adressen sind:
 
 Das Web-Display ist optional. Es zeigt dieselben aktuellen Flugdaten in einem
 responsiven Browserlayout; die LED-Matrix funktioniert unabhängig davon.
+Ein Klick auf ein Flugzeug im Webradar wählt es für die Anzeige aus. Nach
+60 Sekunden ohne weitere Aktion kehrt die normale Auswahl zurück.
 Die Konfigurationsseite zeigt die aktuelle IP-Adresse bereits im WLAN-Bereich.
 Im Netzwerkstatus stehen zusätzlich Hostname, tatsächlich verbundenes und
 gespeichertes WLAN, Signalqualität, Gateway, Subnetz, DNS, Kanal und
@@ -433,23 +499,46 @@ Stehende Flugzeuge verdrängen keine Überflüge. Rollende Flugzeuge werden nur
 ausgewählt, wenn im konfigurierten Radius kein geeignetes fliegendes Flugzeug
 vorhanden ist.
 
+### Lookup-Ergänzungen ohne Firmwareupdate
+
+Unter `/config` können die vorhandenen Lookup-Ergänzungen als JSON gesichert
+und aktualisierte Ergänzungen manuell hochgeladen werden. Die gemeinsame
+Datei enthält Airportnamen mit Koordinaten und optionaler Höhe sowie
+Airlinenamen. Ein Upload ersetzt die Ergänzungsdatei: vorhandene Einträge
+zuerst zusammenführen, statt sie versehentlich zu verlieren. Kein Neustart
+oder Firmwarebau ist nötig. Anschließend Lookup-Version und unbekannte Codes
+auf jedem Controller kontrollieren.
+
+Das Hilfsmittel `tools/research_lookup_extensions.py` liest die angegebenen
+Controller, erhält vorhandene Ergänzungen und erstellt Datei plus Prüfbericht
+mit Quellen und Konflikten. Es lädt nichts hoch. Aufruf und Dateiformat stehen
+in der [README](README.md#übersetzungstabellen-pflegen).
+
 ## 11. OTA optional aktivieren
 
 Das erste Image muss per USB installiert werden. Für spätere Updates kann ein
 mindestens acht Zeichen langes `OTA_PASSWORD` in `include/secrets.h` gesetzt
 oder unter **Firmware-Updates** in der Webkonfiguration gespeichert werden.
 
-Fertige Images stabiler Versionen stehen auf GitHub unter **Releases → Latest**
-bereit. Für den Matrixcontroller die Datei mit `matrixportal`, für den
-Headless-Controller die Datei mit `headless` im Namen verwenden. Die ebenfalls
-angebotene `SHA256SUMS.txt` ermöglicht eine Integritätsprüfung; die beiden
-Images dürfen nicht vertauscht werden.
+Der GitHub-Workflow erzeugt drei getrennte Actions-Artefakte:
+
+| Hardware | Actions-Artefakt | lokaler BIN-Pfad |
+|---|---|---|
+| Matrix 128×32 | `flightwall-matrixportal-s3` | `.pio/build/adafruit_matrixportal_esp32s3/firmware.bin` |
+| Matrix 128×64 | `flightwall-matrixportal-s3-128x64` | `.pio/build/adafruit_matrixportal_esp32s3_128x64/firmware.bin` |
+| Headless N16R8 | `flightwall-esp32s3-n16r8-headless` | `.pio/build/esp32s3_n16r8_headless/firmware.bin` |
+
+Unter **Actions → erfolgreicher PlatformIO-Build → Artifacts** das passende
+ZIP laden. Die drei Images dürfen nicht vertauscht werden. Getaggte
+**Releases** enthalten derzeit nur 128×32 und Headless samt `SHA256SUMS.txt`;
+für 128×64 das eigene Actions-Artefakt oder den lokalen Build verwenden.
+`main` kann neuer als das letzte Release sein.
 Öffentliche GitHub-Builds enthalten absichtlich kein privates Startpasswort;
 nach der ersten USB-Installation wird es deshalb einmal im Browser gesetzt.
 
 ### Update über die Webseite
 
-1. Neue Firmware bauen: `pio run`
+1. Das zur Hardware passende Image aus der Tabelle laden oder mit dem richtigen Environment bauen.
 2. `http://matrixportal.local/update` öffnen.
 3. Mit Benutzer `admin` und dem OTA-Passwort anmelden.
 4. Das passende Release-Image oder die lokal gebaute `firmware.bin` auswählen.
@@ -463,8 +552,10 @@ pio run -e adafruit_matrixportal_esp32s3_ota -t upload
 ```
 
 Vor jedem Neustart oder OTA die Listen **Unbekannte Airports** und
-**Unbekannte Airlines** auf der Statusseite mit **Codes herunterladen (.json)**
-sichern. Die Datei enthält beide Listen und mögliche Überlaufzähler; der
+**Unbekannte Airlines** auf allen Controllern prüfen und mit **Codes herunterladen (.json)**
+sichern. Neue Codes vor dem Neustart in Lookup-Ergänzungen oder den generierten
+Firmware-Grundbestand übernehmen; Airports benötigen auch Koordinaten.
+Konfiguration und vorhandene Lookups vorher separat herunterladen. Die Datei enthält beide Listen und mögliche Überlaufzähler; der
 Download löscht keine Codes. Die Beobachtungen befinden sich nur im flüchtigen
 Speicher und gehen beim Neustart verloren.
 
@@ -526,7 +617,8 @@ Eine erfolgreiche Grundeinrichtung ist an folgenden Punkten erkennbar:
 
 ## 14. Abschluss-Checkliste
 
-- [ ] Panels korrekt verkettet und separat mit 5 V versorgt
+- [ ] Passende Panelvariante und Firmware gewählt; Panel(s) separat mit 5 V versorgt
+- [ ] Bei 128×64: 1/32-Scan, E-Leitung und Jumper geprüft
 - [ ] Firmware erfolgreich per USB installiert
 - [ ] WLAN verbunden und Konfigurationsseite erreichbar
 - [ ] Standort, Höhe und Blickrichtung angepasst

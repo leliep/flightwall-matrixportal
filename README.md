@@ -1103,7 +1103,7 @@ Das Routentest-Feld wird beim Seitenaufruf mit dem aktuellen Callsign vorbelegt.
 
 ### Liste der Konfigurationsoptionen
 
-Stand: **`3.6.1-dual-target.95` · 6. Dezember 2026**. Die Tabellen beschreiben
+Stand: **`3.6.1-dual-target.95` · Dokumentation geprüft am 8. Dezember 2026**. Die Tabellen beschreiben
 die Bedienung unter `/config`.
 **Beide** bedeutet Matrix- und Headless-Variante, **Matrix** nur den
 Matrixcontroller. Angegebene Grenzen und Schrittweiten entsprechen dem Formular.
@@ -1489,6 +1489,11 @@ Nach dem ersten Start `http://matrixportal.local/config` öffnen und mindestens
 Standort, Blickrichtung, aktive ADS-B-Quelle und Anzeigeradius kontrollieren.
 Die mitgelieferten Standardwerte sind auf den ursprünglichen Aufbau
 zugeschnitten und nicht als allgemeine Standortvorgabe gedacht.
+
+Die aktuelle Reihenfolge der Tests und Builds ist in den
+[PlatformIO-Hinweisen](PLATFORMIO.md#github-workflow-und-tests) beschrieben.
+Der Radar-Labeltest läuft nach Installation der GFX-Bibliothek und findet
+deren gepinnte Version auch bei einem Verzeichnisnamen mit Versionssuffix.
 
 GitHub Actions baut bei Push und Pull Request alle drei Firmwarevarianten mit den
 Platzhalterwerten aus `include/secrets.h.example` und stellt alle drei BIN-Dateien

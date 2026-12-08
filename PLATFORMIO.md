@@ -1,115 +1,186 @@
 # PlatformIO und VS Code
 
-## Build und Upload
+Stand: **Firmware `3.6.1-dual-target.95` · 8. Dezember 2026**.
+Für Hardwareaufbau und erste Einrichtung siehe [Getting Started](GETTING_STARTED.md),
+für alle Optionen die [README](README.md#liste-der-konfigurationsoptionen).
 
-1. Projektordner in VS Code öffnen.
+## Drei Firmwareziele
+
+| Hardware | Build-Environment | OTA-Environment |
+|---|---|---|
+| MatrixPortal S3, 128×32 (2 × 64×32, 1/16-Scan) | `adafruit_matrixportal_esp32s3` | `adafruit_matrixportal_esp32s3_ota` |
+| MatrixPortal S3, 128×64 (HUB75E, binärer 1/32-Scan) | `adafruit_matrixportal_esp32s3_128x64` | `adafruit_matrixportal_esp32s3_128x64_ota` |
+| ESP32-S3 DevKitC-1 N16R8, Headless | `esp32s3_n16r8_headless` | `esp32s3_n16r8_headless_ota` |
+
+Das Standardziel von `pio run` ist **128×32**. Für 128×64 oder Headless das
+Environment ausdrücklich angeben. Die Images sind nicht austauschbar.
+128×64 braucht die E-Leitung auf GPIO 21; die Verdrahtung und den 8/16-Jumper
+anhand der [Hardwarebeschreibung](README.md#hardware) prüfen. Der eigene
+128×64-Build enthält den Rot-Blau-Tausch des getesteten Panels.
+
+## Build und USB-Upload
+
+1. Projektordner in VS Code mit PlatformIO öffnen.
 2. `include/secrets.h.example` nach `include/secrets.h` kopieren.
-3. WLAN-Zugangsdaten eintragen.
-4. **PlatformIO: Build** wählen.
-5. MatrixPortal S3 per USB verbinden und **PlatformIO: Upload** wählen.
+3. Erstmalige WLAN-Daten und bei Bedarf ein OTA-Passwort eintragen.
+4. Das zur Hardware passende Environment für Build und Upload auswählen.
 
-Der serielle Monitor verwendet 115200 Baud.
-
-## Zweite Firmwarevariante ohne LED-Matrix
-
-Für ESP32-S3-DevKitC-1-Boards mit N16R8-Modul steht ein eigenes Buildziel zur
-Verfügung. Es verwendet denselben Server- und Auswertungskern, initialisiert
-aber weder Protomatter noch HUB75-DMA, Matrixseiten, Helligkeitstaster oder den
-BH1750:
+Alle drei Varianten gemeinsam bauen:
 
 ```bash
-pio run -e esp32s3_n16r8_headless
-pio run -e esp32s3_n16r8_headless -t upload
+pio run -e adafruit_matrixportal_esp32s3 \
+        -e adafruit_matrixportal_esp32s3_128x64 \
+        -e esp32s3_n16r8_headless
 ```
 
-Den Port bei Bedarf explizit auswählen (hier als Beispiel unter macOS):
+Beispiel für einen USB-Upload auf einen 128×64-Matrixcontroller:
 
 ```bash
 pio device list
-pio run -e esp32s3_n16r8_headless -t upload \
+pio run -e adafruit_matrixportal_esp32s3_128x64 -t upload \
   --upload-port /dev/cu.usbmodem101
 ```
 
-Ein regulärer Upload lässt die NVS-Einstellungen bestehen. Ein bereits
-verwendetes Board behält daher WLAN, Standort, ADS-B-Quellen und weitere
-Konfigurationswerte.
+Den Beispielport durch den tatsächlichen Geräteport ersetzen. Für andere
+Hardware das Environment aus der Tabelle verwenden. Ein regulärer Upload
+behält NVS-Konfiguration und Lookup-Ergänzungen; ein vollständiges Löschen
+entfernt diese Daten. Vor Installation Sicherungen anlegen und die unbekannten
+Codes aller Controller prüfen und vervollständigen. Bei einer fabrikneuen
+Platine können BOOT/RESET und ein wechselnder Bootloader-Port relevant sein.
 
-Die Weboberfläche ist anschließend unter
-`http://flightwall-server.local` oder über die ausgegebene IP-Adresse
-erreichbar. Ein optionaler BME280 verwendet SDA GPIO 16 und SCL GPIO 17.
-Die passende Binärdatei liegt in
-`.pio/build/esp32s3_n16r8_headless/firmware.bin`.
+Die drei Dateien liegen unter:
 
-## Laufzeitarchitektur
+```text
+.pio/build/adafruit_matrixportal_esp32s3/firmware.bin
+.pio/build/adafruit_matrixportal_esp32s3_128x64/firmware.bin
+.pio/build/esp32s3_n16r8_headless/firmware.bin
+```
 
-- Arduino `loop()` läuft auf Core 1 und bedient Display, Taster und BH1750.
-- Eine eigene FreeRTOS-Task läuft auf Core 0 und bedient WLAN, DNS, HTTP,
-  FlightWall und das Webinterface.
-- Eine Mutex-geschützte vollständige `FlightData`-Kopie übergibt neue Daten an
-  die Anzeige. Der Netzwerk-Task greift nie direkt auf die Matrix zu.
+Der serielle Monitor verwendet 115200 Baud:
 
-## Webinterface
+```bash
+pio device monitor -b 115200
+```
 
-Nach dem WLAN-Verbindungsaufbau startet der HTTP-Server auf Port 80. Er ist
-über `http://matrixportal.local` oder die im seriellen Monitor genannte
-IP-Adresse erreichbar. Einstellungen werden in NVS gespeichert. Dazu gehören
-auch FlightWall-Host, Port und Pfad sowie Aktivierung, Reihenfolge und Dauer
-der sieben Anzeigeseiten. Die Seite **Flughafennamen** zeigt Start-
-und Zielflughafen ausgeschrieben und scrollt zu lange Namen horizontal.
-Die Seite **Freitext** scrollt einen frei konfigurierbaren Text mit bis zu
-128 Zeichen bei jedem Aufruf genau einmal vollständig über das Display.
-Die **Kompaktansicht** fasst Flugnummer, Flugzeugtyp, Höhe, Höhenentwicklung,
-Entfernung, Blickrichtung, Route und CPA auf einer Seite zusammen.
-Ihre zweite Zeile zeigt zuerst die Entfernung, danach die Höhe und unmittelbar
-anschließend ein gefülltes grünes Steig- oder oranges Sinkdreieck. Bei
-gleichbleibender Höhe entfällt der Indikator. Danach folgt die Geschwindigkeit
-platzabhängig als `900kmh` oder verkürzt als `900k`; passt sie nicht vollständig,
-wird sie weggelassen. Die Blickrichtungspfeile sind auf
-allen Seiten als einheitlich kräftige 7×7-Symbole ausgeführt.
-Beide Kompaktseiten zeigen 14×7-Symbole für Hubschrauber, A380, Militär,
-Polizei, Regierung, Luftschiff (`SHIP`) und sonstige Special Types.
-**Kompakt + Flughäfen** zeigt in der unteren Zeile sofort die getrennt
-angeordneten Langnamen und keine Kurzcodes. Je nach Länge werden beide Namen
-gemeinsam außenbündig dargestellt, nur der lange Name gescrollt oder beide
-Namen in getrennten Hälften gescrollt. In der ersten Zeile ersetzt die rote,
-bei Bedarf scrollende Fluggesellschaft die Flugnummer; Typ und Symbol bleiben
-rechts fest stehen. Die Lauftexte pausieren am Ende, scrollen viermal schneller
-zum Anfang zurück und pausieren dort vor dem Seitenwechsel erneut.
-Den Zenitwinkel berechnet der ESP aus `altitude_ft`, `distance_km` und der im
-Webinterface hinterlegten Standorthöhe. Die FlightWall-Schnittstelle benötigt
-dafür keine zusätzlichen Felder.
+## Laufzeitarchitektur und Speicher
+
+- Arduino `loop()` auf Core 1 bedient bei Matrixvarianten Display, Taster und
+  Sensorik. Headless initialisiert weder Protomatter/HUB75 noch Matrixseiten,
+  Helligkeitstaster oder BH1750; ein BME280 ist über GPIO 16/17 möglich.
+- Auf Core 0 arbeiten getrennte FreeRTOS-Tasks für Daten/WLAN/ADS-B/Routen,
+  HTTP/Web-OTA und MQTT einschließlich MQTT-Hintergrundtest.
+- Die Daten- und Web-Tasks haben jeweils 12 KiB, der MQTT-Task 8 KiB Stack.
+  Geschützte Snapshots übergeben Flugzeug-, Radar- und Wetterdaten; externe
+  Abfragen halten die gemeinsame Datensperre nicht über ihre Wartezeit.
+- Radarspuren, Journal-/Cachetexte, die vier Statistik-/Journaltabellen und
+  temporäre Status-/JSON-Puffer verwenden PSRAM. HUB75 und TLS benötigen
+  weiterhin interne Speicherreserven. Die Statusseite zeigt freien internen
+  RAM, größten freien Block, Stackreserven und TLS-Messungen nach Freigabe.
+
+Die Matrix arbeitet mit 3 Bit je Farbkanal und sieben Helligkeitsstufen.
+128×64 hat gegenüber 128×32 einen höheren Bedarf für Canvas und Ansteuerung;
+dafür gibt es ein separates Buildziel. Drehung und Animationen verwenden
+keinen zusätzlichen vollständigen Bildpuffer.
+
+## Weboberfläche und Anzeigen
+
+Matrixcontroller: `http://matrixportal.local/config`, Headless:
+`http://flightwall-server.local/config`; bei mehreren Geräten die individuelle
+IP-Adresse verwenden. `/status` enthält Diagnose und Tests, `/display` das
+responsive Webdisplay mit anklickbarem Radar. Eine manuelle Flugzeugwahl endet
+nach 60 Sekunden ohne weitere Aktion.
+
+Die Konfiguration umfasst ADS-B-Quellen, Filter, Routenauflösung, bis zu 16
+Standortprofile, Wetter/MQTT und die acht sortierbaren Matrixseiten. Ein
+separater FlightMatrixServer ist nicht erforderlich. Lange Namen laufen
+vorwärts, pausieren und kehren schneller zum Anfang zurück.
+
+128×64 bietet Vollbildseiten mit wechselndem Radar oder eine geteilte Ansicht.
+Für 128×32 ist die Radar-Ruheanzeige unabhängig von der Radarseite wählbar.
+Weitere Optionen: Punkt-/Strichumlauf mit 0,8–4 Sekunden Dauer, Bodenfilter,
+60-Sekunden-Spuren, 180°-Drehung, 125 nutzbare Spalten und abschaltbare
+Helligkeitstaster. Matrix-Regen und Weihnachtsanzeige sind standardmäßig aus.
+Weihnachten enthält wachsenden, unregelmäßig verteilten Schnee und einen
+Schneeräumer mit Doppelblitzen und zufälliger Startseite. Details und
+Prioritäten stehen in der [README](README.md#weihnachts-ruheanzeige).
+
+Fehlende BME280-Werte können durch MQTT-Außenklima ergänzt werden. Bei
+MQTT-Temperatur oder -Feuchte bleibt das Schimmelrisiko **N/A**. Die Höhe der
+MQTT-Wetterstation ist getrennt von der Controller-Standorthöhe einstellbar.
+
+## Konfiguration und Lookups sichern
+
+Vor Upload/OTA die geschützte Konfigurationsdatei und die aktuelle
+Lookup-Ergänzungsdatei herunterladen. Konfigurationssicherungen enthalten
+Zugangsdaten und sind privat aufzubewahren. Lookup-Ergänzungen können über
+`/config` ohne Firmwarebau oder Neustart aktualisiert werden. Der Upload
+ersetzt die Ergänzungsdatei; vorhandene Einträge vorher zusammenführen.
+Das Recherchewerkzeug, Quellen, Konfliktprüfung und Generatoren sind in der
+[README](README.md#übersetzungstabellen-pflegen) beschrieben.
 
 ## OTA
 
-OTA ist nur aktiv, wenn `OTA_PASSWORD` in `include/secrets.h` mindestens acht
-Zeichen lang ist. Das Webinterface bietet dann einen passwortgeschützten
-Upload für `firmware.bin`. Für PlatformIO steht zusätzlich das Environment
-`adafruit_matrixportal_esp32s3_ota` bereit. Sein Passwort kommt aus der
-Umgebungsvariable `MATRIXPORTAL_OTA_PASSWORD` und wird nicht eingecheckt.
+OTA setzt ein gespeichertes Passwort mit mindestens acht Zeichen voraus;
+es kann aus `include/secrets.h` stammen oder unter `/config` gesetzt werden.
+Web-OTA erfolgt über `/update` mit Benutzer `admin` und dem OTA-Passwort.
+Die Seite zeigt Hardwarevariante, prüft das Image und kontrolliert nach dem
+Neustart die Version. Immer die passende BIN-Datei aus der Tabelle verwenden.
 
-Für den Headless-Server gibt es entsprechend
-`esp32s3_n16r8_headless_ota` mit dem Ziel `flightwall-server.local`.
-Der Web-Upload besitzt Firmwareprüfung, Bestätigungsdialog, Fortschrittsanzeige
-und einen Versionsvergleich nach dem automatischen Neustart.
+PlatformIO-OTA, hier für 128×64:
 
-Für den kombinierten Ablauf steht in VS Code die Aufgabe
-**FlightWall: Git-Update + OTA** bereit. Sie führt zuerst
-`git pull --ff-only origin main` aus. Nur nach einem erfolgreichen Fast-forward
-wird die OTA-Umgebung gebaut und hochgeladen. Das OTA-Passwort wird bei jedem
-Start verdeckt abgefragt und weder in einer Datei noch in Git gespeichert.
+```bash
+export MATRIXPORTAL_OTA_PASSWORD='ein-langes-ota-passwort'
+pio run -e adafruit_matrixportal_esp32s3_128x64_ota -t upload \
+  --upload-port 192.0.2.10
+```
 
-Start über **Terminal → Aufgabe ausführen… → FlightWall: Git-Update + OTA**.
+Die Beispieladresse durch die tatsächliche Controller-IP ersetzen. Alternativ
+nutzen die OTA-Environments `matrixportal.local` beziehungsweise bei Headless
+`flightwall-server.local`. Das Passwort kommt aus der Umgebungsvariable.
 
-## Stabilität
+Die VS-Code-Aufgabe **FlightWall: Git-Update + OTA** führt zuerst
+`git pull --ff-only origin main` aus und fragt das Passwort verdeckt ab.
+**Diese vorhandene Aufgabe verwendet ausschließlich das 128×32-OTA-Ziel.**
+Für 128×64 und Headless das passende Environment ausdrücklich aufrufen.
 
-Der Displaytest zeigt nach den Matrix-Prüfbildern alle Typensymbole mit ihrer
-Bedeutung und dauert insgesamt etwa 23 Sekunden. Die aktuelle Firmware nutzt
-3 Bit Farbtiefe und sieben native Helligkeitsstufen. Angepasste
-Matrix-Zeitparameter vermeiden die zuvor beobachteten sporadischen Störpixel.
-Die räumliche Auflösung bleibt unverändert bei 128×32 Pixeln.
+## GitHub-Workflow und Tests
+
+[PlatformIO Build](.github/workflows/build.yml) prüft Pushes und Pull Requests.
+Der Ablauf ist:
+
+1. Testgruppen ohne installierte Panelbibliotheken ausführen.
+2. 128×32 bauen; dadurch werden die festgelegten Bibliotheken installiert.
+3. `tools/test_idle_radar_labels.py` mit der echten Adafruit-GFX-Schrift prüfen.
+4. 128×64 bauen, weitere PSRAM-/TLS-/Netzwerk-/MQTT-Tests ausführen und
+   Headless bauen.
+5. Stackrahmen und PSRAM-Tabellenspeicherung aller drei ELF-Dateien prüfen;
+   drei getrennte Firmware-Artefakte bereitstellen.
+
+Der Radar-Test muss nach dem ersten Build laufen. PlatformIO kann den
+Bibliotheksordner als `Adafruit GFX Library@1.12.6` benennen, wenn zusätzlich
+eine andere transitive Version installiert wird. Der Test wählt deshalb
+anhand von `library.properties` die in `platformio.ini` festgelegte Version
+und verwendet keinen fest angenommenen Ordnernamen.
+
+Lokal nach den Builds beispielsweise:
+
+```bash
+python3 tools/test_idle_radar_labels.py
+python3 tools/test_christmas_idle.py
+python3 tools/check_network_stack.py
+python3 tools/check_statistics_storage.py
+```
+
+Die vollständige aktuelle Testliste steht im Workflow; die Webtests benötigen
+Node.js 22. Actions-Artefakte heißen `flightwall-matrixportal-s3`,
+`flightwall-matrixportal-s3-128x64` und `flightwall-esp32s3-n16r8-headless`.
+Der Tag-Release-Job veröffentlicht derzeit nur 128×32 und Headless; das
+128×64-Image ist über Actions oder lokalen Build erhältlich.
 
 ## Datenschutz
 
 `include/secrets.h` ist ignoriert und darf nicht eingecheckt werden. Der
-GitHub-Build erzeugt ausschließlich eine Build-Datei aus
-`include/secrets.h.example` mit Platzhalterwerten.
+GitHub-Build kopiert ausschließlich die Platzhaltervorlage
+`include/secrets.h.example`; private Konfigurationen und Sicherungen gehören
+nicht ins Repository. Firmwareimages und Sicherungen nicht mit Zugangsdaten
+in öffentliche Fehlerberichte aufnehmen.
