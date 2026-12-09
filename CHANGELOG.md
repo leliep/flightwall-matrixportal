@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.6.1-dual-target.96 – 2026-12-09
+
+- Ausrichtungswahl Automatisch / Normal / 180° für beide Matrixgrößen, mit invertierbarer Automatik
+- LIS3DH-Erkennung auf dem STEMMA-Bus mit Identitätsprüfung, geglätteter Lageentscheidung und zwei Sekunden Stabilitätszeit
+- Bewegung, flache/uneindeutige Lage und Sensorausfall erhalten die letzte gültige Ausrichtung; ohne Messung gilt die manuelle Rückfalleinstellung
+- Bisherige Drehoption und alte Sicherungen kompatibel migriert; keine laufenden NVS-Schreibvorgänge oder zusätzlichen Bildpuffer
+- Sensor- und Ausrichtungsdiagnose auf Statusseite und API; Headless ohne Ausrichtungsoptionen
+
 ## Dokumentation und CI nach .95 – 2026-12-08
 
 - Getting Started und PlatformIO-Anleitung an alle drei Buildziele, 128×64-Verkabelung, Standortprofile, Radar-Ruheanzeige und MQTT-Klima angepasst

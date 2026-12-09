@@ -30,6 +30,7 @@ jobs:
           python3 tools/validate_aircraft_type_names.py
           python3 tools/test_cpa_page.py
           python3 tools/test_matrix_layout.py
+          python3 tools/test_auto_orientation.py
           python3 tools/test_matrix_pins.py
           python3 tools/test_idle_indicator.py
           python3 tools/test_matrix_rain.py

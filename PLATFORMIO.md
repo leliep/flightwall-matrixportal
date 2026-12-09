@@ -1,6 +1,6 @@
 # PlatformIO und VS Code
 
-Stand: **Firmware `3.6.1-dual-target.95` · 8. Dezember 2026**.
+Stand: **Firmware `3.6.1-dual-target.96` · 9. Dezember 2026**.
 Für Hardwareaufbau und erste Einrichtung siehe [Getting Started](GETTING_STARTED.md),
 für alle Optionen die [README](README.md#liste-der-konfigurationsoptionen).
 
@@ -98,7 +98,8 @@ vorwärts, pausieren und kehren schneller zum Anfang zurück.
 128×64 bietet Vollbildseiten mit wechselndem Radar oder eine geteilte Ansicht.
 Für 128×32 ist die Radar-Ruheanzeige unabhängig von der Radarseite wählbar.
 Weitere Optionen: Punkt-/Strichumlauf mit 0,8–4 Sekunden Dauer, Bodenfilter,
-60-Sekunden-Spuren, 180°-Drehung, 125 nutzbare Spalten und abschaltbare
+60-Sekunden-Spuren, Ausrichtungswahl Automatisch/Normal/180° mit invertierbarer
+LIS3DH-Automatik, 125 nutzbare Spalten und abschaltbare
 Helligkeitstaster. Matrix-Regen und Weihnachtsanzeige sind standardmäßig aus.
 Weihnachten enthält wachsenden, unregelmäßig verteilten Schnee und einen
 Schneeräumer mit Doppelblitzen und zufälliger Startseite. Details und
@@ -166,6 +167,7 @@ Lokal nach den Builds beispielsweise:
 
 ```bash
 python3 tools/test_idle_radar_labels.py
+python3 tools/test_auto_orientation.py
 python3 tools/test_christmas_idle.py
 python3 tools/check_network_stack.py
 python3 tools/check_statistics_storage.py

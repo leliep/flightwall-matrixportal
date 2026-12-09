@@ -51,6 +51,7 @@ static_assert(FLIGHTWALL_MATRIX_HEIGHT == 32 || FLIGHTWALL_MATRIX_HEIGHT == 64,
 #include "MatrixRain.hpp"
 #include "ChristmasIdle.hpp"
 #include "MatrixOrientation.hpp"
+#include "AutoMatrixOrientation.hpp"
 #endif
 #include "LargeMatrixLayout.hpp"
 #include "RouteClient.hpp"
@@ -75,7 +76,14 @@ static_assert(FLIGHTWALL_MATRIX_HEIGHT == 32 || FLIGHTWALL_MATRIX_HEIGHT == 64,
 constexpr uint16_t MATRIX_WIDTH = 128; // Physical HUB75/DMA width stays fixed.
 std::atomic<bool> matrixReducedWidth{false};
 #if FLIGHTWALL_HAS_MATRIX
-std::atomic<bool> matrixRotation180{false};
+// Legacy/manual fallback remains persisted; effective sensor rotation is RAM-only.
+std::atomic<bool> matrixRotation180{false}, matrixEffectiveRotation180{false};
+std::atomic<uint8_t> matrixOrientationMode{AutoMatrixOrientation::Normal};
+std::atomic<bool> matrixAutoInvert{false}, orientationSensorAvailable{false}, orientationStable{false};
+std::atomic<uint8_t> orientationSensorAddress{0};
+std::atomic<float> orientationX{NAN}, orientationY{NAN}, orientationZ{NAN};
+AutoMatrixOrientation::Lis3dh orientationSensor;
+AutoMatrixOrientation::Detector orientationDetector;
 std::atomic<bool> brightnessButtonsEnabled{true};
 #endif
 int16_t matrixLayoutWidth() {
@@ -86,8 +94,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.95";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-06 random snowplow direction";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.96";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-09 automatic matrix orientation";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -911,7 +919,7 @@ void showMatrix() {
   const int16_t width = matrixLayoutWidth();
   if (width < MATRIX_WIDTH) matrix.fillRect(width, 0, MATRIX_WIDTH - width, matrix.height(), 0);
 #if FLIGHTWALL_HAS_MATRIX
-  const bool rotated = matrixRotation180.load(std::memory_order_relaxed);
+  const bool rotated = matrixEffectiveRotation180.load(std::memory_order_relaxed);
   uint16_t *pixels = matrix.getBuffer();
   if (rotated) MatrixOrientation::rotate180(pixels, MATRIX_WIDTH, width, matrix.height());
 #endif
@@ -4659,6 +4667,8 @@ PsramBuffer configurationJson() {
   settings["christmas_pterosaur_enabled"] = christmasPterosaurEnabled.load(std::memory_order_relaxed);
   settings["boot_show_ip"] = bootShowIp.load(std::memory_order_relaxed);
   settings["matrix_rotation_180"] = matrixRotation180.load(std::memory_order_relaxed);
+  settings["matrix_orientation"] = AutoMatrixOrientation::name(matrixOrientationMode.load(std::memory_order_relaxed));
+  settings["matrix_auto_invert"] = matrixAutoInvert.load(std::memory_order_relaxed);
   settings["brightness_buttons_enabled"] = brightnessButtonsEnabled.load(std::memory_order_relaxed);
   settings["matrix_reduced_width"] = matrixReducedWidth.load(std::memory_order_relaxed);
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
@@ -4747,6 +4757,15 @@ void handleConfigurationRestore() {
   }
   if (!s["brightness_buttons_enabled"].isUnbound() && !s["brightness_buttons_enabled"].is<bool>()) {
     webServer.send(400, "text/plain", "Invalid brightness buttons setting"); return;
+  }
+  uint8_t restoredOrientation = AutoMatrixOrientation::Normal;
+  const bool hasOrientation = !s["matrix_orientation"].isUnbound();
+  if (hasOrientation && (!s["matrix_orientation"].is<const char*>() ||
+      !AutoMatrixOrientation::parse(s["matrix_orientation"].as<const char*>(), restoredOrientation))) {
+    webServer.send(400, "text/plain", "Invalid Matrix orientation mode"); return;
+  }
+  if (!s["matrix_auto_invert"].isUnbound() && !s["matrix_auto_invert"].is<bool>()) {
+    webServer.send(400, "text/plain", "Invalid Matrix auto inversion"); return;
   }
   if (!s["matrix_rotation_180"].isUnbound() && !s["matrix_rotation_180"].is<bool>()) {
     webServer.send(400, "text/plain", "Invalid Matrix rotation setting"); return;
@@ -4870,6 +4889,14 @@ void handleConfigurationRestore() {
   putBool("bootIp", "boot_show_ip");
   putBool("matrixNarrow", "matrix_reduced_width");
   putBool("matrixRotate", "matrix_rotation_180");
+  putBool("orientInvert", "matrix_auto_invert");
+  if (hasOrientation) {
+    preferences.putUChar("orientMode", restoredOrientation);
+    if (restoredOrientation != AutoMatrixOrientation::Auto)
+      preferences.putBool("matrixRotate", restoredOrientation == AutoMatrixOrientation::Rotated);
+  } else if (!s["matrix_rotation_180"].isUnbound()) {
+    preferences.putUChar("orientMode", s["matrix_rotation_180"].as<bool>() ? AutoMatrixOrientation::Rotated : AutoMatrixOrientation::Normal);
+  }
   putBool("brightButtons", "brightness_buttons_enabled");
   putString("customText", "custom_text");
   if (!s["custom_scroll_speed"].isNull()) preferences.putUChar("customSpd", constrain(s["custom_scroll_speed"].as<int>(), 0, 2));
@@ -5691,11 +5718,18 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += F("<fieldset><legend>Startanzeige</legend><label class='check'><input type='checkbox' name='bootShowIp' value='1'");
   html += checked(bootShowIp.load(std::memory_order_relaxed));
   html += F("> IP-Adresse beim Start anzeigen</label></fieldset>");
-  html += "<fieldset><legend>" + String(uiText("Matrixausrichtung", "Matrix orientation")) + "</legend><label class='check'><input type='checkbox' name='matrixRotation180' value='1'";
-  html += checked(matrixRotation180.load(std::memory_order_relaxed));
-  html += "> " + String(uiText("Matrix um 180° drehen", "Rotate matrix by 180°")) + "</label><p class='muted'>" +
-      String(uiText("Dreht alle physischen Matrixanzeigen. Der ausgeschlossene Defektrand bleibt derselbe und liegt nach gedrehter Montage links. Die Webanzeige bleibt unverändert.",
-      "Rotates every physical matrix screen. The same defective edge stays excluded and appears on the left after inverted mounting. The web display is unchanged.")) + "</p></fieldset>";
+  html += "<fieldset><legend>" + String(uiText("Matrixausrichtung", "Matrix orientation")) + "</legend><label>" + uiText("Ausrichtung", "Orientation") + "<select name='matrixOrientation'>";
+  const uint8_t orientationMode = matrixOrientationMode.load(std::memory_order_relaxed);
+  for (uint8_t mode : {uint8_t(AutoMatrixOrientation::Auto), uint8_t(AutoMatrixOrientation::Normal), uint8_t(AutoMatrixOrientation::Rotated)}) {
+    html += String("<option value='") + AutoMatrixOrientation::name(mode) + "'" + selected(orientationMode == mode) + ">";
+    html += mode == AutoMatrixOrientation::Auto ? uiText("Automatisch", "Automatic") : mode == AutoMatrixOrientation::Normal ? uiText("Normal", "Normal") : "180°";
+    html += "</option>";
+  }
+  html += "</select></label><label class='check'><input type='checkbox' name='matrixAutoInvert' value='1'";
+  html += checked(matrixAutoInvert.load(std::memory_order_relaxed));
+  html += "> " + String(uiText("Automatik invertieren", "Invert automatic orientation")) + "</label><p class='muted'>" +
+      uiText("Automatisch nutzt den LIS3DH-Lagesensor der Controllerplatine. Invertieren gleicht eine umgekehrte Montage aus und wirkt nur bei Automatik. Umschaltung nach etwa 2 Sekunden stabiler Lage; bei Bewegung, flacher Lage oder fehlendem Sensor bleibt die letzte gültige Ausrichtung erhalten. Beim ersten Start ohne gültige Lage gilt die bisherige manuelle Ausrichtung. Webanzeige und ausgeschlossener Defektrand bleiben unverändert.",
+      "Automatic uses the controller's LIS3DH accelerometer. Inversion compensates for inverted board mounting and applies only in Automatic. Switches after about 2 seconds of stable orientation; motion, flat placement or a missing sensor retain the last valid rotation. Before the first valid reading the previous manual rotation is used. Web display and excluded physical columns are unchanged.") + "</p></fieldset>";
   html += F("<fieldset><legend>Matrixbreite</legend><label class='check'><input type='checkbox' name='matrixReducedWidth' value='1'");
   html += checked(matrixReducedWidth.load(std::memory_order_relaxed));
   html += F("> Defekte rechte Spalten ausblenden (125 Pixel)</label><p class='muted'>Die drei rechten Spalten bleiben schwarz. Die Matrixinhalte verwenden 125 statt 128 Pixel; die Webanzeige bleibt unverändert.</p></fieldset>");
@@ -6184,7 +6218,13 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += F("</b></div></section><section class='statusCard'><h3>");
 #if FLIGHTWALL_HAS_MATRIX
   html += "Display</h3><div class='status'><span>" + String(uiText("Matrixdrehung", "Matrix rotation")) + "</span><b>";
-  html += matrixRotation180.load(std::memory_order_relaxed) ? "180°" : "0°";
+  html += matrixEffectiveRotation180.load(std::memory_order_relaxed) ? "180°" : "0°";
+  html += "</b><span>" + String(uiText("Ausrichtungswahl", "Orientation mode")) + "</span><b>" + AutoMatrixOrientation::name(matrixOrientationMode.load(std::memory_order_relaxed));
+  html += matrixAutoInvert.load(std::memory_order_relaxed) ? uiText(" · Automatik invertiert", " · Automatic inverted") : "";
+  html += "</b><span>LIS3DH</span><b>";
+  html += orientationSensorAvailable.load(std::memory_order_relaxed) ? String("0x") + String(orientationSensorAddress.load(std::memory_order_relaxed), HEX) : String(uiText("nicht gefunden", "not found"));
+  html += "</b><span>" + String(uiText("Lage stabil", "Orientation stable")) + "</span><b>" + (orientationStable.load(std::memory_order_relaxed) ? uiText("ja", "yes") : uiText("nein / letzte Lage bleibt", "no / retaining rotation"));
+  html += "</b><span>LIS3DH X/Y/Z (g)</span><b>" + numberOrDash(orientationX.load()) + " / " + numberOrDash(orientationY.load()) + " / " + numberOrDash(orientationZ.load());
   html += "</b><span>" + String(uiText("Helligkeit über Taster", "Brightness buttons")) + "</span><b>";
   html += brightnessButtonsEnabled.load(std::memory_order_relaxed) ? uiText("aktiviert", "enabled") : uiText("deaktiviert", "disabled");
 #if FLIGHTWALL_MATRIX_HEIGHT == 32
@@ -6438,6 +6478,13 @@ bool validFlightWallHost(const String &host) {
 
 
 bool applyWebSettings() {
+#if FLIGHTWALL_HAS_MATRIX
+  uint8_t requestedOrientation = webServer.hasArg("matrixRotation180") ? AutoMatrixOrientation::Rotated : AutoMatrixOrientation::Normal;
+  if (webServer.hasArg("matrixOrientation") &&
+      !AutoMatrixOrientation::parse(webServer.arg("matrixOrientation").c_str(), requestedOrientation)) {
+    webServer.send(400, "text/plain", "Invalid Matrix orientation mode"); return false;
+  }
+#endif
   for(const char*field:{"mqttTemperatureTopic","mqttHumidityTopic","mqttPressureTopic","mqttDewPointTopic"})if(webServer.hasArg(field) && !validMqttClimateTopic(webServer.arg(field))){
     webServer.send(400,"text/plain; charset=utf-8","Invalid MQTT climate topic");return false;
   }
@@ -6549,7 +6596,10 @@ bool applyWebSettings() {
 #if FLIGHTWALL_HAS_MATRIX
     bootShowIp.store(webServer.hasArg("bootShowIp"), std::memory_order_relaxed);
     matrixReducedWidth.store(webServer.hasArg("matrixReducedWidth"), std::memory_order_relaxed);
-    matrixRotation180.store(webServer.hasArg("matrixRotation180"), std::memory_order_relaxed);
+    matrixOrientationMode.store(requestedOrientation, std::memory_order_relaxed);
+    matrixAutoInvert.store(webServer.hasArg("matrixAutoInvert"), std::memory_order_relaxed);
+    if (requestedOrientation != AutoMatrixOrientation::Auto)
+      matrixRotation180.store(requestedOrientation == AutoMatrixOrientation::Rotated, std::memory_order_relaxed);
     brightnessButtonsEnabled.store(webServer.hasArg("brightnessButtonsEnabled"), std::memory_order_relaxed);
     automaticBrightnessEnabled = webServer.hasArg("autoLight");
 #endif
@@ -6711,6 +6761,8 @@ bool applyWebSettings() {
     preferences.putBool("bootIp", bootShowIp.load(std::memory_order_relaxed));
     preferences.putBool("matrixNarrow", matrixReducedWidth.load(std::memory_order_relaxed));
     preferences.putBool("matrixRotate", matrixRotation180.load(std::memory_order_relaxed));
+    preferences.putUChar("orientMode", matrixOrientationMode.load(std::memory_order_relaxed));
+    preferences.putBool("orientInvert", matrixAutoInvert.load(std::memory_order_relaxed));
     preferences.putBool("brightButtons", brightnessButtonsEnabled.load(std::memory_order_relaxed));
     preferences.putBool("autoLight", automaticBrightnessEnabled);
     preferences.putUChar("brightness", manualBrightnessIndex);
@@ -7436,6 +7488,20 @@ void handleStatusApi() {
 #if FLIGHTWALL_HAS_MATRIX
   json += ",\"brightness_buttons_enabled\":";
   json += brightnessButtonsEnabled.load(std::memory_order_relaxed) ? "true" : "false";
+  json += ",\"matrix_orientation\":\"";
+  json += AutoMatrixOrientation::name(matrixOrientationMode.load());
+  json += "\",\"matrix_auto_invert\":";
+  json += matrixAutoInvert.load() ? "true" : "false";
+  json += ",\"matrix_effective_rotation_180\":";
+  json += matrixEffectiveRotation180.load() ? "true" : "false";
+  json += ",\"orientation_sensor_available\":";
+  json += orientationSensorAvailable.load() ? "true" : "false";
+  json += ",\"orientation_sensor_address\":" + String(orientationSensorAddress.load());
+  json += ",\"orientation_stable\":";
+  json += orientationStable.load() ? "true" : "false";
+  json += ",\"orientation_x_g\":" + jsonNumberOrNull(orientationX.load());
+  json += ",\"orientation_y_g\":" + jsonNumberOrNull(orientationY.load());
+  json += ",\"orientation_z_g\":" + jsonNumberOrNull(orientationZ.load());
   json += ",\"matrix_rotation_180\":";
   json += matrixRotation180.load(std::memory_order_relaxed) ? "true" : "false";
   json += ",\"christmas_pterosaur_enabled\":";
@@ -9193,6 +9259,10 @@ void setup() {
 #if FLIGHTWALL_HAS_MATRIX
   bootShowIp.store(preferences.getBool("bootIp", true), std::memory_order_relaxed);
   matrixRotation180.store(preferences.getBool("matrixRotate", false), std::memory_order_relaxed);
+  const uint8_t savedOrientation = preferences.getUChar("orientMode", matrixRotation180.load() ? AutoMatrixOrientation::Rotated : AutoMatrixOrientation::Normal);
+  matrixOrientationMode.store(savedOrientation <= AutoMatrixOrientation::Rotated ? savedOrientation : (matrixRotation180.load() ? AutoMatrixOrientation::Rotated : AutoMatrixOrientation::Normal));
+  matrixAutoInvert.store(preferences.getBool("orientInvert", false));
+  matrixEffectiveRotation180.store(matrixOrientationMode.load() == AutoMatrixOrientation::Auto ? matrixRotation180.load() : matrixOrientationMode.load() == AutoMatrixOrientation::Rotated);
   brightnessButtonsEnabled.store(preferences.getBool("brightButtons", true), std::memory_order_relaxed);
 #endif
   matrixReducedWidth.store(preferences.getBool("matrixNarrow", false), std::memory_order_relaxed);
@@ -9459,6 +9529,38 @@ void serviceStatusLed() {
 }
 
 
+#if FLIGHTWALL_HAS_MATRIX
+void serviceMatrixOrientation(uint32_t now) {
+  static uint32_t lastRead=0,lastProbe=0,lastSample=0;
+  static uint8_t failures=0;
+  if (uint32_t(now-lastRead)<100U) return;
+  lastRead=now;
+  if (!orientationSensorAvailable.load() && (!lastProbe || uint32_t(now-lastProbe)>=30000U)) {
+    lastProbe=now;lastSample=now;failures=0;
+    orientationSensorAvailable.store(orientationSensor.begin(environmentWire));
+    orientationSensorAddress.store(orientationSensor.address());
+    Serial.printf("LIS3DH orientation sensor: %s (0x%02X)\r\n", orientationSensorAvailable.load()?"ready":"not found", orientationSensorAddress.load());
+  }
+  if (orientationSensorAvailable.load()) {
+    float x,y,z;
+    const auto result=orientationSensor.read(environmentWire,x,y,z);
+    if (result==AutoMatrixOrientation::Lis3dh::Sample) {
+      failures=0;lastSample=now;
+      orientationX.store(x);orientationY.store(y);orientationZ.store(z);
+      orientationDetector.sample(now,x,y,z);
+    } else {
+      if (result==AutoMatrixOrientation::Lis3dh::Error || uint32_t(now-lastSample)>300U) orientationDetector.missing();
+      if ((result==AutoMatrixOrientation::Lis3dh::Error && ++failures>=3) || uint32_t(now-lastSample)>5000U) {
+        orientationSensorAvailable.store(false);
+        orientationSensorAddress.store(0);
+      }
+    }
+  } else orientationDetector.missing();
+  orientationStable.store(orientationDetector.stable());
+  matrixEffectiveRotation180.store(orientationDetector.effective(matrixOrientationMode.load(),matrixAutoInvert.load(),matrixRotation180.load()));
+}
+#endif
+
 void loop() {
   const uint32_t now = millis();
   syncNetworkState();
@@ -9466,6 +9568,7 @@ void loop() {
 #if FLIGHTWALL_HAS_MATRIX
   handleBrightnessButtons();
   serviceLightSensor();
+  serviceMatrixOrientation(now);
 #endif
   serviceEnvironmentSensor();
   serviceEnvironmentWeather();

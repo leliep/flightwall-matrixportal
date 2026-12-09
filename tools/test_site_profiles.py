@@ -12,6 +12,7 @@ code=r'''
 #include "ManualAircraftSelection.hpp"
 #include "Geo.hpp"
 #include "RadarSweep.hpp"
+#include "AutoMatrixOrientation.hpp"
 #include "RadarIdle.hpp"
 #include "LargeMatrixLayout.hpp"
 #include <esp_heap_caps.h>
@@ -144,6 +145,20 @@ int main(){
  request["settings"]["matrix_rotation_180"]=nullptr;post();assert(webServer.status==400&&preferences.writes==rotationWrites);
  request["settings"]["matrix_rotation_180"]=false;post();assert(webServer.status==200&&preferences.numbers["matrixRotate"]==0);
  request["settings"].remove("matrix_rotation_180");
+ assert(preferences.numbers["orientMode"]==AutoMatrixOrientation::Normal);
+ request["settings"]["matrix_orientation"]="auto";request["settings"]["matrix_auto_invert"]=true;
+ post();assert(webServer.status==200&&preferences.numbers["orientMode"]==0&&preferences.numbers["orientInvert"]==1);
+ int orientationWrites=preferences.writes;manualRebootAt=0;
+ for(const char*bad:{"90","AUTO",""}){request["settings"]["matrix_orientation"]=bad;post();assert(webServer.status==400&&preferences.writes==orientationWrites&&!manualRebootAt);}
+ request["settings"]["matrix_orientation"]=nullptr;post();assert(webServer.status==400&&preferences.writes==orientationWrites);
+ request["settings"]["matrix_orientation"]="180";request["settings"]["matrix_auto_invert"]="true";
+ post();assert(webServer.status==400&&preferences.writes==orientationWrites);
+ request["settings"]["matrix_auto_invert"]=false;post();assert(webServer.status==200&&preferences.numbers["matrixRotate"]==1&&preferences.numbers["orientMode"]==2);
+ request["settings"].remove("matrix_orientation");request["settings"].remove("matrix_auto_invert");
+ post();assert(webServer.status==200&&preferences.numbers["orientMode"]==2);
+ request["settings"]["matrix_rotation_180"]=false;post();assert(webServer.status==200&&preferences.numbers["orientMode"]==1);
+ request["settings"].remove("matrix_rotation_180");
+
 #endif
 #if FLIGHTWALL_HAS_MATRIX
  request["settings"]["brightness_buttons_enabled"]=false;post();assert(webServer.status==200&&preferences.numbers["brightButtons"]==0);

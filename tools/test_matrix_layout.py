@@ -38,6 +38,7 @@ code=r'''
 using std::min;using std::max;using std::isfinite;
 constexpr int16_t MATRIX_WIDTH=128;
 std::atomic<bool> matrixReducedWidth{false},matrixRotation180{false};
+std::atomic<bool>& matrixEffectiveRotation180=matrixRotation180;
 constexpr float PI=3.14159265358979323846F;
 constexpr int16_t RADAR_RADIUS_PIXELS=15,RADAR_CENTER_Y=15;
 constexpr uint32_t AIRPORT_HALF_PAUSE_MS=800,AIRPORT_HALF_PIXEL_MS=80,AIRPORT_RETURN_PIXEL_MS=20;

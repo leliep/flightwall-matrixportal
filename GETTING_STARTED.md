@@ -1,7 +1,7 @@
 # FlightWall – Getting Started
 
 Diese Anleitung beschreibt die grundlegende Einrichtung von FlightWall in der
-Firmwareversion `3.6.1-dual-target.95` (Stand: 8. Dezember 2026). Sie führt
+Firmwareversion `3.6.1-dual-target.96` (Stand: 9. Dezember 2026). Sie führt
 vom Hardwareaufbau bis zur ersten Flugzeuganzeige und erklärt auch die
 optionalen Komponenten.
 
@@ -314,7 +314,15 @@ Radar-Ausschnitt in kompakter Form unterhalb der aktuellen Flugzeugdaten.
 Mit dem integrierten Matrixtest lassen sich Farben, Pixel, Linien, Schriften
 und Special-Symbole unabhängig von einem realen Flugzeug kontrollieren.
 
-Weitere Matrixoptionen sind eine **180°-Drehung**, eine auf **125 nutzbare
+Unter **Matrixausrichtung** kann **Automatisch / Normal / 180°** gewählt werden.
+Die Automatik verwendet den LIS3DH der Platine und ist für eine umgekehrte
+Platinenmontage invertierbar. Sie schaltet nach etwa zwei Sekunden stabiler
+Lage um; bei flacher Lage, Bewegung oder fehlendem Sensor bleibt die letzte
+gültige Drehung erhalten. Ohne vorherige gültige Lage gilt die bisherige
+manuelle Einstellung. Bestehende Einstellungen bleiben beim Update erhalten.
+Die Statusseite zeigt Sensorerkennung und tatsächliche Drehung.
+
+Weitere Matrixoptionen sind eine auf **125 nutzbare
 Spalten** angepasste Darstellung bei defektem rechten Rand und eine
 Startanzeige mit Version, Standort und optionaler IP-Adresse. Matrix-Regen
 und Weihnachts-Ruheanzeige sind standardmäßig aus. Weihnachten bietet Baum,

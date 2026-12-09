@@ -63,7 +63,7 @@ unterschiedlichen Firmwareimages und WLAN-Rückfallmodus weiter unten.
 
 | Merkmal | Stand |
 |---|---|
-| Firmware | `3.6.1-dual-target.95` |
+| Firmware | `3.6.1-dual-target.96` |
 | Controller | Adafruit MatrixPortal S3 oder ESP32-S3 DevKitC-1 N16R8 |
 | Anzeige Matrixcontroller | 2 × 64×32 HUB75 (128×32 Pixel) oder eigener 128×64-Build, optional 125 nutzbare Spalten, und Web-Display |
 | Anzeige Headless-Controller | responsives Web-Display |
@@ -1103,7 +1103,7 @@ Das Routentest-Feld wird beim Seitenaufruf mit dem aktuellen Callsign vorbelegt.
 
 ### Liste der Konfigurationsoptionen
 
-Stand: **`3.6.1-dual-target.95` · Dokumentation geprüft am 8. Dezember 2026**. Die Tabellen beschreiben
+Stand: **`3.6.1-dual-target.96` · Dokumentation geprüft am 9. Dezember 2026**. Die Tabellen beschreiben
 die Bedienung unter `/config`.
 **Beide** bedeutet Matrix- und Headless-Variante, **Matrix** nur den
 Matrixcontroller. Angegebene Grenzen und Schrittweiten entsprechen dem Formular.
@@ -1208,7 +1208,8 @@ BME280 und BH1750 werden automatisch erkannt; ihre I²C-Adressen werden nicht
 | Radar ohne angezeigtes Flugzeug (128×32) | Ein / aus, standardmäßig ein; unabhängig von der Radarseite während der Flugzeuganzeige, Wetter/Regen haben Vorrang | Matrix 128×32 |
 | Radar ohne angezeigtes Flugzeug (128×64) | Aus, automatisch / untere Hälfte oder volle Höhe; automatisch ohne Wetterdatenanzeige über die volle Höhe | Matrix 128×64 |
 | 128×64-Anordnung | Vollbildseiten mit wechselndem Radar (Standard) oder bisherige geteilte Ansicht; nur beim 128×64-Build | Matrix 128×64 |
-| Matrix um 180° drehen | Ein / aus, standardmäßig aus; dreht alle physischen Anzeigen ohne Zusatzpuffer | Beide Matrixgrößen |
+| Matrixausrichtung | Automatisch / Normal / 180°; bisherige manuelle Einstellung bleibt bei Updates erhalten | Beide Matrixgrößen |
+| Automatik invertieren | Ein / aus, standardmäßig aus; gleicht die Montage der Controllerplatine aus, wirkt nur bei Automatisch | Beide Matrixgrößen |
 | Defekte rechte Spalten ausblenden | 125 statt 128 nutzbare Pixel; Inhalte werden entsprechend angeordnet | Matrix |
 | Sanfte Übergänge | Ein / aus | Matrix |
 | Anzeigeseiten | Jede der acht normalen Matrixseiten einzeln aktivieren oder deaktivieren | Matrix |
@@ -1263,17 +1264,42 @@ von Status und Konfiguration. Beim Öffnen der Konfiguration wird das aktuelle
 Callsign als Routentest-Vorgabe verwendet; ohne Callsign gilt `DLH123`. Eigene
 Eingaben bleiben bis zum erneuten Laden der Seite erhalten.
 
-Unter **Matrixausrichtung → Matrix um 180° drehen** kann ab `.79` die gesamte
-physische Ausgabe für umgedrehte Montage gedreht werden, standardmäßig aus.
-Das gilt für beide Matrixgrößen und alle Seiten einschließlich Radar, Wetter,
-Matrix-Regen, Betriebs-Pixel, Start-, Einrichtungs-, Test- und Systemanzeigen.
-Die logischen Zeichenkoordinaten bleiben erhalten; ein Zusatzpuffer ist nicht
-nötig. Die Webanzeige und Blickrichtungsberechnung ändern sich nicht.
-`matrix_rotation_180` wird im NVS gespeichert sowie in Status-API und Sicherung
-geführt. Alte Sicherungen ohne das Feld erhalten die vorhandene Auswahl.
-Die 125-Pixel-Option spart weiterhin dieselben drei physischen Panelspalten aus;
-nach umgedrehter Montage liegen diese aus Betrachtersicht links. Der nutzbare
-Bereich wird innerhalb seiner 125 Spalten gedreht, ohne Inhalte abzuschneiden.
+Unter **Matrixausrichtung** stehen ab `.96` **Automatisch**, **Normal** und
+**180°** zur Wahl. Die bisherige manuelle Einstellung wird bei einem Update
+übernommen: aus entspricht Normal, ein entspricht 180°. Automatisch wird
+nicht ungefragt aktiviert. **Automatik invertieren** vertauscht nur im
+Automatikmodus die erkannte Lage, um eine umgekehrte Montage der Platine
+gegenüber dem Panel auszugleichen.
+
+Die Automatik verwendet den LIS3DH auf dem STEMMA-I²C-Bus (Originaladresse
+`0x19`, alternativ `0x18` bei passender Sensoridentität). Sie wertet die
+Schwerkraft entlang der dominanten X-/Y-Achse der Platine aus, glättet die
+Werte und schaltet nach etwa zwei Sekunden eindeutig stabiler Lage zwischen
+0° und 180° um. Es gibt keine 90°-Drehung. Flache Lage, Bewegung, diagonale
+Zwischenlagen und Sensorausfall halten die letzte gültige Ausrichtung;
+vor der ersten gültigen Messung gilt die bisherige manuelle Ausrichtung.
+Der Sensor misst die Platinenlage, nicht unmittelbar die Panellage.
+Nachbauten ohne passenden Sensor bleiben mit Normal/180° nutzbar.
+
+Die Einstellung gilt für beide Matrixgrößen und alle physischen Seiten,
+einschließlich Radar, Wetter, Animationen, Betriebs-Pixel, Start-, Einrichtungs-,
+Test- und Systemanzeigen. Kein Zusatzbildpuffer; Webanzeige und
+Blickrichtungsberechnung ändern sich nicht. Die 125-Pixel-Option spart
+weiterhin dieselben drei physischen Panelspalten aus; nach umgedrehter Montage
+liegen diese aus Betrachtersicht links. Inhalte werden innerhalb der 125
+nutzbaren Spalten gedreht.
+
+`matrix_orientation` (`auto`, `normal`, `180`) und `matrix_auto_invert` gehören
+zur Konfigurationssicherung und werden im NVS gespeichert. Das ältere Feld
+`matrix_rotation_180` bleibt als manuelle Rückfalleinstellung kompatibel.
+Alte Sicherungen mit diesem Feld werden auf Normal/180° abgebildet; fehlen
+alle Ausrichtungsfelder, bleibt die aktuelle Wahl erhalten. Sensorbedingte
+Umschaltungen erfolgen ausschließlich im RAM, ohne laufende Flash-Schreibvorgänge.
+Die Statusseite zeigt Sensoradresse, X/Y/Z in g, stabile Lage und wirksame
+Drehung. Die Status-API ergänzt `matrix_effective_rotation_180`,
+`orientation_sensor_available`, `orientation_sensor_address`, `orientation_stable`
+sowie `orientation_x_g`, `orientation_y_g` und `orientation_z_g`.
+Beim Headless-Build werden Sensor und Ausrichtungsoptionen nicht angeboten.
 
 Bei beschädigten rechten Panelspalten lässt sich unter **Matrixbreite** die
 Option **Defekte rechte Spalten ausblenden (125 Pixel)** einschalten. Sie ist
@@ -1517,7 +1543,7 @@ bevorzugte Downloadweg. Der Release-Job veröffentlicht derzeit diese beiden
 Images. **Das 128×64-Image ist als eigenes Actions-Artefakt oder aus einem
 lokalen Build erhältlich; das 128×32-Release-Image ist dafür ungeeignet.**
 Ein Versionstag im Format `v<APP_VERSION>`, beispielsweise
-`v3.6.1-dual-target.95`, veröffentlicht nach erfolgreichem Build-Job
+`v3.6.1-dual-target.96`, veröffentlicht nach erfolgreichem Build-Job
 automatisch:
 
 - `flightwall-matrixportal-<VERSION>.bin`
