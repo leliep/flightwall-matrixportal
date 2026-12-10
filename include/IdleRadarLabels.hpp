@@ -1,8 +1,18 @@
 #pragma once
 #include <stdint.h>
 #include <stddef.h>
+#include <cstring>
 
 namespace IdleRadarLabels {
+constexpr uint8_t Footer = 0, Sidebar = 1;
+inline const char* layoutName(uint8_t value) { return value == Sidebar ? "sidebar" : "footer"; }
+inline bool parseLayout(const char* text, uint8_t& value) {
+  if (!text) return false;
+  if (!std::strcmp(text, "footer")) value = Footer;
+  else if (!std::strcmp(text, "sidebar")) value = Sidebar;
+  else return false;
+  return true;
+}
 constexpr size_t NameCapacity = 11;
 constexpr uint32_t HoldMs = 3000;
 inline void copyName(char *out, const char *source) {

@@ -94,8 +94,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.99";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-10 small idle radar callsign sidebar";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.100";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-10 selectable large idle radar layouts";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -778,6 +778,9 @@ String customPageText;
 uint8_t customScrollSpeed = 1;
 uint8_t radarSweepIntervalSeconds = DEFAULT_RADAR_SWEEP_INTERVAL_SECONDS;
 std::atomic<uint8_t> matrixIdleRadar{RadarIdle::Lower};
+#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
+std::atomic<uint8_t> matrixRadarLabels{IdleRadarLabels::Footer};
+#endif
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
 std::atomic<bool> radarIdleEnabled{true};
 #endif
@@ -2259,11 +2262,11 @@ bool radarPointCoordinates(float distanceKm, float bearing,
 // Rendering translation only: signed snapshots retain the legacy center at y=15.
 int16_t radarDrawOffsetY = 0;
 bool radarFullHeight = false;
-#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
+#if FLIGHTWALL_HAS_MATRIX
 bool radarSideLabels = false;
 #endif
 int16_t radarDisplayX(int16_t x) {
-#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
+#if FLIGHTWALL_HAS_MATRIX
   if (radarSideLabels) return x + (matrixLayoutWidth() + IdleRadarLabels::SidebarWidth) / 2 - radarCenterX();
 #endif
   return radarFullHeight ? RadarIdle::project(x, radarCenterX(), radarCenterX()) : x;
@@ -2275,7 +2278,7 @@ void drawRadarPixel(int16_t x, int16_t y, uint16_t color) {
   if (x < 0 || x >= matrixLayoutWidth() ||
       y < (radarFullHeight ? -16 : 0) || y >= (radarFullHeight ? 48 : 32)) return;
   x = radarDisplayX(x); y = radarDisplayY(y);
-#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
+#if FLIGHTWALL_HAS_MATRIX
   if (radarSideLabels && x < IdleRadarLabels::SidebarWidth) return;
 #endif
   if (x >= 0 && x < matrixLayoutWidth() && y >= 0 && y < matrix.height())
@@ -2406,11 +2409,9 @@ bool idleRadarLabelVisible(size_t index) {
       !(point.distanceKm > displayRadiusKm)) return false;
   int16_t x = 0, y = 0;
   if (!radarPointCoordinates(point.distanceKm, point.bearing, x, y, matrixLayoutWidth(), radarFullHeight)) return false;
-#if FLIGHTWALL_MATRIX_HEIGHT == 32
-  return radarDisplayX(x) >= IdleRadarLabels::SidebarWidth && radarDisplayX(x) < matrixLayoutWidth();
-#else
+  if (radarSideLabels)
+    return radarDisplayX(x) >= IdleRadarLabels::SidebarWidth && radarDisplayX(x) < matrixLayoutWidth();
   return radarDisplayY(y) < IDLE_RADAR_LABEL_Y;
-#endif
 }
 
 void drawIdleRadarFocus(uint8_t index) {
@@ -2434,9 +2435,15 @@ void drawIdleRadarFocus(uint8_t index) {
   }
 }
 
+void drawIdleSidebarRadar();
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
 void drawIdleFullRadar() {
   radarFullHeight = true;
+  if (matrixRadarLabels.load(std::memory_order_relaxed) == IdleRadarLabels::Sidebar && radarTrailStorage) {
+    drawIdleSidebarRadar();
+    radarFullHeight = false;
+    return;
+  }
   uint8_t visible[RADAR_POINT_LIMIT];
   uint8_t count = 0;
   for (size_t i = 0; i < radarPointCount && i < RADAR_POINT_LIMIT; ++i) {
@@ -2471,8 +2478,8 @@ void drawIdleFullRadar() {
   radarFullHeight = false;
   showMatrix();
 }
-#else
-void drawIdleSmallRadar() {
+#endif
+void drawIdleSidebarRadar() {
   if (!radarTrailStorage) { // Keep the existing safe full-width fallback.
     idleRadarRotation.reset();drawRadarPage();showMatrix();return;
   }
@@ -2486,14 +2493,15 @@ void drawIdleSmallRadar() {
     visible[at]=uint8_t(i);++count;
   }
   drawRadarPage();
-  matrix.fillRect(0,0,IdleRadarLabels::SidebarWidth,32,0);
-  matrix.fillRect(IdleRadarLabels::SidebarWidth-1,0,1,32,0x2104);
+  matrix.fillRect(0,0,IdleRadarLabels::SidebarWidth,FLIGHTWALL_MATRIX_HEIGHT,0);
+  matrix.fillRect(IdleRadarLabels::SidebarWidth-1,0,1,FLIGHTWALL_MATRIX_HEIGHT,0x2104);
   if(count){
     const uint8_t focus=idleRadarRotation.select(millis(),count,[&](uint8_t i){return radarPoints[visible[i]].identity;});
     drawIdleRadarFocus(visible[focus]);
-    const uint8_t first=(focus/IdleRadarLabels::SidebarRows)*IdleRadarLabels::SidebarRows;
+    const uint8_t rows=FLIGHTWALL_MATRIX_HEIGHT/8;
+    const uint8_t first=(focus/rows)*rows;
     matrix.setFont(nullptr);matrix.setTextSize(1);matrix.setTextWrap(false);
-    for(uint8_t i=first;i<count && i<first+IdleRadarLabels::SidebarRows;++i){
+    for(uint8_t i=first;i<count && i<first+rows;++i){
       const uint8_t index=visible[i];char name[9];
       IdleRadarLabels::sidebarName(name,radarTrailStorage->consumer[index].callsign);
       matrix.setTextColor((radarPoints[index].flags & RADAR_POINT_EMERGENCY)?red:i==focus?yellow:0x7bef);
@@ -2503,6 +2511,8 @@ void drawIdleSmallRadar() {
   radarSideLabels = false;
   showMatrix();
 }
+#if FLIGHTWALL_MATRIX_HEIGHT == 32
+void drawIdleSmallRadar() { drawIdleSidebarRadar(); }
 #endif
 
 #endif
@@ -4725,6 +4735,7 @@ PsramBuffer configurationJson() {
 #endif
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
   settings["matrix_idle_radar"] = RadarIdle::name(matrixIdleRadar.load(std::memory_order_relaxed));
+  settings["matrix_radar_labels"] = IdleRadarLabels::layoutName(matrixRadarLabels.load(std::memory_order_relaxed));
   settings["matrix_layout"] = LargeMatrixLayout::name(matrixLargeLayout.load(std::memory_order_relaxed));
 #endif
   settings["custom_text"] = customPageText;
@@ -4847,6 +4858,12 @@ void handleConfigurationRestore() {
     webServer.send(400, "text/plain; charset=utf-8", uiText("Ungültiges Matrixlayout.", "Invalid matrix layout."));
     return;
   }
+  uint8_t restoredRadarLabels = IdleRadarLabels::Footer;
+  const bool hasRadarLabels = !s["matrix_radar_labels"].isNull();
+  if (hasRadarLabels && (!s["matrix_radar_labels"].is<const char*>() ||
+      !IdleRadarLabels::parseLayout(s["matrix_radar_labels"].as<const char*>(), restoredRadarLabels))) {
+    webServer.send(400, "text/plain; charset=utf-8", "Invalid radar label layout"); return;
+  }
   uint8_t restoredIdleRadar = RadarIdle::Lower;
   const bool hasIdleRadar = !s["matrix_idle_radar"].isNull();
   if (hasIdleRadar && (!s["matrix_idle_radar"].is<const char*>() ||
@@ -4929,6 +4946,7 @@ void handleConfigurationRestore() {
   if (!s["radar_sweep_duration_ms"].isNull()) preferences.putUShort("radarSweepMs", RadarSweep::duration(s["radar_sweep_duration_ms"].as<int>()));
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
   if (hasIdleRadar) preferences.putUChar("idleRadar", restoredIdleRadar);
+  if (hasRadarLabels) preferences.putUChar("radarLabels", restoredRadarLabels);
   if (hasLayout) preferences.putUChar("largeLayout", restoredLayout);
 #endif
   putBool("routesOn", "routes_enabled"); putBool("routeFallback", "adsbdb_fallback");
@@ -5725,6 +5743,16 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += "</select></label><p class='muted'>" + String(uiText(
       "Vollbild zeigt nach jeder aktivierten Informationsseite ein Radar über die gesamte Höhe. Dessen Dauer ist unter Radarseite einstellbar; die Radar-Checkbox wird dabei nicht benötigt. Reihenfolge und Auswahl der Informationsseiten bleiben erhalten.",
       "Full layout inserts a full-height radar after every enabled information page. Use the radar page duration; its checkbox is not required. Information page order and selection stay unchanged.")) + "</p>";
+  html += "<label>" + String(uiText("Flugnummern im Vollbild-Ruheradar", "Callsigns in full-height idle radar")) + "<select name='matrixRadarLabels'>";
+  for (uint8_t layout = IdleRadarLabels::Footer; layout <= IdleRadarLabels::Sidebar; ++layout) {
+    html += "<option value='" + String(IdleRadarLabels::layoutName(layout)) + "'" +
+        selected(matrixRadarLabels.load(std::memory_order_relaxed) == layout) + ">" +
+        String(layout == IdleRadarLabels::Sidebar ? uiText("Flugnummern links", "Callsigns on the left") :
+          uiText("Flugnummern unten (Standard)", "Callsigns below (default)")) + "</option>";
+  }
+  html += "</select></label><p class='muted'>" + String(uiText(
+      "Nur im Vollbildradar ohne angezeigtes Flugzeug: links bis zu acht Flugnummern und der Radarkreis nach rechts versetzt, oder die bisherige Fußzeile. Kreisdurchmesser und Maßstab bleiben gleich. Die geteilte Ansicht bleibt unverändert.",
+      "Only in full-height radar without a displayed aircraft: up to eight callsigns on the left with the circle shifted right, or the existing footer. Circle diameter and scale stay the same. Split view is unchanged.")) + "</p>";
   html += "<label>" + String(uiText("Radar ohne angezeigtes Flugzeug", "Radar without displayed aircraft")) + "<select name='matrixIdleRadar'>";
   for (uint8_t mode = 0; mode <= RadarIdle::Full; ++mode) {
     const char* label = mode == RadarIdle::Off ? uiText("Aus (nur Betriebspunkt)", "Off (activity pixel only)") :
@@ -6553,6 +6581,11 @@ bool applyWebSettings() {
     webServer.send(400, "text/plain; charset=utf-8", uiText("Ungültiges Matrixlayout.", "Invalid matrix layout."));
     return false;
   }
+  uint8_t requestedRadarLabels = matrixRadarLabels.load(std::memory_order_relaxed);
+  if (webServer.hasArg("matrixRadarLabels") &&
+      !IdleRadarLabels::parseLayout(webServer.arg("matrixRadarLabels").c_str(), requestedRadarLabels)) {
+    webServer.send(400, "text/plain; charset=utf-8", "Invalid radar label layout"); return false;
+  }
   uint8_t requestedIdleRadar = matrixIdleRadar.load(std::memory_order_relaxed);
   if (webServer.hasArg("matrixIdleRadar") &&
       !RadarIdle::parse(webServer.arg("matrixIdleRadar").c_str(), requestedIdleRadar)) {
@@ -6835,6 +6868,8 @@ bool applyWebSettings() {
     preferences.putUChar("largeLayout", requestedLayout);
     matrixIdleRadar.store(requestedIdleRadar, std::memory_order_relaxed);
     preferences.putUChar("idleRadar", requestedIdleRadar);
+    matrixRadarLabels.store(requestedRadarLabels, std::memory_order_relaxed);
+    preferences.putUChar("radarLabels", requestedRadarLabels);
 #endif
     preferences.putBool("radarTrails", radarTrailsEnabled);
     preferences.putBool("radarHideGnd", radarHideGround.load(std::memory_order_relaxed));
@@ -7752,6 +7787,9 @@ void handleStatusApi() {
   json += "\"";
   json += ",\"matrix_idle_radar\":\"";
   json += RadarIdle::name(matrixIdleRadar.load(std::memory_order_relaxed));
+  json += "\"";
+  json += ",\"matrix_radar_labels\":\"";
+  json += IdleRadarLabels::layoutName(matrixRadarLabels.load(std::memory_order_relaxed));
   json += "\"";
 #endif
   json += ",\"radar_sweep_style\":\"";
@@ -9395,6 +9433,7 @@ void setup() {
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
   matrixLargeLayout.store(LargeMatrixLayout::valid(preferences.getUChar("largeLayout", LargeMatrixLayout::Full)), std::memory_order_relaxed);
   matrixIdleRadar.store(RadarIdle::valid(preferences.getUChar("idleRadar", RadarIdle::Lower)), std::memory_order_relaxed);
+  matrixRadarLabels.store(preferences.getUChar("radarLabels", IdleRadarLabels::Footer) == IdleRadarLabels::Sidebar ? IdleRadarLabels::Sidebar : IdleRadarLabels::Footer, std::memory_order_relaxed);
 #endif
   radarSweepLine.store(preferences.getBool("radarSweepLine", false), std::memory_order_relaxed);
   radarSweepDurationMs.store(RadarSweep::duration(preferences.getUShort("radarSweepMs", RadarSweep::PeriodMs)), std::memory_order_relaxed);

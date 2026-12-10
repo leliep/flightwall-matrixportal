@@ -14,6 +14,7 @@ code=r'''
 #include "RadarSweep.hpp"
 #include "AutoMatrixOrientation.hpp"
 #include "RadarIdle.hpp"
+#include "IdleRadarLabels.hpp"
 #include "LargeMatrixLayout.hpp"
 #include <esp_heap_caps.h>
 #include <cassert>
@@ -198,6 +199,20 @@ int main(){
  request["settings"]["christmas_pterosaur_enabled"]=1;post();assert(webServer.status==400&&preferences.writes==pteroWrites);
  request["settings"]["christmas_pterosaur_enabled"]=false;post();assert(webServer.status==200&&preferences.numbers["xmasPtero"]==0);
  request["settings"].remove("christmas_pterosaur_enabled");
+#endif
+#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
+ request["settings"]["matrix_radar_labels"]="sidebar";post();assert(webServer.status==200&&preferences.numbers["radarLabels"]==1);
+ request["settings"].remove("matrix_radar_labels");post();assert(webServer.status==200&&preferences.numbers["radarLabels"]==1);
+ const int labelWrites=preferences.writes;manualRebootAt=0;
+ for(const char*bad:{"left","", "SIDEBAR"}){
+  request["settings"]["matrix_radar_labels"]=bad;post();assert(webServer.status==400&&preferences.writes==labelWrites&&!manualRebootAt);
+ }
+ request["settings"]["matrix_radar_labels"]=true;post();assert(webServer.status==400&&preferences.writes==labelWrites);
+ request["settings"]["matrix_radar_labels"]="footer";post();assert(webServer.status==200&&preferences.numbers["radarLabels"]==0);
+ request["settings"].remove("matrix_radar_labels");
+#else
+ request["settings"]["matrix_radar_labels"]="sidebar";post();assert(webServer.status==200&&!preferences.numbers.count("radarLabels"));
+ request["settings"].remove("matrix_radar_labels");
 #endif
  // Shared radar filter is restored on matrix and headless, preserving old backups.
  request["settings"]["radar_hide_ground"]=true;post();assert(webServer.status==200&&preferences.numbers["radarHideGnd"]==1);

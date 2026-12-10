@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.6.1-dual-target.100 – 2026-12-10
+
+- Wählbare Callsign-Anordnung im 128×64-Vollbild-Ruheradar: bisherige Fußzeile als Standard oder bis zu acht Einträge links
+- Linke Liste mit nach rechts versetztem, vertikal zentriertem Radarkreis, unverändertem Maßstab und gemeinsam hervorgehobenem Ziel
+- Seitenwechsel, lange Callsigns, Notfallfarben, Bodenfilter, PSRAM-Fallback, 125 Spalten und Drehung berücksichtigt
+- Auswahl ohne Neustart gespeichert; alte Sicherungen erhalten die Auswahl, geteilte Ansicht und Flugdatenseiten unverändert
+- VAW anhand der FAA als FLY2SKY ergänzt; Lookup-Tabelle neu generiert und validiert
+
 ## 3.6.1-dual-target.99 – 2026-12-10
 
 - 128×32-Radar-Ruheanzeige mit 49 Pixel breiter Callsign-Liste links und bis zu vier Einträgen

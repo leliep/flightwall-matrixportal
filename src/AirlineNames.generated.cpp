@@ -469,6 +469,7 @@ const AirlineName names[] = {
   {"VAD", "German Airforce"},
   {"VAJ", "AVCON JET S.R.L."},
   {"VAL", "VOYAGEUR AIRWAYS LTD."},
+  {"VAW", "FLY2SKY"},
   {"VCJ", "Avcon Jet Malta"},
   {"VIO", "Aviator.S5"},
   {"VIR", "Virgin Atlantic"},

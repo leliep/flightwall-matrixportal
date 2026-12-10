@@ -45,6 +45,7 @@ float displayRadiusKm=10,viewHeading=0;std::atomic<bool>radarHideGround{true};
 int16_t radarDrawOffsetY=0;bool radarFullHeight=false,radarSideLabels=false;
 int16_t radarCenterX(){return width/2;}
 IdleRadarLabels::Rotation idleRadarRotation;
+std::atomic<uint8_t> matrixRadarLabels{IdleRadarLabels::Footer};
 constexpr int16_t IDLE_RADAR_LABEL_Y=56;
 '''+point+r'''
 static_assert(sizeof(RadarPoint)==24,"Live points must not gain internal text buffers");
@@ -77,6 +78,7 @@ void drawRadarPage(){
  drawRadarPixel(width/2,15,green);
 }
 '''+''.join(function(f) for f in ['bool idleRadarLabelVisible(size_t index)','void drawIdleRadarFocus(uint8_t index)'])+r'''
+'''+function('void drawIdleSidebarRadar()')+r'''
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
 '''+function('void drawIdleFullRadar()')+r'''
 #else
@@ -98,6 +100,7 @@ void target(size_t i,uint64_t id,const char*name,float d,float bearing,uint8_t f
 }
 int main(int argc,char**argv){
  static_assert(sizeof(IdleRadarLabels::Rotation)<=24,"Tiny internal rotation state");
+ uint8_t layout=99;assert(IdleRadarLabels::parseLayout("footer",layout)&&layout==0);assert(IdleRadarLabels::parseLayout("sidebar",layout)&&layout==1);assert(!IdleRadarLabels::parseLayout("bad",layout));assert(!IdleRadarLabels::parseLayout(nullptr,layout));
  char name[11];IdleRadarLabels::copyName(name," dlh 0123! ");assert(std::strcmp(name,"DLH0123")==0);
  IdleRadarLabels::copyName(name,"0123456789ABC");assert(std::strcmp(name,"0123456789")==0);
  IdleRadarLabels::copyName(name,nullptr);assert(!name[0]);
@@ -137,6 +140,29 @@ int main(int argc,char**argv){
    std::ofstream out(std::string(argv[1])+"/idle-radar.ppm",std::ios::binary);out<<"P6\n768 384\n255\n";
    for(int y=0;y<64;++y)for(int dy=0;dy<6;++dy)for(int x=0;x<128;++x){uint16_t c=matrix.pixels[y][x];const char rgb[]={char(((c>>11)&31)*255/31),char(((c>>5)&63)*255/63),char((c&31)*255/31)};for(int dx=0;dx<6;++dx)out.write(rgb,3);}
   }
+ }
+ // Switch to eight-row sidebar and back: full-height geometry, paging and clipping.
+ for(int w:{125,128}){
+  width=w;matrixRadarLabels=IdleRadarLabels::Sidebar;idleRadarRotation.reset();clockMs=2000;
+  radarPointCount=11;
+  for(size_t i=0;i<9;++i)target(i,i+1,"ABCDEFGHIJ",15,90);
+  target(9,10,"ABOVE",20,0);target(10,11,"BELOW",20,180);
+  storage.publish(11);RadarPoint original[64];std::memcpy(original,radarPoints,sizeof(original));
+  render();const int cx=(w+49)/2;
+  assert(matrix.labels.size()==8&&matrix.pixels[31][cx]==green&&matrix.pixels[31][cx+15]==blue);
+  assert(matrix.pixels[1][cx]==cyan&&matrix.pixels[61][cx]==cyan);
+  assert(matrix.labels[0].text=="ABCDEFG."&&matrix.labels[0].color==yellow);
+  for(auto&label:matrix.labels)assert(label.x==1&&label.y%8==0&&label.y<=56&&label.x+IdleRadarLabels::textWidth(label.text.c_str())<=48);
+  for(int n=0;n<48;++n){clockMs+=500;render();}
+  assert(matrix.labels.size()==3&&matrix.labels[1].text=="ABOVE"&&matrix.labels[2].text=="BELOW");
+  assert(std::memcmp(original,radarPoints,sizeof(original))==0);
+  if(argc>1&&width==128){
+   std::ofstream out(std::string(argv[1])+"/idle-radar-large-sidebar.ppm",std::ios::binary);out<<"P6\n768 384\n255\n";
+   for(int y=0;y<64;++y)for(int dy=0;dy<6;++dy)for(int x=0;x<128;++x){uint16_t c=matrix.pixels[y][x];const char rgb[]={char(((c>>11)&31)*255/31),char(((c>>5)&63)*255/63),char((c&31)*255/31)};for(int dx=0;dx<6;++dx)out.write(rgb,3);}
+  }
+  radarTrailStorage=nullptr;render();assert(matrix.labels.empty()&&!radarFullHeight&&!radarSideLabels);radarTrailStorage=&storage;
+  matrixRadarLabels=IdleRadarLabels::Footer;render();assert(matrix.pixels[31][w/2]==green);
+  for(auto&label:matrix.labels)assert(label.y==56);
  }
 #else
  for(int w:{125,128}){

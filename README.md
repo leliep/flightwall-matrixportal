@@ -63,7 +63,7 @@ unterschiedlichen Firmwareimages und WLAN-Rückfallmodus weiter unten.
 
 | Merkmal | Stand |
 |---|---|
-| Firmware | `3.6.1-dual-target.99` |
+| Firmware | `3.6.1-dual-target.100` |
 | Controller | Adafruit MatrixPortal S3 oder ESP32-S3 DevKitC-1 N16R8 |
 | Anzeige Matrixcontroller | 2 × 64×32 HUB75 (128×32 Pixel) oder eigener 128×64-Build, optional 125 nutzbare Spalten, und Web-Display |
 | Anzeige Headless-Controller | responsives Web-Display |
@@ -874,8 +874,22 @@ Radar über die volle Breite nutzbar.
 Die Liste erscheint ausschließlich bei eingeschalteter **Radar-Ruheanzeige**,
 abgewählter Wetter-Ruheanzeige und ohne vorrangige Ruheanimation beziehungsweise
 anzeigbares Flugzeug. Es wird keine Einstellung automatisch aktiviert.
-Auf 128×64 bleibt die bestehende Callsign-Zeile am unteren Rand des
-Vollbild-Ruhe-Radars erhalten; Headless und Webanzeige bleiben unverändert.
+### Wählbare Callsign-Anordnung im 128×64-Ruhe-Radar
+
+Ab `.100` lässt sich unter **Radar → Flugnummern im Vollbild-Ruheradar**
+zwischen **Flugnummern unten (Standard)** und **Flugnummern links** wechseln.
+Die bisherige Fußzeile bleibt nach dem Update aktiv. Links stehen bis zu acht
+Einträge in einer 49 Pixel breiten Spalte; der gleich große Radarkreis wird
+nach rechts versetzt und bleibt vertikal zentriert. Flugzeuge oberhalb und
+unterhalb des Kreises bleiben im sichtbaren Bereich erhalten. Seitliche
+Punkte und Spuren werden am Textbereich abgeschnitten. Hervorhebung,
+Seitenwechsel, Kürzung und Filter entsprechen der kleinen Matrix.
+
+Die Auswahl gilt nur im Vollbild-Ruheradar ohne angezeigtes Flugzeug.
+Geteilte Ansicht und Radar zwischen den Flugdatenseiten bleiben unverändert.
+Beide Layouts lassen sich jederzeit ohne Neustart umschalten; gespeichert als
+`matrix_radar_labels` (`footer` oder `sidebar`). Alte Sicherungen ohne das Feld
+erhalten die aktuelle Auswahl. Headless und Webanzeige bleiben unverändert.
 
 ### Weihnachts-Ruheanzeige
 
@@ -1128,7 +1142,7 @@ Das Routentest-Feld wird beim Seitenaufruf mit dem aktuellen Callsign vorbelegt.
 
 ### Liste der Konfigurationsoptionen
 
-Stand: **`3.6.1-dual-target.99` · Dokumentation geprüft am 10. Dezember 2026**. Die Tabellen beschreiben
+Stand: **`3.6.1-dual-target.100` · Dokumentation geprüft am 10. Dezember 2026**. Die Tabellen beschreiben
 die Bedienung unter `/config`.
 **Beide** bedeutet Matrix- und Headless-Variante, **Matrix** nur den
 Matrixcontroller. Angegebene Grenzen und Schrittweiten entsprechen dem Formular.
@@ -1232,6 +1246,7 @@ BME280 und BH1750 werden automatisch erkannt; ihre I²C-Adressen werden nicht
 | IP-Adresse beim Start anzeigen | Ein / aus; standardmäßig ein, Version und Standort bleiben Teil der Startanzeige | Matrix |
 | Radar ohne angezeigtes Flugzeug (128×32) | Ein / aus, standardmäßig ein; unabhängig von der Radarseite während der Flugzeuganzeige, Wetter/Regen haben Vorrang | Matrix 128×32 |
 | Radar ohne angezeigtes Flugzeug (128×64) | Aus, automatisch / untere Hälfte oder volle Höhe; automatisch ohne Wetterdatenanzeige über die volle Höhe | Matrix 128×64 |
+| Flugnummern im Vollbild-Ruheradar | Unten (Standard) oder links mit bis zu acht Einträgen; nur ohne angezeigtes Flugzeug | Matrix 128×64 |
 | 128×64-Anordnung | Vollbildseiten mit wechselndem Radar (Standard) oder bisherige geteilte Ansicht; nur beim 128×64-Build | Matrix 128×64 |
 | Matrixausrichtung | Automatisch / Normal / 180°; bisherige manuelle Einstellung bleibt bei Updates erhalten | Beide Matrixgrößen |
 | Automatik invertieren | Ein / aus, standardmäßig aus; gleicht die Montage der Controllerplatine aus, wirkt nur bei Automatisch | Beide Matrixgrößen |
@@ -1568,7 +1583,7 @@ bevorzugte Downloadweg. Der Release-Job veröffentlicht derzeit diese beiden
 Images. **Das 128×64-Image ist als eigenes Actions-Artefakt oder aus einem
 lokalen Build erhältlich; das 128×32-Release-Image ist dafür ungeeignet.**
 Ein Versionstag im Format `v<APP_VERSION>`, beispielsweise
-`v3.6.1-dual-target.99`, veröffentlicht nach erfolgreichem Build-Job
+`v3.6.1-dual-target.100`, veröffentlicht nach erfolgreichem Build-Job
 automatisch:
 
 - `flightwall-matrixportal-<VERSION>.bin`

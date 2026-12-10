@@ -212,20 +212,20 @@ int main(){
 
  assert(!radarPointCoordinates(20,180,x,y,125)); // 64-row canvas must not expand shared projection
 #endif
-#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
+#if FLIGHTWALL_HAS_MATRIX
  for(int w:{125,128})for(bool beam:{false,true}){
-  width=w;radarFullHeight=false;radarDrawOffsetY=0;radarSideLabels=true;
+  width=w;radarFullHeight=FLIGHTWALL_MATRIX_HEIGHT==64;radarDrawOffsetY=0;radarSideLabels=true;
   radarHideGround=false;displayedRadarTrailsEnabled=true;transitionPercent=100;
   radarSweepIntervalSeconds=5;radarSweepLine=beam;radarSweepStarted=0;radarPointCount=1;
   displayRadiusKm=15;viewHeading=0;radarPoints[0].distanceKm=4;radarPoints[0].bearing=90;radarPoints[0].flags=0;
   storage.consumer[0].trailCount=2;
   storage.consumer[0].trail[0].x=24;storage.consumer[0].trail[0].y=15;storage.consumer[0].trail[0].time=10000;
   storage.consumer[0].trail[1].x=84;storage.consumer[0].trail[1].y=15;storage.consumer[0].trail[1].time=10000;
-  draw(10000);const int cx=(w+49)/2;
-  assert(matrix.pixels[15][cx]==green&&matrix.pixels[15][cx+4]==cyan);
-  assert(matrix.pixels[15][cx+20]);
-  for(int y=0;y<32;++y){for(int x=0;x<49;++x)assert(!matrix.pixels[y][x]);for(int x=w;x<128;++x)assert(!matrix.pixels[y][x]);}
-  radarSideLabels=false;radarPointCount=0;storage.consumer[0].trailCount=0;
+  draw(10000);const int cx=(w+49)/2,cy=FLIGHTWALL_MATRIX_HEIGHT==64?31:15;
+  assert(matrix.pixels[cy][cx]==green&&matrix.pixels[cy][cx+4]==cyan);
+  assert(matrix.pixels[cy][cx+20]);
+  for(int y=0;y<FLIGHTWALL_MATRIX_HEIGHT;++y){for(int x=0;x<49;++x)assert(!matrix.pixels[y][x]);for(int x=w;x<128;++x)assert(!matrix.pixels[y][x]);}
+  radarSideLabels=false;radarFullHeight=false;radarPointCount=0;storage.consumer[0].trailCount=0;
  }
 #endif
  std::cout<<"Radar sweep: dot/beam, cardinal endpoints, off/timing/rollover, 125/128, target/trail priority, shared form/save/backup/restore passed\n";
