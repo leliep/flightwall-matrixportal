@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.6.1-dual-target.102 – 2026-12-10
+
+- Dauerhafte Absturzdiagnose für alle drei Varianten: Panic-Core, Exception-Register, begrenzter Backtrace und Firmware-/ELF-Kennung
+- Allokationsfreier IRAM-Panic-Hook erfasst in RTC-NOINIT; nach dem Neustart atomar und mit Prüfsumme in eigenem NVS-Namensraum gespeichert
+- Normale Neustarts, OTA und spätere Stromunterbrechungen erhalten den zuletzt gespeicherten Datensatz; unvollständige RTC-/Speichervorgänge werden erkannt
+- Sekündliche letzte Stichprobe von RAM, PSRAM, Stackreserven und Anzeige-/Netzphase; Reset-only-Fallback ohne erfundene Register
+- Zusammenfassung auf Statusseite und API, geschützter JSON-Download unter `/diagnostics/crash.json`
+- Offline-Auswertung mit exaktem ELF und SHA-256-Prüfung; Actions-Artefakte enthalten nun zusätzlich `firmware.elf`
+- Keine Partitionsänderung, kein absichtlicher Absturz-Test auf Geräten, Konfigurationen und Lookups unverändert
+
 ## 3.6.1-dual-target.101 – 2026-12-10
 
 - Linke Callsign-Liste auf 128×64 mit zwei freien Pixelzeilen zwischen den sieben Pixel hohen Schriftzeichen

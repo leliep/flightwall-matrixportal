@@ -1,4 +1,5 @@
 #include "TemporaryPsram.hpp"
+#include "CrashDiagnostics.hpp"
 #include "PsramTable.hpp"
 #include "ManualAircraftSelection.hpp"
 #include "SiteProfiles.hpp"
@@ -94,8 +95,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.101";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-10 large radar sidebar two-pixel spacing";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.102";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-10 persistent panic diagnostics";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -6361,6 +6362,15 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += mqttTaskHandle ? String(uxTaskGetStackHighWaterMark(mqttTaskHandle) * sizeof(StackType_t)) : "-";
   html += F(" Bytes</b><span>Letzter Reset</span><b>");
   html += resetReasonText();
+  html += F("</b><span>Gespeicherter Absturz</span><b>");
+  if (CrashDiagnostics::available()) {
+    html += htmlEscape(CrashDiagnostics::reason());
+    const auto& crash = CrashDiagnostics::latest();
+    if (crash.snapshotValid) { html += " · "; html += htmlEscape(crash.snapshot.firmware); }
+    html += CrashDiagnostics::durable() ? " · NVS" : " · RTC (Speicherung fehlgeschlagen)";
+  } else html += uiText("Noch kein Datensatz", "No record yet");
+  html += F(" · <a href='/diagnostics/crash.json'>Absturzdiagnose herunterladen</a>");
+  html += F("<br><small>Letzter gespeicherter Datensatz; bleibt bei normalen Neustarts erhalten. Speicher-/Phasenwerte sind die letzte Stichprobe vor dem Absturz.</small>");
   html += F("</b><span>Netzphase beim Watchdog-Reset</span><b>");
   html += networkPhaseName(previousResetNetworkPhase);
   html += F("</b><span>Maximale Netzlaufzeiten</span><b>");
@@ -8011,6 +8021,8 @@ void handleStatusApi() {
   json += String(quietHoursAreActive() ? "true" : "false");
   json += ",\"display_test\":";
   json += String(displayTestActive ? "true" : "false");
+  json += ",\"crash_diagnostics\":";
+  json += CrashDiagnostics::json(false);
   json += ",\"reset_reason\":\"";
   json += jsonEscape(resetReasonText());
   json += "\"";
@@ -8942,6 +8954,12 @@ void startWebServer() {
     webServer.on("/api/site-airports", HTTP_GET, handleSiteAirports);
     webServer.on("/api/radar-selection", HTTP_POST, handleRadarSelection);
     webServer.on("/api/status", HTTP_GET, handleStatusApi);
+    webServer.on("/diagnostics/crash.json", HTTP_GET, []() {
+      if (!otaAuthenticated()) return;
+      webServer.sendHeader("Cache-Control", "no-store");
+      webServer.sendHeader("Content-Disposition", "attachment; filename=flightwall-crash.json");
+      sendPsramResponse("application/json; charset=utf-8", CrashDiagnostics::json(true));
+    });
     webServer.on("/api/status-fragment", HTTP_GET, handleStatusFragment);
     webServer.on("/api/wifi-scan", HTTP_POST, []() {
       pulseWebActivity(); handleWifiScanStart();
@@ -9248,6 +9266,7 @@ void networkTask(void *) {
 }
 
 void setup() {
+  CrashDiagnostics::initialize(APP_VERSION, DEVICE_VARIANT);
   Serial.begin(115200);
   delay(250);
   setStatusLedBrightness(1);
@@ -9651,8 +9670,30 @@ void serviceMatrixOrientation(uint32_t now) {
 }
 #endif
 
+void sampleCrashContext(uint32_t now) {
+  static uint32_t last = 0;
+  if (uint32_t(now - last) < 1000U) return;
+  last = now;
+  CrashDiagnostics::Snapshot snapshot{};
+  snapshot.uptimeMs = now;
+  const time_t epoch = time(nullptr);
+  snapshot.epoch = epoch > 1600000000 ? static_cast<uint32_t>(epoch) : 0;
+  snapshot.freeInternal = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  snapshot.largestInternal = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  snapshot.minimumInternal = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  snapshot.freePsram = ESP.getFreePsram();
+  snapshot.webStack = webTaskHandle ? uxTaskGetStackHighWaterMark(webTaskHandle) * sizeof(StackType_t) : 0;
+  snapshot.networkStack = networkTaskHandle ? uxTaskGetStackHighWaterMark(networkTaskHandle) * sizeof(StackType_t) : 0;
+  snapshot.mqttStack = mqttTaskHandle ? uxTaskGetStackHighWaterMark(mqttTaskHandle) * sizeof(StackType_t) : 0;
+  snapshot.displayStack = displayTaskHandle ? uxTaskGetStackHighWaterMark(displayTaskHandle) * sizeof(StackType_t) : 0;
+  snapshot.networkPhase = static_cast<uint32_t>(activeNetworkPhase);
+  snapshot.displayPhase = activeRenderedPage >= 0 ? static_cast<uint32_t>(activeRenderedPage) : UINT32_MAX;
+  CrashDiagnostics::sample(snapshot);
+}
+
 void loop() {
   const uint32_t now = millis();
+  sampleCrashContext(now);
   syncNetworkState();
   serviceStatusLed();
 #if FLIGHTWALL_HAS_MATRIX

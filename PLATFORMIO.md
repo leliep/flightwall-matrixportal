@@ -1,6 +1,6 @@
 # PlatformIO und VS Code
 
-Stand: **Firmware `3.6.1-dual-target.101` · 10. Dezember 2026**.
+Stand: **Firmware `3.6.1-dual-target.102` · 10. Dezember 2026**.
 Für Hardwareaufbau und erste Einrichtung siehe [Getting Started](GETTING_STARTED.md),
 für alle Optionen die [README](README.md#liste-der-konfigurationsoptionen).
 
@@ -187,3 +187,26 @@ GitHub-Build kopiert ausschließlich die Platzhaltervorlage
 `include/secrets.h.example`; private Konfigurationen und Sicherungen gehören
 nicht ins Repository. Firmwareimages und Sicherungen nicht mit Zugangsdaten
 in öffentliche Fehlerberichte aufnehmen.
+
+## Gespeicherte Abstürze auswerten
+
+Ab `.102` enthalten die drei Actions-Buildartefakte neben `firmware.bin` auch
+`firmware.elf`. Für einen über `/diagnostics/crash.json` geladenen Bericht
+muss genau das ELF des abgestürzten Builds verwendet werden:
+
+```sh
+python3 tools/decode_crash.py flightwall-crash.json --elf firmware.elf
+```
+
+Der SHA-256-Abgleich verhindert die Auswertung mit einem fremden ELF.
+`tools/test_crash_diagnostics.py` simuliert Panic, Neustart und fehlerhafte
+NVS-Schreibvorgänge am Host; `tools/check_crash_diagnostics.py` prüft nach allen
+drei Builds die tatsächliche SDK-Verknüpfung, IRAM-Aufrufkette, RTC-Größe und
+Firmware-/ELF-Zusammengehörigkeit. Es gibt keinen HTTP-Endpunkt zum Auslösen
+eines Absturzes. Details und Grenzen stehen in der
+[README](README.md#dauerhafte-absturzdiagnose).
+
+Die Anbindung richtet sich nach dem gepinnten ESP-IDF-4.4-SDK:
+[Espressif Panic-Handler](https://github.com/espressif/esp-idf/blob/v4.4.7/components/esp_system/panic.c)
+und [Xtensa-Backtrace](https://github.com/espressif/esp-idf/blob/v4.4.7/components/esp_system/port/arch/xtensa/debug_helpers.c).
+Bei einem Framework-Upgrade muss die Link-/IRAM-Prüfung erneut bestehen.

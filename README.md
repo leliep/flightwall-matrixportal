@@ -63,7 +63,7 @@ unterschiedlichen Firmwareimages und WLAN-Rückfallmodus weiter unten.
 
 | Merkmal | Stand |
 |---|---|
-| Firmware | `3.6.1-dual-target.101` |
+| Firmware | `3.6.1-dual-target.102` |
 | Controller | Adafruit MatrixPortal S3 oder ESP32-S3 DevKitC-1 N16R8 |
 | Anzeige Matrixcontroller | 2 × 64×32 HUB75 (128×32 Pixel) oder eigener 128×64-Build, optional 125 nutzbare Spalten, und Web-Display |
 | Anzeige Headless-Controller | responsives Web-Display |
@@ -1142,7 +1142,7 @@ Das Routentest-Feld wird beim Seitenaufruf mit dem aktuellen Callsign vorbelegt.
 
 ### Liste der Konfigurationsoptionen
 
-Stand: **`3.6.1-dual-target.101` · Dokumentation geprüft am 10. Dezember 2026**. Die Tabellen beschreiben
+Stand: **`3.6.1-dual-target.102` · Dokumentation geprüft am 10. Dezember 2026**. Die Tabellen beschreiben
 die Bedienung unter `/config`.
 **Beide** bedeutet Matrix- und Headless-Variante, **Matrix** nur den
 Matrixcontroller. Angegebene Grenzen und Schrittweiten entsprechen dem Formular.
@@ -1583,7 +1583,7 @@ bevorzugte Downloadweg. Der Release-Job veröffentlicht derzeit diese beiden
 Images. **Das 128×64-Image ist als eigenes Actions-Artefakt oder aus einem
 lokalen Build erhältlich; das 128×32-Release-Image ist dafür ungeeignet.**
 Ein Versionstag im Format `v<APP_VERSION>`, beispielsweise
-`v3.6.1-dual-target.101`, veröffentlicht nach erfolgreichem Build-Job
+`v3.6.1-dual-target.102`, veröffentlicht nach erfolgreichem Build-Job
 automatisch:
 
 - `flightwall-matrixportal-<VERSION>.bin`
@@ -2162,6 +2162,58 @@ Scheduler-Pausen, damit synchrone Netzwerkaufrufe den ESP32-Task-Watchdog nicht
 blockieren. Bei WLAN-Verlust werden mDNS, MQTT und OTA kontrolliert beendet;
 der Webserver bleibt über das Einrichtungsnetz erreichbar und die normalen
 Netzdienste werden nach der Wiederverbindung neu gestartet.
+
+### Dauerhafte Absturzdiagnose
+
+Ab `.102` bleibt der **letzte erfasste Absturz** über normale Neustarts und OTA
+hinweg abrufbar. Die Statusseite zeigt ihn unter **Task- und Resetdiagnose**;
+`/api/status` enthält die Zusammenfassung in `crash_diagnostics`. Der aktuelle
+Neustartgrund und der gespeicherte Absturz sind getrennte Angaben.
+
+Der Download **Absturzdiagnose herunterladen** unter
+`/diagnostics/crash.json` verlangt den Benutzer `admin` und das konfigurierte
+OTA-Passwort. Ohne eingerichtetes Passwort liefert der Download HTTP 503.
+Er enthält Firmware, Hardwarevariante, ELF-SHA-256, CPU-Core, PC/SP, PS/A0,
+Exception-Ursache und Fehleradresse sowie höchstens 16 Backtrace-Adressen.
+Es werden keine Stackinhalte, Passwörter oder Netzwerkkonfigurationen kopiert.
+
+RAM-/PSRAM-Reserven, die vier Stackreserven, Laufzeit, Unixzeit und
+Anzeige-/Netzphase stammen aus der **letzten sekündlichen Stichprobe**, nicht
+aus einer Messung direkt im Panic-Handler. Unixzeit `0` bedeutet noch keine
+gültige Uhrzeit. Laufzeit `0` kennzeichnet einen Datensatz vor der ersten
+Stichprobe; dessen Reservewerte sind nicht auswertbar. Netzphasen: 0 unbekannt, 1 Idle, 2 Web, 3 OTA, 4 MQTT,
+5 WLAN, 6 ADS-B, 7 Route, 8 Flash; Anzeigeseiten entsprechen den internen
+Seiten 0–7, `4294967295` bedeutet keine aktive Seite. Diese Kontextwerte
+beweisen nicht, welche Task abgestürzt ist.
+
+Der Panic-Hook arbeitet ohne Heap, Locks oder Flashzugriff in IRAM und legt
+einen begrenzten, geprüften Datensatz in RTC-NOINIT ab. Beim folgenden Start
+wird er im eigenen NVS-Namensraum `fwcrash` gespeichert und zurückgelesen;
+erst danach wird die RTC-Kopie freigegeben. Keine Partitionsänderung oder
+Neuformatierung ist erforderlich. Der jeweils nächste erfasste Absturz ersetzt
+den bisherigen; normale Starts schreiben den Datensatz nicht erneut.
+
+**Grenzen:** Stromverlust vor der erfolgreichen NVS-Sicherung kann die jüngste
+RTC-Aufzeichnung verlieren. Bei fehlendem Panic-Frame oder nicht sicher
+lesbarer Aufrufkette wird ein ausdrücklich unvollständiger Datensatz geliefert.
+Ein unerwarteter Reset ohne Panic-Datensatz liefert `capture_kind: reset_only`.
+Bei Speicherfehlern zeigen `durable: false` und `storage_error: true`, dass die
+aktuell abrufbare RTC-Kopie noch nicht dauerhaft gesichert wurde. Die Diagnose
+kann keine Abstürze vor ihrer Installation rekonstruieren.
+
+Zur Auflösung der Adressen die JSON-Datei und das **exakt zugehörige**
+`firmware.elf` aus demselben lokalen Build beziehungsweise Actions-Artefakt sichern:
+
+```sh
+python3 tools/decode_crash.py flightwall-crash.json --elf firmware.elf
+```
+
+Das Hilfsmittel prüft zuerst die ELF-SHA-256 und verwendet anschließend
+`xtensa-esp32s3-elf-addr2line` aus der vorhandenen PlatformIO-Installation.
+Eine andere Version oder ein neu gebautes ELF desselben Quellstands kann
+abweichende Adressen haben und wird bei abweichender Prüfsumme abgelehnt.
+Der vollständige Download bleibt auf dem Gerät geschützt; er ist nicht Teil
+der Konfigurations- oder Lookup-Datei.
 
 ## Betrieb und Fehlersuche
 
