@@ -63,7 +63,7 @@ unterschiedlichen Firmwareimages und WLAN-Rückfallmodus weiter unten.
 
 | Merkmal | Stand |
 |---|---|
-| Firmware | `3.6.1-dual-target.98` |
+| Firmware | `3.6.1-dual-target.99` |
 | Controller | Adafruit MatrixPortal S3 oder ESP32-S3 DevKitC-1 N16R8 |
 | Anzeige Matrixcontroller | 2 × 64×32 HUB75 (128×32 Pixel) oder eigener 128×64-Build, optional 125 nutzbare Spalten, und Web-Display |
 | Anzeige Headless-Controller | responsives Web-Display |
@@ -852,6 +852,31 @@ Auswahl. Beim Headless-Controller wird sie nicht angeboten. Gespeichert als
 `brightness_buttons_enabled`; alte Sicherungen
 ohne dieses Feld erhalten die aktuelle Einstellung.
 
+### Callsign-Liste im 128×32-Ruhe-Radar
+
+Ab `.99` zeigt die kleine Matrix im Radar-Ruhezustand links bis zu vier
+Callsigns untereinander. Die Liste belegt 49 Pixel; der Kreis bleibt mit
+15 Pixel Radius in voller Höhe erhalten und wird in den verbleibenden Bereich
+nach rechts versetzt. Maßstab und Blickrichtung ändern sich nicht, der links
+sichtbare Radarausschnitt wird kleiner. Punkte und Spuren werden an der Grenze
+zum Textbereich abgeschnitten; Webradar und normale Radarseiten bleiben unverändert.
+
+Alle drei Sekunden werden ein sichtbares Ziel außerhalb des Anzeigeradius und
+sein Callsign gemeinsam hervorgehoben. Die Zuordnung bleibt bei umsortierten
+Snapshots stabil. Mehr als vier Einträge wechseln passend zum aktiven Ziel
+seitenweise; bis acht Zeichen erscheinen vollständig, längere Callsigns werden
+auf sieben Zeichen plus Punkt gekürzt. Fehlende Callsigns fallen auf das
+Kennzeichen zurück. Notfallfarben, Bodenfilter, 125-Spalten-Option und Drehung
+bleiben berücksichtigt. Texte liegen im vorhandenen PSRAM-Snapshot; es gibt
+keinen internen Textspeicher-Fallback. Ohne diesen Speicher bleibt das bisherige
+Radar über die volle Breite nutzbar.
+
+Die Liste erscheint ausschließlich bei eingeschalteter **Radar-Ruheanzeige**,
+abgewählter Wetter-Ruheanzeige und ohne vorrangige Ruheanimation beziehungsweise
+anzeigbares Flugzeug. Es wird keine Einstellung automatisch aktiviert.
+Auf 128×64 bleibt die bestehende Callsign-Zeile am unteren Rand des
+Vollbild-Ruhe-Radars erhalten; Headless und Webanzeige bleiben unverändert.
+
 ### Weihnachts-Ruheanzeige
 
 Jede Schneeflocke erhält bei ihrem nächsten Fall eine neu variierte horizontale Startposition und Drift, damit unregelmäßig verteilte Schneehaufen entstehen. Die Weihnachts-Ruheanzeige sammelt fallenden Schnee am Boden (bis 4 beziehungsweise 8 Pixel). Nach etwa drei Minuten aktiver Anzeige räumt ein Schneeräumer die Schicht ab. Er kommt pro Einsatz zufällig von links oder rechts und schiebt den Schnee zur gegenüberliegenden Seite hinaus. Er hat zwei gelbe Dachleuchten mit kräftigem Doppelblitz, eine klar umrandete Kabine und ein vorstehendes Räumschild. Fluganzeigen und Nachtruhe pausieren den Schneeaufbau; die Schneehöhe bleibt im RAM erhalten.
@@ -1103,7 +1128,7 @@ Das Routentest-Feld wird beim Seitenaufruf mit dem aktuellen Callsign vorbelegt.
 
 ### Liste der Konfigurationsoptionen
 
-Stand: **`3.6.1-dual-target.98` · Dokumentation geprüft am 10. Dezember 2026**. Die Tabellen beschreiben
+Stand: **`3.6.1-dual-target.99` · Dokumentation geprüft am 10. Dezember 2026**. Die Tabellen beschreiben
 die Bedienung unter `/config`.
 **Beide** bedeutet Matrix- und Headless-Variante, **Matrix** nur den
 Matrixcontroller. Angegebene Grenzen und Schrittweiten entsprechen dem Formular.
@@ -1543,7 +1568,7 @@ bevorzugte Downloadweg. Der Release-Job veröffentlicht derzeit diese beiden
 Images. **Das 128×64-Image ist als eigenes Actions-Artefakt oder aus einem
 lokalen Build erhältlich; das 128×32-Release-Image ist dafür ungeeignet.**
 Ein Versionstag im Format `v<APP_VERSION>`, beispielsweise
-`v3.6.1-dual-target.98`, veröffentlicht nach erfolgreichem Build-Job
+`v3.6.1-dual-target.99`, veröffentlicht nach erfolgreichem Build-Job
 automatisch:
 
 - `flightwall-matrixportal-<VERSION>.bin`

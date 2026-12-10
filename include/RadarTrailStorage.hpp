@@ -13,7 +13,7 @@ struct RadarTrailDot {
 struct RadarTrailSnapshot {
   RadarTrailDot trail[RadarTrails::Samples - 1];
   uint8_t trailCount = 0;
-#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
+#if FLIGHTWALL_HAS_MATRIX
   char callsign[IdleRadarLabels::NameCapacity]{};
 #endif
 };

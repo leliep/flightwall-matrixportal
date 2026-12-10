@@ -42,7 +42,7 @@ constexpr uint32_t RADAR_SWEEP_SESSION_GAP_MS=750,IDLE_BLINK_HALF_PERIOD_MS=500;
 constexpr uint8_t RADAR_POINT_SELECTED=1,RADAR_POINT_SPECIAL=2,RADAR_POINT_EMERGENCY=4,RADAR_POINT_GROUND=8,RADAR_POINT_OUTSIDE_RADIUS=16;
 uint16_t red=0xf800,yellow=0xffe0,violet=0xf81f,orange=0xfd20,cyan=0x07ff,blue=0x001f,white=0xffff,green=0x07e0,idleErrorPixel=0x1234;
 int16_t radarCenterX();
-int16_t radarDrawOffsetY=0;bool radarFullHeight=false;
+int16_t radarDrawOffsetY=0;bool radarFullHeight=false,radarSideLabels=false;
 bool fullPageMode=false,insideDisplayRadius=true;
 bool largeFullPagesEnabled(){return fullPageMode;}
 bool aircraftIsInsideDisplayRadius(){return insideDisplayRadius;}
@@ -212,6 +212,22 @@ int main(){
 
  assert(!radarPointCoordinates(20,180,x,y,125)); // 64-row canvas must not expand shared projection
 #endif
+#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
+ for(int w:{125,128})for(bool beam:{false,true}){
+  width=w;radarFullHeight=false;radarDrawOffsetY=0;radarSideLabels=true;
+  radarHideGround=false;displayedRadarTrailsEnabled=true;transitionPercent=100;
+  radarSweepIntervalSeconds=5;radarSweepLine=beam;radarSweepStarted=0;radarPointCount=1;
+  displayRadiusKm=15;viewHeading=0;radarPoints[0].distanceKm=4;radarPoints[0].bearing=90;radarPoints[0].flags=0;
+  storage.consumer[0].trailCount=2;
+  storage.consumer[0].trail[0].x=24;storage.consumer[0].trail[0].y=15;storage.consumer[0].trail[0].time=10000;
+  storage.consumer[0].trail[1].x=84;storage.consumer[0].trail[1].y=15;storage.consumer[0].trail[1].time=10000;
+  draw(10000);const int cx=(w+49)/2;
+  assert(matrix.pixels[15][cx]==green&&matrix.pixels[15][cx+4]==cyan);
+  assert(matrix.pixels[15][cx+20]);
+  for(int y=0;y<32;++y){for(int x=0;x<49;++x)assert(!matrix.pixels[y][x]);for(int x=w;x<128;++x)assert(!matrix.pixels[y][x]);}
+  radarSideLabels=false;radarPointCount=0;storage.consumer[0].trailCount=0;
+ }
+#endif
  std::cout<<"Radar sweep: dot/beam, cardinal endpoints, off/timing/rollover, 125/128, target/trail priority, shared form/save/backup/restore passed\n";
 }
 '''
@@ -247,6 +263,9 @@ code=code.replace(' std::cout<<"Radar sweep:',r'''
  for(uint64_t i=81;i<=85;++i){GroundAircraft a;a.id=i;result.candidates.push_back(a);}
  radarHideGround=false;collectGroundFixture(1);assert(networkRadarPointCount==64);
  radarHideGround=true;collectGroundFixture(1);assert(networkRadarPointCount==5);
+#if FLIGHTWALL_HAS_MATRIX
+ assert(std::strcmp(storage.network[0].callsign,"TEST")==0);
+#endif
  for(size_t i=0;i<networkRadarPointCount;++i)assert(networkRadarPoints[i].identity>=81&&!(networkRadarPoints[i].flags&RADAR_POINT_GROUND));
  radarHideGround=false;
  // The actual API loop keeps its old 32-row window and valid JSON after filtering.

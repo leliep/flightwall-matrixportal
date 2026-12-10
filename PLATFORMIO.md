@@ -1,6 +1,6 @@
 # PlatformIO und VS Code
 
-Stand: **Firmware `3.6.1-dual-target.98` · 10. Dezember 2026**.
+Stand: **Firmware `3.6.1-dual-target.99` · 10. Dezember 2026**.
 Für Hardwareaufbau und erste Einrichtung siehe [Getting Started](GETTING_STARTED.md),
 für alle Optionen die [README](README.md#liste-der-konfigurationsoptionen).
 
@@ -96,7 +96,8 @@ separater FlightMatrixServer ist nicht erforderlich. Lange Namen laufen
 vorwärts, pausieren und kehren schneller zum Anfang zurück.
 
 128×64 bietet Vollbildseiten mit wechselndem Radar oder eine geteilte Ansicht.
-Für 128×32 ist die Radar-Ruheanzeige unabhängig von der Radarseite wählbar.
+Für 128×32 ist die Radar-Ruheanzeige unabhängig von der Radarseite wählbar;
+sie zeigt ab `.99` links vier Callsigns und rechts das Radar bei gleichem Maßstab.
 Weitere Optionen: Punkt-/Strichumlauf mit 0,8–4 Sekunden Dauer, Bodenfilter,
 60-Sekunden-Spuren, Ausrichtungswahl Automatisch/Normal/180° mit invertierbarer
 LIS3DH-Automatik, 125 nutzbare Spalten und abschaltbare

@@ -42,7 +42,7 @@ uint16_t red=0xf800,yellow=0xffe0,cyan=0x07ff,green=0x07e0,blue=0x001f;
 uint32_t clockMs=1000;uint32_t millis(){return clockMs;}
 int width=128;int16_t matrixLayoutWidth(){return width;}
 float displayRadiusKm=10,viewHeading=0;std::atomic<bool>radarHideGround{true};
-int16_t radarDrawOffsetY=0;bool radarFullHeight=false;
+int16_t radarDrawOffsetY=0;bool radarFullHeight=false,radarSideLabels=false;
 int16_t radarCenterX(){return width/2;}
 IdleRadarLabels::Rotation idleRadarRotation;
 constexpr int16_t IDLE_RADAR_LABEL_Y=56;
@@ -54,9 +54,9 @@ struct Label{std::string text;int x,y;uint16_t color;};
 '''+ '#include "'+str(font)+'"\n'+r'''
 struct Display{
  uint16_t pixels[64][128]={};int px=0,py=0;uint16_t color=0;std::vector<Label>labels;
- int height(){return 64;}
+ int height(){return FLIGHTWALL_MATRIX_HEIGHT;}
  void clear(){std::memset(pixels,0,sizeof(pixels));labels.clear();}
- void drawPixel(int x,int y,uint16_t c){assert(x>=0&&x<width&&y>=0&&y<64);pixels[y][x]=c;}
+ void drawPixel(int x,int y,uint16_t c){assert(x>=0&&x<width&&y>=0&&y<height());pixels[y][x]=c;}
  void fillRect(int x,int y,int w,int h,uint16_t c){for(int dy=0;dy<h;++dy)for(int dx=0;dx<w;++dx)drawPixel(x+dx,y+dy,c);}
  void setFont(void*){}void setTextSize(int n){assert(n==1);}void setTextWrap(bool v){assert(!v);}
  void setTextColor(uint16_t c){color=c;}void setCursor(int x,int y){px=x;py=y;}
@@ -72,12 +72,25 @@ void drawRadarPage(){
  for(size_t i=0;i<radarPointCount&&i<64;++i){
   auto&p=radarPoints[i];if(!radarGroundVisible(p.flags&RADAR_POINT_GROUND))continue;
   if((p.flags&RADAR_POINT_EMERGENCY)&&(millis()/500)%2)continue;
-  int16_t x,y;if(radarPointCoordinates(p.distanceKm,p.bearing,x,y,width,true))drawRadarPixel(x,y,p.flags&RADAR_POINT_EMERGENCY?red:cyan);
+  int16_t x,y;if(radarPointCoordinates(p.distanceKm,p.bearing,x,y,width,radarFullHeight))drawRadarPixel(x,y,p.flags&RADAR_POINT_EMERGENCY?red:cyan);
  }
  drawRadarPixel(width/2,15,green);
 }
-'''+''.join(function(f) for f in ['bool idleRadarLabelVisible(size_t index)','void drawIdleRadarFocus(uint8_t index)','void drawIdleFullRadar()'])+r'''
-void render(){matrix.clear();drawIdleFullRadar();assert(!radarFullHeight);}
+'''+''.join(function(f) for f in ['bool idleRadarLabelVisible(size_t index)','void drawIdleRadarFocus(uint8_t index)'])+r'''
+#if FLIGHTWALL_MATRIX_HEIGHT == 64
+'''+function('void drawIdleFullRadar()')+r'''
+#else
+'''+function('void drawIdleSmallRadar()')+r'''
+#endif
+
+void render(){matrix.clear();
+#if FLIGHTWALL_MATRIX_HEIGHT == 64
+ drawIdleFullRadar();
+#else
+ drawIdleSmallRadar();assert(!radarSideLabels);
+#endif
+ assert(!radarFullHeight);
+}
 void target(size_t i,uint64_t id,const char*name,float d,float bearing,uint8_t flags=16){
  radarPoints[i].identity=id;radarPoints[i].distanceKm=d;radarPoints[i].bearing=bearing;radarPoints[i].flags=flags;
  IdleRadarLabels::copyName(storage.network[i].callsign,name);
@@ -88,6 +101,7 @@ int main(int argc,char**argv){
  char name[11];IdleRadarLabels::copyName(name," dlh 0123! ");assert(std::strcmp(name,"DLH0123")==0);
  IdleRadarLabels::copyName(name,"0123456789ABC");assert(std::strcmp(name,"0123456789")==0);
  IdleRadarLabels::copyName(name,nullptr);assert(!name[0]);
+ #if FLIGHTWALL_MATRIX_HEIGHT == 64
  for(int w:{125,128}){
   width=w;radarPointCount=9;clockMs=1000;idleRadarRotation.reset();
   target(0,10,"DLH123",15,90);target(1,20,"RYR3FP",20,270);target(2,30,"KLM877",15,0);
@@ -124,6 +138,39 @@ int main(int argc,char**argv){
    for(int y=0;y<64;++y)for(int dy=0;dy<6;++dy)for(int x=0;x<128;++x){uint16_t c=matrix.pixels[y][x];const char rgb[]={char(((c>>11)&31)*255/31),char(((c>>5)&63)*255/63),char((c&31)*255/31)};for(int dx=0;dx<6;++dx)out.write(rgb,3);}
   }
  }
+#else
+ for(int w:{125,128}){
+  width=w;clockMs=1000;radarPointCount=8;idleRadarRotation.reset();
+  target(0,10,"DLH01234",15,90);target(1,20,"RYR3FP",20,270);
+  target(2,30,"GROUND",15,90,24);target(3,40,"INSIDE",5,90);
+  target(4,50,"TOP",20,0);target(5,60,"OFFLEFT",40,270);
+  target(6,70,"ABCDEFGHIJ",16,90);target(7,80,"",16,90);
+  storage.publish(8);storage.publishWeb(8);
+  IdleRadarLabels::copyName(storage.network[0].callsign,"CHANGED");
+  assert(std::strcmp(storage.consumer[0].callsign,"DLH01234")==0);
+  RadarPoint original[64];std::memcpy(original,radarPoints,sizeof(original));
+  render();assert(matrix.labels.size()==3&&matrix.labels[0].text=="DLH01234"&&matrix.labels[0].color==yellow);
+  assert(matrix.labels[2].text=="ABCDEFG.");
+  const int cx=(width+49)/2;assert(matrix.pixels[15][cx]==green&&matrix.pixels[15][cx+15]==blue);
+  for(auto&label:matrix.labels)assert(label.x==1&&label.y%8==0&&label.x+IdleRadarLabels::textWidth(label.text.c_str())<=48);
+  for(int n=0;n<6;++n){clockMs+=500;render();}
+  assert(matrix.labels[1].color==yellow&&std::memcmp(original,radarPoints,sizeof(original))==0);
+  radarPoints[1].distanceKm=200;clockMs+=500;render();assert(matrix.labels.size()==2&&matrix.labels[1].text=="ABCDEFG."&&matrix.labels[1].color==yellow);
+  radarPointCount=2;target(0,10,"NORMAL",15,90);target(1,20,"EMERG",15,90,20);storage.publish(2);idleRadarRotation.reset();clockMs=1000;render();
+  assert(matrix.pixels[15][cx+23]==red&&matrix.labels[1].color==red);
+  clockMs=1500;render();assert(matrix.pixels[15][cx+23]==cyan);
+  radarPointCount=64;idleRadarRotation.reset();clockMs=2000;
+  for(size_t i=0;i<64;++i)target(i,i+1,"ABCDEFGHIJ",15,90);
+  storage.publish(64);
+  for(int n=0;n<390;++n){clockMs+=500;render();assert(matrix.labels.size()==4);bool focus=false;for(auto&label:matrix.labels){focus|=label.color==yellow;assert(label.text=="ABCDEFG."&&label.y>=0&&label.y<=24);}assert(focus);}
+  radarTrailStorage=nullptr;render();assert(matrix.labels.empty()&&!radarSideLabels);radarTrailStorage=&storage;
+  if(argc>1&&width==128){
+   radarPointCount=4;target(0,10,"DLH01234",15,90);target(1,20,"RYR3FP",20,270);target(2,30,"KLM877",11,45);target(3,40,"PACK11",15,120);storage.publish(4);idleRadarRotation.reset();render();
+   std::ofstream out(std::string(argv[1])+"/idle-radar-small.ppm",std::ios::binary);out<<"P6\n768 192\n255\n";
+   for(int y=0;y<32;++y)for(int dy=0;dy<6;++dy)for(int x=0;x<128;++x){uint16_t c=matrix.pixels[y][x];const char rgb[]={char(((c>>11)&31)*255/31),char(((c>>5)&63)*255/63),char((c&31)*255/31)};for(int dx=0;dx<6;++dx)out.write(rgb,3);}
+  }
+ }
+#endif
  // Timing across millis rollover and cold re-entry.
  IdleRadarLabels::Rotation rotation;uint32_t now=0xffffff00U;auto id=[](uint8_t i){return uint64_t(i+1);};
  assert(rotation.select(now,3,id)==0);for(int i=0;i<6;++i){now+=500;rotation.select(now,3,id);}assert(rotation.select(now,3,id)==1);
@@ -132,8 +179,9 @@ int main(int argc,char**argv){
 '''
 with tempfile.TemporaryDirectory(prefix='flightwall-idle-labels-') as d:
  p=Path(d);(p/'test.cpp').write_text(code)
- subprocess.run(['c++','-std=c++11','-Wall','-Wextra','-pedantic','-fsanitize=address,undefined','-DFLIGHTWALL_HAS_MATRIX=1','-DFLIGHTWALL_MATRIX_HEIGHT=64','-I'+str(root/'include'),str(p/'test.cpp'),'-o',str(p/'test')],check=True)
- args=[str(p/'test')]
- if len(sys.argv)>1:Path(sys.argv[1]).mkdir(parents=True,exist_ok=True);args.append(sys.argv[1])
- subprocess.run(args,check=True)
+ for height in (32,64):
+  subprocess.run(['c++','-std=c++11','-Wall','-Wextra','-pedantic','-fsanitize=address,undefined','-DFLIGHTWALL_HAS_MATRIX=1','-DFLIGHTWALL_MATRIX_HEIGHT='+str(height),'-I'+str(root/'include'),str(p/'test.cpp'),'-o',str(p/'test')],check=True)
+  args=[str(p/'test')]
+  if len(sys.argv)>1:Path(sys.argv[1]).mkdir(parents=True,exist_ok=True);args.append(sys.argv[1])
+  subprocess.run(args,check=True)
 print('Idle radar labels: PSRAM snapshots, ground/inside/offscreen filters, 3s rotation, stable IDs, paging/full capacity, emergency blink, no-PSRAM, 125/128 bounds and rollover passed')

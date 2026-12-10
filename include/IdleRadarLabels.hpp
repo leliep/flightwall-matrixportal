@@ -19,6 +19,15 @@ inline int textWidth(const char *text) {
   while (n + 1 < NameCapacity && text[n]) ++n;
   return n ? int(n * 6 - 1) : 0;
 }
+constexpr int SidebarWidth = 49;
+constexpr uint8_t SidebarRows = 4;
+// 8 classic-font characters fit in 47 pixels; mark longer labels explicitly.
+inline void sidebarName(char (&out)[9], const char* name) {
+  size_t n=0;while(n+1<NameCapacity && name[n])++n;
+  const size_t copied=n>8?7:n;
+  for(size_t i=0;i<copied;++i)out[i]=name[i];
+  if(n>8){out[7]='.';out[8]=0;}else out[copied]=0;
+}
 // Keep the focus on an identity across reordered or refreshed radar snapshots.
 class Rotation {
  public:

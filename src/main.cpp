@@ -94,8 +94,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.98";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-10 integrated common lookup extensions";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.99";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-10 small idle radar callsign sidebar";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -2259,7 +2259,13 @@ bool radarPointCoordinates(float distanceKm, float bearing,
 // Rendering translation only: signed snapshots retain the legacy center at y=15.
 int16_t radarDrawOffsetY = 0;
 bool radarFullHeight = false;
+#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
+bool radarSideLabels = false;
+#endif
 int16_t radarDisplayX(int16_t x) {
+#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
+  if (radarSideLabels) return x + (matrixLayoutWidth() + IdleRadarLabels::SidebarWidth) / 2 - radarCenterX();
+#endif
   return radarFullHeight ? RadarIdle::project(x, radarCenterX(), radarCenterX()) : x;
 }
 int16_t radarDisplayY(int16_t y) {
@@ -2269,6 +2275,9 @@ void drawRadarPixel(int16_t x, int16_t y, uint16_t color) {
   if (x < 0 || x >= matrixLayoutWidth() ||
       y < (radarFullHeight ? -16 : 0) || y >= (radarFullHeight ? 48 : 32)) return;
   x = radarDisplayX(x); y = radarDisplayY(y);
+#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
+  if (radarSideLabels && x < IdleRadarLabels::SidebarWidth) return;
+#endif
   if (x >= 0 && x < matrixLayoutWidth() && y >= 0 && y < matrix.height())
     matrix.drawPixel(x, y, color);
 }
@@ -2385,7 +2394,7 @@ void drawRadarPage() {
 }
 
 
-#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
+#if FLIGHTWALL_HAS_MATRIX
 IdleRadarLabels::Rotation idleRadarRotation;
 constexpr int16_t IDLE_RADAR_LABEL_Y = 56;
 
@@ -2396,15 +2405,19 @@ bool idleRadarLabelVisible(size_t index) {
       !radarGroundVisible(point.flags & RADAR_POINT_GROUND) ||
       !(point.distanceKm > displayRadiusKm)) return false;
   int16_t x = 0, y = 0;
-  return radarPointCoordinates(point.distanceKm, point.bearing, x, y, matrixLayoutWidth(), true) &&
-      radarDisplayY(y) < IDLE_RADAR_LABEL_Y;
+  if (!radarPointCoordinates(point.distanceKm, point.bearing, x, y, matrixLayoutWidth(), radarFullHeight)) return false;
+#if FLIGHTWALL_MATRIX_HEIGHT == 32
+  return radarDisplayX(x) >= IdleRadarLabels::SidebarWidth && radarDisplayX(x) < matrixLayoutWidth();
+#else
+  return radarDisplayY(y) < IDLE_RADAR_LABEL_Y;
+#endif
 }
 
 void drawIdleRadarFocus(uint8_t index) {
   const RadarPoint &point = radarPoints[index];
   if (point.flags & RADAR_POINT_EMERGENCY) return;
   int16_t x = 0, y = 0;
-  if (!radarPointCoordinates(point.distanceKm, point.bearing, x, y, matrixLayoutWidth(), true)) return;
+  if (!radarPointCoordinates(point.distanceKm, point.bearing, x, y, matrixLayoutWidth(), radarFullHeight)) return;
   const int8_t dx[] = {0, -1, 1, 0, 0}, dy[] = {0, 0, 0, -1, 1};
   for (uint8_t dot = 0; dot < 5; ++dot) {
     bool emergencyPixel = false;
@@ -2413,7 +2426,7 @@ void drawIdleRadarFocus(uint8_t index) {
       const RadarPoint &other = radarPoints[j];
       if (!(other.flags & RADAR_POINT_EMERGENCY) || !radarGroundVisible(other.flags & RADAR_POINT_GROUND)) continue;
       int16_t ex = 0, ey = 0;
-      if (!radarPointCoordinates(other.distanceKm, other.bearing, ex, ey, matrixLayoutWidth(), true)) continue;
+      if (!radarPointCoordinates(other.distanceKm, other.bearing, ex, ey, matrixLayoutWidth(), radarFullHeight)) continue;
       const int difference = abs(x + dx[dot] - ex) + abs(y + dy[dot] - ey);
       if (difference == 0 || ((other.flags & RADAR_POINT_SELECTED) && difference <= 1)) emergencyPixel = true;
     }
@@ -2421,6 +2434,7 @@ void drawIdleRadarFocus(uint8_t index) {
   }
 }
 
+#if FLIGHTWALL_MATRIX_HEIGHT == 64
 void drawIdleFullRadar() {
   radarFullHeight = true;
   uint8_t visible[RADAR_POINT_LIMIT];
@@ -2457,6 +2471,40 @@ void drawIdleFullRadar() {
   radarFullHeight = false;
   showMatrix();
 }
+#else
+void drawIdleSmallRadar() {
+  if (!radarTrailStorage) { // Keep the existing safe full-width fallback.
+    idleRadarRotation.reset();drawRadarPage();showMatrix();return;
+  }
+  radarSideLabels = true;
+  uint8_t visible[RADAR_POINT_LIMIT];uint8_t count=0;
+  for(size_t i=0;i<radarPointCount && i<RADAR_POINT_LIMIT;++i){
+    if(!idleRadarLabelVisible(i))continue;
+    uint8_t at=0;while(at<count && radarPoints[visible[at]].identity<radarPoints[i].identity)++at;
+    if(at<count && radarPoints[visible[at]].identity==radarPoints[i].identity)continue;
+    for(uint8_t j=count;j>at;--j)visible[j]=visible[j-1];
+    visible[at]=uint8_t(i);++count;
+  }
+  drawRadarPage();
+  matrix.fillRect(0,0,IdleRadarLabels::SidebarWidth,32,0);
+  matrix.fillRect(IdleRadarLabels::SidebarWidth-1,0,1,32,0x2104);
+  if(count){
+    const uint8_t focus=idleRadarRotation.select(millis(),count,[&](uint8_t i){return radarPoints[visible[i]].identity;});
+    drawIdleRadarFocus(visible[focus]);
+    const uint8_t first=(focus/IdleRadarLabels::SidebarRows)*IdleRadarLabels::SidebarRows;
+    matrix.setFont(nullptr);matrix.setTextSize(1);matrix.setTextWrap(false);
+    for(uint8_t i=first;i<count && i<first+IdleRadarLabels::SidebarRows;++i){
+      const uint8_t index=visible[i];char name[9];
+      IdleRadarLabels::sidebarName(name,radarTrailStorage->consumer[index].callsign);
+      matrix.setTextColor((radarPoints[index].flags & RADAR_POINT_EMERGENCY)?red:i==focus?yellow:0x7bef);
+      matrix.setCursor(1,(i-first)*8);matrix.print(name);
+    }
+  }else idleRadarRotation.reset();
+  radarSideLabels = false;
+  showMatrix();
+}
+#endif
+
 #endif
 
 
@@ -2536,8 +2584,9 @@ void drawIdleDisplay() {
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
   else if (!environmentIdleDisplayEnabled &&
            radarIdleEnabled.load(std::memory_order_relaxed)) {
-    // Idle radar is independent of pageEnabled[7] during aircraft display.
-    drawRadarPage();
+    // Sidebar applies only to idle radar, never aircraft/weather pages.
+    drawIdleSmallRadar();
+    return;
   }
 #endif
   drawPersistentRadar();
@@ -4299,7 +4348,7 @@ bool fetchLocalFlight() {
             ? &radarTrailStorage->network[networkRadarPointCount - 1] : nullptr;
         if (trail) {
           trail->trailCount = 0;
-#if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
+#if FLIGHTWALL_HAS_MATRIX
           IdleRadarLabels::copyName(trail->callsign, candidate.flight.c_str());
           if (!trail->callsign[0]) IdleRadarLabels::copyName(trail->callsign, candidate.registration.c_str());
 #endif

@@ -1,7 +1,7 @@
 # FlightWall – Getting Started
 
 Diese Anleitung beschreibt die grundlegende Einrichtung von FlightWall in der
-Firmwareversion `3.6.1-dual-target.98` (Stand: 10. Dezember 2026). Sie führt
+Firmwareversion `3.6.1-dual-target.99` (Stand: 10. Dezember 2026). Sie führt
 vom Hardwareaufbau bis zur ersten Flugzeuganzeige und erklärt auch die
 optionalen Komponenten.
 
@@ -293,7 +293,11 @@ Danach können Flughafennamen, Freitext und weitere Ansichten ergänzt werden.
 Der Radar-Kreis entspricht unverzerrt dem konfigurierten Auswahlradius. Die
 maßstabstreue Umgebung wird links und rechts bis zum Matrixrand fortgesetzt.
 Auf 128×32 gibt es eine eigene, standardmäßig aktivierte **Radar-Ruheanzeige**,
-unabhängig von der Radarseite während der Flugzeuganzeige. Für ein leeres
+unabhängig von der Radarseite während der Flugzeuganzeige. Ab `.99` zeigt sie
+links bis zu vier Callsigns, rechts den nach rechts versetzten Radar-Kreis in
+unveränderter Größe. Alle drei Sekunden werden ein Ziel und sein Callsign
+hervorgehoben; lange Namen werden gekürzt und längere Listen blättern weiter.
+Für ein leeres
 Display ohne Flugzeug Wetter, Radar-Ruheanzeige und andere Ruheanimationen
 abschalten; dann bleibt nur das Betriebs-Pixel links unten. Während Nachtruhe
 blinkt es nicht.

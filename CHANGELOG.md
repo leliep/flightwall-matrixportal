@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.6.1-dual-target.99 – 2026-12-10
+
+- 128×32-Radar-Ruheanzeige mit 49 Pixel breiter Callsign-Liste links und bis zu vier Einträgen
+- Radar-Kreis in voller Höhe nach rechts versetzt; Maßstab, Spuren und Blickrichtung erhalten, Textbereich vom Radar getrennt
+- Gemeinsame Ziel-/Callsign-Hervorhebung im Drei-Sekunden-Takt, identitätsstabile Rotation und Seitenwechsel; lange Callsigns mit Kürzungszeichen
+- Callsign-Snapshots auch für 128×32 im vorhandenen PSRAM; Notfallfarben, Bodenfilter, 125 Spalten und Drehung berücksichtigt
+- 128×64-Fußzeile, Flugzeugauswahl, Web-/Headless-Anzeige und gespeicherte Einstellungen unverändert
+
 ## 3.6.1-dual-target.98 – 2026-12-10
 
 - Gemeinsamen Lookup-Bestand vom 9. Dezember (35 Airports, 47 Airlines) in die Quelldateien integriert
