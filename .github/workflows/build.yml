@@ -28,6 +28,7 @@ jobs:
           python3 tools/test_psram_text.py
           python3 tools/test_route_diagnostic_output.py
           python3 tools/validate_aircraft_type_names.py
+          python3 tools/test_builtin_lookup_integration.py
           python3 tools/test_cpa_page.py
           python3 tools/test_matrix_layout.py
           python3 tools/test_auto_orientation.py

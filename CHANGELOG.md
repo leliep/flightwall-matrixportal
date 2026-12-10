@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.6.1-dual-target.98 – 2026-12-10
+
+- Gemeinsamen Lookup-Bestand vom 9. Dezember (35 Airports, 47 Airlines) in die Quelldateien integriert
+- 30 neue Airportnamen mit Koordinaten/Höhen und 36 neue Airlinenamen; vorhandene identische Einträge erhalten
+- DUS-Rundungsabweichung geprüft: präziseren vorhandenen Breitengrad beibehalten
+- Alle drei C++-Tabellen neu generiert; Regressionstest der echten Tabellen ohne aktive Ergänzungen
+- Lookup-Upload, Vorrang externer Ergänzungen sowie Konfigurationen und Lookup-Dateien auf den Geräten unverändert
+
 ## 3.6.1-dual-target.97 – 2026-12-10
 
 - PACK-Missionscallsigns mit Ziffernsuffix als German Airforce/GAF statt PAC (Polar Air Cargo) erkannt

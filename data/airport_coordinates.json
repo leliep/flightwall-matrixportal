@@ -14,6 +14,11 @@
     "longitude": 10.618286,
     "elevation_ft": 82
   },
+  "ABV": {
+    "latitude": 9.00679,
+    "longitude": 7.26317,
+    "elevation_ft": 1123
+  },
   "ABZ": {
     "latitude": 57.2019,
     "longitude": -2.19778,
@@ -59,6 +64,11 @@
     "longitude": 138.533393,
     "elevation_ft": 20
   },
+  "ADW": {
+    "latitude": 38.810799,
+    "longitude": -76.866997,
+    "elevation_ft": 280
+  },
   "AES": {
     "latitude": 62.560443,
     "longitude": 6.110845,
@@ -94,6 +104,11 @@
     "longitude": -0.558156,
     "elevation_ft": 142
   },
+  "ALG": {
+    "latitude": 36.693886,
+    "longitude": 3.214531,
+    "elevation_ft": 82
+  },
   "ALP": {
     "latitude": 36.181262,
     "longitude": 37.226869,
@@ -123,6 +138,11 @@
     "latitude": 51.189444,
     "longitude": 4.460278,
     "elevation_ft": 32
+  },
+  "ANU": {
+    "latitude": 17.1367,
+    "longitude": -61.792702,
+    "elevation_ft": 62
   },
   "AOI": {
     "latitude": 43.616299,
@@ -244,6 +264,11 @@
     "longitude": 35.487443,
     "elevation_ft": 87
   },
+  "BFI": {
+    "latitude": 47.527042,
+    "longitude": -122.29995,
+    "elevation_ft": 21
+  },
   "BFS": {
     "latitude": 54.657501,
     "longitude": -6.21583,
@@ -258,6 +283,11 @@
     "latitude": 60.2934,
     "longitude": 5.21814,
     "elevation_ft": 170
+  },
+  "BGR": {
+    "latitude": 44.806364,
+    "longitude": -68.826668,
+    "elevation_ft": 192
   },
   "BGW": {
     "latitude": 33.262501,
@@ -584,10 +614,20 @@
     "longitude": 12.656,
     "elevation_ft": 17
   },
+  "CPT": {
+    "latitude": -33.97403,
+    "longitude": 18.604333,
+    "elevation_ft": 151
+  },
   "CRA": {
     "latitude": 44.3181,
     "longitude": 23.888599,
     "elevation_ft": 626
+  },
+  "CRK": {
+    "latitude": 15.186,
+    "longitude": 120.559998,
+    "elevation_ft": 484
   },
   "CRL": {
     "latitude": 50.461963,
@@ -684,6 +724,11 @@
     "longitude": 28.7925,
     "elevation_ft": 20
   },
+  "DMM": {
+    "latitude": 26.4691,
+    "longitude": 49.798209,
+    "elevation_ft": 72
+  },
   "DNZ": {
     "latitude": 37.785599,
     "longitude": 29.7013,
@@ -748,6 +793,16 @@
     "latitude": 47.60068,
     "longitude": 7.521117,
     "elevation_ft": 885
+  },
+  "EBB": {
+    "latitude": 0.042386,
+    "longitude": 32.443501,
+    "elevation_ft": 3782
+  },
+  "EBBL": {
+    "latitude": 51.168301,
+    "longitude": 5.47,
+    "elevation_ft": 200
   },
   "EBL": {
     "latitude": 36.236047,
@@ -1244,6 +1299,11 @@
     "longitude": 27.4053,
     "elevation_ft": 481
   },
+  "JAX": {
+    "latitude": 30.492469,
+    "longitude": -81.687813,
+    "elevation_ft": 30
+  },
   "JED": {
     "latitude": 21.680241,
     "longitude": 39.157436,
@@ -1268,6 +1328,11 @@
     "latitude": 37.435101,
     "longitude": 25.348101,
     "elevation_ft": 405
+  },
+  "JNB": {
+    "latitude": -26.140081,
+    "longitude": 28.246801,
+    "elevation_ft": 5558
   },
   "JNH": {
     "latitude": 30.698056,
@@ -1314,6 +1379,11 @@
     "longitude": 73.334396,
     "elevation_ft": 1765
   },
+  "KGL": {
+    "latitude": -1.96863,
+    "longitude": 30.1395,
+    "elevation_ft": 4859
+  },
   "KGS": {
     "latitude": 36.794523,
     "longitude": 27.09115,
@@ -1323,6 +1393,11 @@
     "latitude": 24.9065,
     "longitude": 67.160797,
     "elevation_ft": 100
+  },
+  "KHN": {
+    "latitude": 28.864815,
+    "longitude": 115.90271,
+    "elevation_ft": 143
   },
   "KIR": {
     "latitude": 52.180901,
@@ -1379,6 +1454,11 @@
     "longitude": 21.2411,
     "elevation_ft": 755
   },
+  "KSF": {
+    "latitude": 51.418395,
+    "longitude": 9.391638,
+    "elevation_ft": 820
+  },
   "KSY": {
     "latitude": 40.562199,
     "longitude": 43.115002,
@@ -1403,6 +1483,11 @@
     "latitude": 54.963965,
     "longitude": 24.08582,
     "elevation_ft": 256
+  },
+  "KUT": {
+    "latitude": 42.177448,
+    "longitude": 42.485353,
+    "elevation_ft": 223
   },
   "KVA": {
     "latitude": 40.9133,
@@ -1584,10 +1669,20 @@
     "longitude": 22.713461,
     "elevation_ft": 633
   },
+  "LWR": {
+    "latitude": 53.228599548339844,
+    "longitude": 5.760560035705566,
+    "elevation_ft": 3
+  },
   "LXR": {
     "latitude": 25.671018,
     "longitude": 32.706446,
     "elevation_ft": 276
+  },
+  "LYN": {
+    "latitude": 45.727947,
+    "longitude": 4.943991,
+    "elevation_ft": 659
   },
   "LYS": {
     "latitude": 45.725996,
@@ -1653,6 +1748,11 @@
     "latitude": 51.230278,
     "longitude": 6.504444,
     "elevation_ft": 125
+  },
+  "MHZ": {
+    "latitude": 52.3619,
+    "longitude": 0.486406,
+    "elevation_ft": 33
   },
   "MIA": {
     "latitude": 25.796011,
@@ -1783,6 +1883,11 @@
     "latitude": 19.743824,
     "longitude": -99.01507,
     "elevation_ft": 7369
+  },
+  "NNG": {
+    "latitude": 22.598071,
+    "longitude": 108.181922,
+    "elevation_ft": 421
   },
   "NOC": {
     "latitude": 53.910439,
@@ -1969,6 +2074,11 @@
     "longitude": -75.241096,
     "elevation_ft": 36
   },
+  "PHX": {
+    "latitude": 33.435302,
+    "longitude": -112.005905,
+    "elevation_ft": 1135
+  },
   "PIK": {
     "latitude": 55.501499,
     "longitude": -4.577182,
@@ -2059,6 +2169,11 @@
     "longitude": -16.35,
     "elevation_ft": 341
   },
+  "QRO": {
+    "latitude": 20.618779,
+    "longitude": -100.186449,
+    "elevation_ft": 6296
+  },
   "QSR": {
     "latitude": 40.620399,
     "longitude": 14.9113,
@@ -2118,6 +2233,11 @@
     "latitude": 49.436901,
     "longitude": 7.60028,
     "elevation_ft": 776
+  },
+  "RMU": {
+    "latitude": 37.802852,
+    "longitude": -1.124884,
+    "elevation_ft": 644
   },
   "RNS": {
     "latitude": 48.0695,
@@ -2214,6 +2334,11 @@
     "longitude": 106.652,
     "elevation_ft": 33
   },
+  "SHE": {
+    "latitude": 41.6398,
+    "longitude": 123.483668,
+    "elevation_ft": 198
+  },
   "SHJ": {
     "latitude": 25.3286,
     "longitude": 55.5172,
@@ -2278,6 +2403,11 @@
     "latitude": 42.696357,
     "longitude": 23.417671,
     "elevation_ft": 1742
+  },
+  "SOP": {
+    "latitude": 35.237184,
+    "longitude": -79.389381,
+    "elevation_ft": 455
   },
   "SPC": {
     "latitude": 28.626499,
@@ -2564,6 +2694,11 @@
     "longitude": 12.3519,
     "elevation_ft": 7
   },
+  "VGO": {
+    "latitude": 42.2318,
+    "longitude": -8.62677,
+    "elevation_ft": 856
+  },
   "VIE": {
     "latitude": 48.110298,
     "longitude": 16.5697,
@@ -2634,10 +2769,20 @@
     "longitude": 120.853465,
     "elevation_ft": 13
   },
+  "WRI": {
+    "latitude": 40.0155983,
+    "longitude": -74.59169769,
+    "elevation_ft": 131
+  },
   "WRO": {
     "latitude": 51.103719,
     "longitude": 16.882096,
     "elevation_ft": 404
+  },
+  "WVN": {
+    "latitude": 53.50222,
+    "longitude": 8.052222,
+    "elevation_ft": 19
   },
   "XCR": {
     "latitude": 48.77333,
@@ -2693,6 +2838,11 @@
     "latitude": 53.319199,
     "longitude": -60.4258,
     "elevation_ft": 160
+  },
+  "YYT": {
+    "latitude": 47.618599,
+    "longitude": -52.7519,
+    "elevation_ft": 461
   },
   "YYZ": {
     "latitude": 43.675935,

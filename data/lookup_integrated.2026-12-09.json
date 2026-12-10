@@ -1,0 +1,441 @@
+{
+  "format": "flightwall-lookups-v1",
+  "version": "2026-12-09-common-KGL-EBB-TUA",
+  "airports": [
+    {
+      "code": "ABV",
+      "name": "Nnamdi Azikiwe",
+      "latitude": 9.00679,
+      "longitude": 7.26317,
+      "elevation_ft": 1123
+    },
+    {
+      "code": "ADW",
+      "name": "Joint Base Andrews",
+      "latitude": 38.810799,
+      "longitude": -76.866997,
+      "elevation_ft": 280
+    },
+    {
+      "code": "ALG",
+      "name": "Houari Boumediene Airport",
+      "latitude": 36.693886,
+      "longitude": 3.214531,
+      "elevation_ft": 82
+    },
+    {
+      "code": "ANU",
+      "name": "V. C. Bird",
+      "latitude": 17.1367,
+      "longitude": -61.792702,
+      "elevation_ft": 62
+    },
+    {
+      "code": "BFI",
+      "name": "Boeing Field / King County",
+      "latitude": 47.527042,
+      "longitude": -122.29995,
+      "elevation_ft": 21
+    },
+    {
+      "code": "BGR",
+      "name": "Bangor International Airport",
+      "latitude": 44.806364,
+      "longitude": -68.826668,
+      "elevation_ft": 192
+    },
+    {
+      "code": "CPT",
+      "name": "Cape Town",
+      "latitude": -33.97403,
+      "longitude": 18.604333,
+      "elevation_ft": 151
+    },
+    {
+      "code": "CRK",
+      "name": "Clark",
+      "latitude": 15.186,
+      "longitude": 120.559998,
+      "elevation_ft": 484
+    },
+    {
+      "code": "DMM",
+      "name": "King Fahd",
+      "latitude": 26.4691,
+      "longitude": 49.798209,
+      "elevation_ft": 72
+    },
+    {
+      "code": "DUS",
+      "name": "Düsseldorf",
+      "latitude": 51.2895,
+      "longitude": 6.76678,
+      "elevation_ft": 147
+    },
+    {
+      "code": "EBB",
+      "name": "Entebbe",
+      "latitude": 0.042386,
+      "longitude": 32.443501,
+      "elevation_ft": 3782
+    },
+    {
+      "code": "EBBL",
+      "name": "Kleine Brogel Air Base",
+      "latitude": 51.168301,
+      "longitude": 5.47,
+      "elevation_ft": 200
+    },
+    {
+      "code": "EDLD",
+      "name": "Dinslaken-Schwarze Heide",
+      "latitude": 51.616018,
+      "longitude": 6.861262,
+      "elevation_ft": 217
+    },
+    {
+      "code": "INV",
+      "name": "Inverness",
+      "latitude": 57.5425,
+      "longitude": -4.0475,
+      "elevation_ft": 31
+    },
+    {
+      "code": "JAX",
+      "name": "Jacksonville",
+      "latitude": 30.492469,
+      "longitude": -81.687813,
+      "elevation_ft": 30
+    },
+    {
+      "code": "JNB",
+      "name": "O.R. Tambo",
+      "latitude": -26.140081,
+      "longitude": 28.246801,
+      "elevation_ft": 5558
+    },
+    {
+      "code": "KGL",
+      "name": "Kigali International Airport",
+      "latitude": -1.96863,
+      "longitude": 30.1395,
+      "elevation_ft": 4859
+    },
+    {
+      "code": "KHN",
+      "name": "Nanchang Changbei",
+      "latitude": 28.864815,
+      "longitude": 115.90271,
+      "elevation_ft": 143
+    },
+    {
+      "code": "KSF",
+      "name": "Kassel Airport",
+      "latitude": 51.418395,
+      "longitude": 9.391638,
+      "elevation_ft": 820
+    },
+    {
+      "code": "KUT",
+      "name": "David the Builder Kutaisi",
+      "latitude": 42.177448,
+      "longitude": 42.485353,
+      "elevation_ft": 223
+    },
+    {
+      "code": "LWR",
+      "name": "Leeuwarden Air Base",
+      "latitude": 53.228599548339844,
+      "longitude": 5.760560035705566,
+      "elevation_ft": 3
+    },
+    {
+      "code": "LYN",
+      "name": "Lyon Bron Airport",
+      "latitude": 45.727947,
+      "longitude": 4.943991,
+      "elevation_ft": 659
+    },
+    {
+      "code": "MHZ",
+      "name": "RAF Mildenhall",
+      "latitude": 52.3619,
+      "longitude": 0.486406,
+      "elevation_ft": 33
+    },
+    {
+      "code": "NNG",
+      "name": "Nanning Wuxu",
+      "latitude": 22.598071,
+      "longitude": 108.181922,
+      "elevation_ft": 421
+    },
+    {
+      "code": "PHX",
+      "name": "Phoenix Sky Harbor",
+      "latitude": 33.435302,
+      "longitude": -112.005905,
+      "elevation_ft": 1135
+    },
+    {
+      "code": "QRO",
+      "name": "Querétaro Intercontinental",
+      "latitude": 20.618779,
+      "longitude": -100.186449,
+      "elevation_ft": 6296
+    },
+    {
+      "code": "RMU",
+      "name": "Region of Murcia",
+      "latitude": 37.802852,
+      "longitude": -1.124884,
+      "elevation_ft": 644
+    },
+    {
+      "code": "SHE",
+      "name": "Shenyang Taoxian",
+      "latitude": 41.6398,
+      "longitude": 123.483668,
+      "elevation_ft": 198
+    },
+    {
+      "code": "SOP",
+      "name": "Moore County Airport",
+      "latitude": 35.237184,
+      "longitude": -79.389381,
+      "elevation_ft": 455
+    },
+    {
+      "code": "TKU",
+      "name": "Turku",
+      "latitude": 60.514099,
+      "longitude": 22.2628,
+      "elevation_ft": 161
+    },
+    {
+      "code": "VGO",
+      "name": "Vigo Airport",
+      "latitude": 42.2318,
+      "longitude": -8.62677,
+      "elevation_ft": 856
+    },
+    {
+      "code": "WRI",
+      "name": "Mc Guire Air Force Base",
+      "latitude": 40.0155983,
+      "longitude": -74.59169769,
+      "elevation_ft": 131
+    },
+    {
+      "code": "WVN",
+      "name": "JadeWeser Airport",
+      "latitude": 53.50222,
+      "longitude": 8.052222,
+      "elevation_ft": 19
+    },
+    {
+      "code": "XIY",
+      "name": "Xi'an Xianyang",
+      "latitude": 34.442207,
+      "longitude": 108.762385,
+      "elevation_ft": 1572
+    },
+    {
+      "code": "YYT",
+      "name": "St. John's",
+      "latitude": 47.618599,
+      "longitude": -52.7519,
+      "elevation_ft": 461
+    }
+  ],
+  "airlines": [
+    {
+      "code": "ADB",
+      "name": "ANTONOV COMPANY"
+    },
+    {
+      "code": "AEA",
+      "name": "AIR EUROPA"
+    },
+    {
+      "code": "AEH",
+      "name": "AERO4M, D.O.O."
+    },
+    {
+      "code": "ATA",
+      "name": "AIR TRANSPORT ASSOCIATION OF AMERICA (WASHINGTON, DC)"
+    },
+    {
+      "code": "BCY",
+      "name": "CITYJET"
+    },
+    {
+      "code": "BFD",
+      "name": "BERTELSMANN AG, GUETERSLOH"
+    },
+    {
+      "code": "BID",
+      "name": "BinAir"
+    },
+    {
+      "code": "BKI",
+      "name": "BKNJET HAVACILIK A.S"
+    },
+    {
+      "code": "BNI",
+      "name": "BARTOLINI AIR REGIONAL"
+    },
+    {
+      "code": "BRO",
+      "name": "2 EXCEL AVIATION LTD"
+    },
+    {
+      "code": "CAZ",
+      "name": "CAT AVIATION AG"
+    },
+    {
+      "code": "CBJ",
+      "name": "BEIJING CAPITAL AIRLINES CO., LTD"
+    },
+    {
+      "code": "CHR",
+      "name": "CHAIRMAN AIRMOTIVE II, LLC"
+    },
+    {
+      "code": "CSC",
+      "name": "SI CHUAN AIRLINES"
+    },
+    {
+      "code": "DFC",
+      "name": "AEROPARTNER A.S."
+    },
+    {
+      "code": "DLH",
+      "name": "Lufthansa"
+    },
+    {
+      "code": "EDC",
+      "name": "AIR CHARTER SCOTLAND LTD"
+    },
+    {
+      "code": "ELG",
+      "name": "ELANGENI GMBH"
+    },
+    {
+      "code": "EPI",
+      "name": "EPIC FLIGHT ACADEMY/ EPIC AVIATION"
+    },
+    {
+      "code": "FAF",
+      "name": "FORCE AERIENNE FRANCAISE"
+    },
+    {
+      "code": "FTL",
+      "name": "FLIGHTLINE"
+    },
+    {
+      "code": "FXT",
+      "name": "FLEXFLIGHT APS"
+    },
+    {
+      "code": "FYC",
+      "name": "FLY CHAM"
+    },
+    {
+      "code": "IFA",
+      "name": "FAI RENT-A-JET GMBH"
+    },
+    {
+      "code": "IGA",
+      "name": "SKYTAXI LTD"
+    },
+    {
+      "code": "JCO",
+      "name": "CONCIERGE U LIMITED"
+    },
+    {
+      "code": "JTH",
+      "name": "JETHOUSE LTD"
+    },
+    {
+      "code": "LEA",
+      "name": "UNIJET"
+    },
+    {
+      "code": "LNX",
+      "name": "LONDON EXECUTIVE AVIATION LTD"
+    },
+    {
+      "code": "MTL",
+      "name": "RAF-AVIA"
+    },
+    {
+      "code": "NUM",
+      "name": "NOMAD AVIATION AG"
+    },
+    {
+      "code": "PEV",
+      "name": "ALTENRHEIN LUFTFAHRT GMBH"
+    },
+    {
+      "code": "PGQ",
+      "name": "SPARFELL LUXEMBOURG SA"
+    },
+    {
+      "code": "PJV",
+      "name": "PREMIUM JET GMBH"
+    },
+    {
+      "code": "RMB",
+      "name": "AIR ADRIATIC D.O.O."
+    },
+    {
+      "code": "ROG",
+      "name": "FUNDACION REGO"
+    },
+    {
+      "code": "SSG",
+      "name": "SLOVAK GOVERNMENT FLIGHT SERVICE"
+    },
+    {
+      "code": "TGZ",
+      "name": "GEORGIAN AIRWAYS"
+    },
+    {
+      "code": "TMF",
+      "name": "FAI rent-a-jet Malta"
+    },
+    {
+      "code": "TOP",
+      "name": "TOP AIR HAVACILIK SANAYI VE TICARET A.S."
+    },
+    {
+      "code": "TUA",
+      "name": "TURKMENISTAN AIRLINES OPEN JOINT STOCK COMPANY"
+    },
+    {
+      "code": "TWY",
+      "name": "SUNSET AVIATION, LLC (PETALUMA, CA)"
+    },
+    {
+      "code": "TYJ",
+      "name": "TYROLEAN JET SERVICES MALTA LTD."
+    },
+    {
+      "code": "VAL",
+      "name": "VOYAGEUR AIRWAYS LTD."
+    },
+    {
+      "code": "WCG",
+      "name": "WARSAW CARGO SP. Z O.O."
+    },
+    {
+      "code": "WGN",
+      "name": "WESTERN GLOBAL AIRLINES, LLC (ESTERO, FL)"
+    },
+    {
+      "code": "WIN",
+      "name": "TM AEROLINEAS, S.A. DE C.V."
+    }
+  ]
+}

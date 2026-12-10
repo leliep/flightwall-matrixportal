@@ -63,7 +63,7 @@ unterschiedlichen Firmwareimages und WLAN-Rückfallmodus weiter unten.
 
 | Merkmal | Stand |
 |---|---|
-| Firmware | `3.6.1-dual-target.97` |
+| Firmware | `3.6.1-dual-target.98` |
 | Controller | Adafruit MatrixPortal S3 oder ESP32-S3 DevKitC-1 N16R8 |
 | Anzeige Matrixcontroller | 2 × 64×32 HUB75 (128×32 Pixel) oder eigener 128×64-Build, optional 125 nutzbare Spalten, und Web-Display |
 | Anzeige Headless-Controller | responsives Web-Display |
@@ -1103,7 +1103,7 @@ Das Routentest-Feld wird beim Seitenaufruf mit dem aktuellen Callsign vorbelegt.
 
 ### Liste der Konfigurationsoptionen
 
-Stand: **`3.6.1-dual-target.97` · Dokumentation geprüft am 10. Dezember 2026**. Die Tabellen beschreiben
+Stand: **`3.6.1-dual-target.98` · Dokumentation geprüft am 10. Dezember 2026**. Die Tabellen beschreiben
 die Bedienung unter `/config`.
 **Beide** bedeutet Matrix- und Headless-Variante, **Matrix** nur den
 Matrixcontroller. Angegebene Grenzen und Schrittweiten entsprechen dem Formular.
@@ -1543,7 +1543,7 @@ bevorzugte Downloadweg. Der Release-Job veröffentlicht derzeit diese beiden
 Images. **Das 128×64-Image ist als eigenes Actions-Artefakt oder aus einem
 lokalen Build erhältlich; das 128×32-Release-Image ist dafür ungeeignet.**
 Ein Versionstag im Format `v<APP_VERSION>`, beispielsweise
-`v3.6.1-dual-target.97`, veröffentlicht nach erfolgreichem Build-Job
+`v3.6.1-dual-target.98`, veröffentlicht nach erfolgreichem Build-Job
 automatisch:
 
 - `flightwall-matrixportal-<VERSION>.bin`
@@ -1662,6 +1662,16 @@ Eine Datei aus den gepflegten Quellen erzeugen:
 python3 tools/generate_lookup_extensions.py --version local-1 \
   --airports DUS --airlines DLH BNJ JFL --output work/lookup-extensions.json
 ```
+
+Ab `.98` ist die gemeinsame Lookup-Datei `2026-12-09-common-KGL-EBB-TUA`
+mit 35 Airports und 47 Airlines vollständig in den Grundbestand integriert:
+30 Airports und 36 Airlines waren neu, die übrigen Namen bereits identisch
+vorhanden. Flughäfen enthalten Koordinaten und Höhen; bei DUS bleibt der um
+0,111 m präzisere vorhandene Breitengrad erhalten. Neu installierte Controller
+benötigen für diese Codes keinen Ergänzungsupload mehr.
+Der [Integrationsbericht](docs/lookup-integration-2026-12-10.md) nennt Bestand,
+Abgleich und Referenzdatei. Vorhandene Ergänzungen auf den Geräten werden
+nicht gelöscht; spätere Uploads bleiben möglich und haben weiterhin Vorrang.
 
 ### Unbekannte Codes recherchieren und Bestände zusammenführen
 
