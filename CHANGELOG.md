@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.6.1-dual-target.97 – 2026-12-10
+
+- PACK-Missionscallsigns mit Ziffernsuffix als German Airforce/GAF statt PAC (Polar Air Cargo) erkannt
+- Gemeinsame Erkennung wirkt auf Airlineanzeige, militärische/Special-Klassifizierung und Routen-Cachebehandlung aller Varianten
+- Zivile PAC-Flüge und längere andere Präfixe wie PACKET bleiben unverändert
+
 ## 3.6.1-dual-target.96 – 2026-12-09
 
 - Ausrichtungswahl Automatisch / Normal / 180° für beide Matrixgrößen, mit invertierbarer Automatik

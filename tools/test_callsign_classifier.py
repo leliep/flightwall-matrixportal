@@ -26,6 +26,16 @@ int main() {
   assert(airlineCode("EZY91UM") == String("EZY"));
   assert(airlineCode("KEJ6480") == String("KEJ"));
   assert(airlineCode("JAK123") == String("JAK"));
+  for (const char* text : {"PACK", "PACK01", "PACK11", "PACK99", "PACK1A"}) {
+    assert(isGermanAirforceCallsign(text));
+    assert(isMilitaryCallsign(text));
+    assert(airlineCode(text) == String("GAF"));
+  }
+  for (const char* text : {"PAC123", "PAC01", "PAC1A", "PACX12", "PACKET12"}) {
+    assert(!isGermanAirforceCallsign(text));
+    assert(!isMilitaryCallsign(text));
+    assert(airlineCode(text) == String("PAC"));
+  }
   assert(airlineCode("VADER1") == String("GAF"));
   assert(airlineCode("SONIC1").isEmpty());
   assert(airlineCode("N123AB").isEmpty());
