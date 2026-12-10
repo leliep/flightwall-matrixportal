@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.6.1-dual-target.101 – 2026-12-10
+
+- Linke Callsign-Liste auf 128×64 mit zwei freien Pixelzeilen zwischen den sieben Pixel hohen Schriftzeichen
+- Sieben Einträge pro Seite bei neun Pixel Zeilenabstand; Hervorhebung und Seitenwechsel angepasst
+- 128×32-Liste und 128×64-Fußzeile unverändert
+
 ## 3.6.1-dual-target.100 – 2026-12-10
 
 - Wählbare Callsign-Anordnung im 128×64-Vollbild-Ruheradar: bisherige Fußzeile als Standard oder bis zu acht Einträge links

@@ -141,7 +141,7 @@ int main(int argc,char**argv){
    for(int y=0;y<64;++y)for(int dy=0;dy<6;++dy)for(int x=0;x<128;++x){uint16_t c=matrix.pixels[y][x];const char rgb[]={char(((c>>11)&31)*255/31),char(((c>>5)&63)*255/63),char((c&31)*255/31)};for(int dx=0;dx<6;++dx)out.write(rgb,3);}
   }
  }
- // Switch to eight-row sidebar and back: full-height geometry, paging and clipping.
+ // Switch to seven-row sidebar and back: full-height geometry, paging and clipping.
  for(int w:{125,128}){
   width=w;matrixRadarLabels=IdleRadarLabels::Sidebar;idleRadarRotation.reset();clockMs=2000;
   radarPointCount=11;
@@ -149,12 +149,15 @@ int main(int argc,char**argv){
   target(9,10,"ABOVE",20,0);target(10,11,"BELOW",20,180);
   storage.publish(11);RadarPoint original[64];std::memcpy(original,radarPoints,sizeof(original));
   render();const int cx=(w+49)/2;
-  assert(matrix.labels.size()==8&&matrix.pixels[31][cx]==green&&matrix.pixels[31][cx+15]==blue);
+  assert(matrix.labels.size()==7&&matrix.pixels[31][cx]==green&&matrix.pixels[31][cx+15]==blue);
   assert(matrix.pixels[1][cx]==cyan&&matrix.pixels[61][cx]==cyan);
   assert(matrix.labels[0].text=="ABCDEFG."&&matrix.labels[0].color==yellow);
-  for(auto&label:matrix.labels)assert(label.x==1&&label.y%8==0&&label.y<=56&&label.x+IdleRadarLabels::textWidth(label.text.c_str())<=48);
-  for(int n=0;n<48;++n){clockMs+=500;render();}
-  assert(matrix.labels.size()==3&&matrix.labels[1].text=="ABOVE"&&matrix.labels[2].text=="BELOW");
+  for(auto&label:matrix.labels)assert(label.x==1&&label.y%9==0&&label.y<=54&&label.x+IdleRadarLabels::textWidth(label.text.c_str())<=48);
+  // Every pair of seven-pixel glyphs has exactly two fully blank rows.
+  for(int row=0;row<6;++row)for(int y=row*9+7;y<row*9+9;++y)
+   for(int x=0;x<48;++x)assert(matrix.pixels[y][x]==0);
+  for(int n=0;n<42;++n){clockMs+=500;render();}
+  assert(matrix.labels.size()==4&&matrix.labels[2].text=="ABOVE"&&matrix.labels[3].text=="BELOW");
   assert(std::memcmp(original,radarPoints,sizeof(original))==0);
   if(argc>1&&width==128){
    std::ofstream out(std::string(argv[1])+"/idle-radar-large-sidebar.ppm",std::ios::binary);out<<"P6\n768 384\n255\n";

@@ -94,8 +94,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.100";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-10 selectable large idle radar layouts";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.101";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-10 large radar sidebar two-pixel spacing";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -2498,14 +2498,16 @@ void drawIdleSidebarRadar() {
   if(count){
     const uint8_t focus=idleRadarRotation.select(millis(),count,[&](uint8_t i){return radarPoints[visible[i]].identity;});
     drawIdleRadarFocus(visible[focus]);
-    const uint8_t rows=FLIGHTWALL_MATRIX_HEIGHT/8;
+    // Classic glyphs are seven pixels high: two blank rows on 128x64.
+    const uint8_t pitch=FLIGHTWALL_MATRIX_HEIGHT==64?9:8;
+    const uint8_t rows=(FLIGHTWALL_MATRIX_HEIGHT+pitch-7)/pitch;
     const uint8_t first=(focus/rows)*rows;
     matrix.setFont(nullptr);matrix.setTextSize(1);matrix.setTextWrap(false);
     for(uint8_t i=first;i<count && i<first+rows;++i){
       const uint8_t index=visible[i];char name[9];
       IdleRadarLabels::sidebarName(name,radarTrailStorage->consumer[index].callsign);
       matrix.setTextColor((radarPoints[index].flags & RADAR_POINT_EMERGENCY)?red:i==focus?yellow:0x7bef);
-      matrix.setCursor(1,(i-first)*8);matrix.print(name);
+      matrix.setCursor(1,(i-first)*pitch);matrix.print(name);
     }
   }else idleRadarRotation.reset();
   radarSideLabels = false;
@@ -5751,8 +5753,8 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
           uiText("Flugnummern unten (Standard)", "Callsigns below (default)")) + "</option>";
   }
   html += "</select></label><p class='muted'>" + String(uiText(
-      "Nur im Vollbildradar ohne angezeigtes Flugzeug: links bis zu acht Flugnummern und der Radarkreis nach rechts versetzt, oder die bisherige Fußzeile. Kreisdurchmesser und Maßstab bleiben gleich. Die geteilte Ansicht bleibt unverändert.",
-      "Only in full-height radar without a displayed aircraft: up to eight callsigns on the left with the circle shifted right, or the existing footer. Circle diameter and scale stay the same. Split view is unchanged.")) + "</p>";
+      "Nur im Vollbildradar ohne angezeigtes Flugzeug: links bis zu sieben Flugnummern mit zwei Pixel Abstand und der Radarkreis nach rechts versetzt, oder die bisherige Fußzeile. Kreisdurchmesser und Maßstab bleiben gleich. Die geteilte Ansicht bleibt unverändert.",
+      "Only in full-height radar without a displayed aircraft: up to seven callsigns on the left with two-pixel spacing with the circle shifted right, or the existing footer. Circle diameter and scale stay the same. Split view is unchanged.")) + "</p>";
   html += "<label>" + String(uiText("Radar ohne angezeigtes Flugzeug", "Radar without displayed aircraft")) + "<select name='matrixIdleRadar'>";
   for (uint8_t mode = 0; mode <= RadarIdle::Full; ++mode) {
     const char* label = mode == RadarIdle::Off ? uiText("Aus (nur Betriebspunkt)", "Off (activity pixel only)") :
