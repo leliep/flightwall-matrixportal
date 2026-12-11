@@ -41,6 +41,7 @@ code=r'''
 #include <functional>
 #include <future>
 #include <mutex>
+#include <memory>
 #include <queue>
 #include <string>
 #include <thread>
@@ -55,8 +56,8 @@ void postToCore(std::function<void()> function){
 }
 void onCore(std::function<void()> function){
  assert(std::this_thread::get_id()!=coreId);
- std::promise<void> done;auto finished=done.get_future();
- {std::lock_guard<std::mutex>lock(queueMutex);queue.push([&]{assert(std::this_thread::get_id()==coreId);function();done.set_value();});}
+ auto done=std::make_shared<std::promise<void>>();auto finished=done->get_future();
+ {std::lock_guard<std::mutex>lock(queueMutex);queue.push([function,done]{assert(std::this_thread::get_id()==coreId);function();done->set_value();});}
  queueReady.notify_one();finished.get();
 }
 addrinfo* address(int family,uint32_t value){
