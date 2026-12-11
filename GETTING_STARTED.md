@@ -1,7 +1,7 @@
 # FlightWall – Getting Started
 
 Diese Anleitung beschreibt die grundlegende Einrichtung von FlightWall in der
-Firmwareversion `3.6.1-dual-target.102` (Stand: 10. Dezember 2026). Sie führt
+Firmwareversion `3.6.1-dual-target.103` (Stand: 11. Dezember 2026). Sie führt
 vom Hardwareaufbau bis zur ersten Flugzeuganzeige und erklärt auch die
 optionalen Komponenten.
 
@@ -328,7 +328,7 @@ Die Statusseite zeigt Sensorerkennung und tatsächliche Drehung.
 
 Weitere Matrixoptionen sind eine auf **125 nutzbare
 Spalten** angepasste Darstellung bei defektem rechten Rand und eine
-Startanzeige mit Version, Standort und optionaler IP-Adresse. Matrix-Regen
+Startanzeige mit Version, Standort, Blickrichtung und optionaler IP-Adresse. Matrix-Regen
 und Weihnachts-Ruheanzeige sind standardmäßig aus. Weihnachten bietet Baum,
 unregelmäßig wachsenden Schnee, Schlitten und Flugzeug sowie optional einen
 Flugsaurier. Nach etwa drei Minuten aktiver Weihnachtsanzeige räumt ein

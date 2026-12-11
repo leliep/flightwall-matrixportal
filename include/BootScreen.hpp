@@ -1,7 +1,13 @@
 #pragma once
 #include <cstdint>
+#include <cmath>
 
 constexpr uint32_t BOOT_SCREEN_DURATION_MS = 6000;
+inline unsigned bootHeadingDegrees(float degrees) {
+  if (!std::isfinite(degrees)) return 0;
+  int rounded = static_cast<int>(std::lround(std::fmod(degrees, 360.0f)));
+  return static_cast<unsigned>((rounded + 360) % 360);
+}
 
 // Owned by the display loop. Show once per boot; never restart on reconnect.
 class BootScreenState {

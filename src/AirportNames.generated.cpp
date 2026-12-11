@@ -508,6 +508,7 @@ const AirportName names[] = {
   {"TAS", "Taschkent"},
   {"TAT", "Poprad-Tatry"},
   {"TBS", "Tiflis"},
+  {"TEB", "Teterboro Airport"},
   {"TFN", "Teneriffa Nord"},
   {"TFS", "Teneriffa Süd"},
   {"TFU", "Chengdu-Tianfu"},

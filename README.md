@@ -63,7 +63,7 @@ unterschiedlichen Firmwareimages und WLAN-Rückfallmodus weiter unten.
 
 | Merkmal | Stand |
 |---|---|
-| Firmware | `3.6.1-dual-target.102` |
+| Firmware | `3.6.1-dual-target.103` |
 | Controller | Adafruit MatrixPortal S3 oder ESP32-S3 DevKitC-1 N16R8 |
 | Anzeige Matrixcontroller | 2 × 64×32 HUB75 (128×32 Pixel) oder eigener 128×64-Build, optional 125 nutzbare Spalten, und Web-Display |
 | Anzeige Headless-Controller | responsives Web-Display |
@@ -634,14 +634,20 @@ python3 tools/test_psram_text.py
 ## Matrixanzeige
 
 Nach dem Boot zeigt der Matrixcontroller einmalig **Software-Version,
-Standortbezeichnung und IP-Adresse**. Während der WLAN-Anmeldung erscheint
+Standortbezeichnung, Blickrichtung und IP-Adresse**. Während der WLAN-Anmeldung erscheint
 zunächst „WLAN VERBINDET…“; nach erfolgreicher Verbindung bleibt die
 Informationsseite sechs Sekunden sichtbar. Lange Versions- und Standorttexte
 scrollen innerhalb dieses Zeitfensters vollständig durch. Ohne Bezeichnung
 steht „Standort nicht benannt“. Die Darstellung berücksichtigt 128/125 Pixel.
+
+Ab `.103` zeigt die Kopfzeile zusätzlich die eingestellte Blickrichtung als
+`START BLICK 290 GRAD` (englisch `START VIEW 290 DEG`). Der Wert stammt aus dem
+beim Start geladenen Standortprofil und wird auf ganze Grad gerundet. Die Zeile
+passt auch bei 125 nutzbaren Spalten; sie bleibt bei ausgeblendeter IP sichtbar.
+
 Unter **Startanzeige → IP-Adresse beim Start anzeigen** lässt sich die IP-Zeile
 ausblenden. Die Option ist standardmäßig eingeschaltet. Ausgeschaltet bleibt die
-unterste Zeile leer; Version, Standort und die sechs Sekunden bleiben erhalten.
+unterste Zeile leer; Version, Standort, Blickrichtung und die sechs Sekunden bleiben erhalten.
 Die Einstellung wird pro Matrixcontroller gespeichert und als `boot_show_ip`
 mitgesichert. Ältere Sicherungen ohne dieses Feld behalten den vorhandenen Wert.
 Auf der Statusseite bleibt die IP-Adresse unabhängig davon verfügbar.
@@ -1142,7 +1148,7 @@ Das Routentest-Feld wird beim Seitenaufruf mit dem aktuellen Callsign vorbelegt.
 
 ### Liste der Konfigurationsoptionen
 
-Stand: **`3.6.1-dual-target.102` · Dokumentation geprüft am 10. Dezember 2026**. Die Tabellen beschreiben
+Stand: **`3.6.1-dual-target.103` · Dokumentation geprüft am 11. Dezember 2026**. Die Tabellen beschreiben
 die Bedienung unter `/config`.
 **Beide** bedeutet Matrix- und Headless-Variante, **Matrix** nur den
 Matrixcontroller. Angegebene Grenzen und Schrittweiten entsprechen dem Formular.
@@ -1243,7 +1249,7 @@ BME280 und BH1750 werden automatisch erkannt; ihre I²C-Adressen werden nicht
 | Matrix-Regen als Ruhebild | Ein / aus, standardmäßig aus; ersetzt Wetter/Radar ohne angezeigtes Flugzeug | Beide Matrixgrößen |
 | Status-LED | Aus, schwach oder normal | Beide |
 | Nachtruhe / Nachtabsenkung | Ein / aus; Anfang und Ende als Uhrzeit, auch über Mitternacht; gleiche Zeiten deaktivieren die Absenkung | Beide |
-| IP-Adresse beim Start anzeigen | Ein / aus; standardmäßig ein, Version und Standort bleiben Teil der Startanzeige | Matrix |
+| IP-Adresse beim Start anzeigen | Ein / aus; standardmäßig ein, Version, Standort und Blickrichtung bleiben Teil der Startanzeige | Matrix |
 | Radar ohne angezeigtes Flugzeug (128×32) | Ein / aus, standardmäßig ein; unabhängig von der Radarseite während der Flugzeuganzeige, Wetter/Regen haben Vorrang | Matrix 128×32 |
 | Radar ohne angezeigtes Flugzeug (128×64) | Aus, automatisch / untere Hälfte oder volle Höhe; automatisch ohne Wetterdatenanzeige über die volle Höhe | Matrix 128×64 |
 | Flugnummern im Vollbild-Ruheradar | Unten (Standard) oder links mit bis zu sieben Einträgen und zwei Pixel Abstand; nur ohne angezeigtes Flugzeug | Matrix 128×64 |
@@ -1583,7 +1589,7 @@ bevorzugte Downloadweg. Der Release-Job veröffentlicht derzeit diese beiden
 Images. **Das 128×64-Image ist als eigenes Actions-Artefakt oder aus einem
 lokalen Build erhältlich; das 128×32-Release-Image ist dafür ungeeignet.**
 Ein Versionstag im Format `v<APP_VERSION>`, beispielsweise
-`v3.6.1-dual-target.102`, veröffentlicht nach erfolgreichem Build-Job
+`v3.6.1-dual-target.103`, veröffentlicht nach erfolgreichem Build-Job
 automatisch:
 
 - `flightwall-matrixportal-<VERSION>.bin`
@@ -2162,6 +2168,28 @@ Scheduler-Pausen, damit synchrone Netzwerkaufrufe den ESP32-Task-Watchdog nicht
 blockieren. Bei WLAN-Verlust werden mDNS, MQTT und OTA kontrolliert beendet;
 der Webserver bleibt über das Einrichtungsnetz erreichbar und die normalen
 Netzdienste werden nach der Wiederverbindung neu gestartet.
+
+### Threadsichere DNS- und NTP-Aufrufe
+
+Ab `.103` verwenden alle drei Builds für Namensauflösungen den threadsicheren
+lwIP-Netdb-Aufruf `lwip_getaddrinfo` mit IPv4. Ein geprüfter Linker-Wrapper
+ersetzt `WiFiGenericClass::hostByName` auch innerhalb von `WiFiClient` und
+`WiFiClientSecure`; damit sind HTTP, HTTPS und MQTT gemeinsam abgedeckt.
+Numerische IPv4-Adressen benötigen keine DNS-Anfrage. Jede Auflösung besitzt
+eine eigene Ergebnisliste, die auch im Fehlerfall freigegeben wird.
+
+Der Originalhostname bleibt für HTTP-Hostheader, TLS-SNI und Zertifikatsprüfung
+erhalten. Bestehende URLs, MQTT-Daten, WLAN-Einstellungen und Lookups werden
+nicht geändert. Die Webbedienung bleibt von den wartenden Netzwerk-Tasks getrennt.
+DNS-Timeouts und nicht auflösbare Namen können weiterhin als Verbindungsfehler
+auftreten; die Korrektur betrifft die sichere Behandlung des gemeinsamen Resolvers.
+
+Die NTP-Einrichtung verwendet `esp_sntp_stop`, `esp_sntp_setoperatingmode`,
+`esp_sntp_setservername` und `esp_sntp_init`, damit Änderungen im TCP/IP-Thread
+ablaufen. Ein Stop wird stets vor der neuen Einrichtung eingereiht, auch wenn
+eine frühere asynchrone Initialisierung noch aussteht. Zeitzone und bisherige
+NTP-Server bleiben gleich. Die rohe Arduino-Funktion `configTzTime` wird nicht
+mehr verwendet. Keine Änderungen an installierten Frameworkdateien erforderlich.
 
 ### Dauerhafte Absturzdiagnose
 

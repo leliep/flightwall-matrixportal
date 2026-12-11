@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.6.1-dual-target.103 – 2026-12-11
+
+- Gemeinsamer threadsicherer IPv4-Resolver über lwIP-Netdb statt rohem Arduino-DNS-Aufruf
+- Linker-Wrapper deckt HTTP, HTTPS und MQTT einschließlich interner Bibliotheksaufrufe ab; Hostheader, TLS-SNI und Zertifikatsprüfung erhalten
+- NTP über threadsichere esp_sntp-Aufrufe, Stop vor jeder Einrichtung auch bei ausstehendem asynchronem Init
+- Matrix-Startanzeige zeigt die geladene Blickrichtung in Grad; IP-Option und sechs Sekunden Anzeigedauer erhalten
+- Parallele Resolver-/NTP-Tests und echte ELF-Prüfung aller Aufrufpfade; keine Frameworkdateien geändert
+- TEB mit Koordinaten und Höhe sowie SYB, KRP, LSV, TIE, VVV und PXG anhand vorhandener Recherchewerkzeuge ergänzt; Tabellen neu erzeugt und validiert
+- N1 mangels belastbarer Zuordnung offen gelassen
+
 ## 3.6.1-dual-target.102 – 2026-12-10
 
 - Dauerhafte Absturzdiagnose für alle drei Varianten: Panic-Core, Exception-Register, begrenzter Backtrace und Firmware-/ELF-Kennung

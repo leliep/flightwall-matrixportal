@@ -1,5 +1,6 @@
 #include "TemporaryPsram.hpp"
 #include "CrashDiagnostics.hpp"
+#include "SafeNetwork.hpp"
 #include "PsramTable.hpp"
 #include "ManualAircraftSelection.hpp"
 #include "SiteProfiles.hpp"
@@ -95,8 +96,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.102";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-10 persistent panic diagnostics";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.103";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-11 safe DNS and NTP, boot heading";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -606,6 +607,7 @@ std::atomic<bool> bootShowIp{true};
 bool bootScreenVisible = false;
 #if FLIGHTWALL_HAS_MATRIX
 BootScreenState bootScreen;
+String bootHeadingText;
 String bootSiteText; // Snapshot after loading settings, before other tasks start.
 #endif
 double siteLatitude = DEFAULT_SITE_LATITUDE;
@@ -1915,7 +1917,7 @@ void drawBootScreen() {
   const uint32_t elapsed = bootScreen.elapsed(millis());
   const String version = String("FW ") + APP_VERSION;
   matrix.fillScreen(0);
-  drawLine(0, 0, "FLIGHTWALL START", cyan);
+  drawLine(0, 0, bootHeadingText, cyan);
   drawLine(bootTextX(version, elapsed), 8, version, white);
   drawLine(bootTextX(bootSiteText, elapsed), 16, bootSiteText, yellow);
   if (bootShowIp.load(std::memory_order_relaxed)) {
@@ -3513,7 +3515,7 @@ bool connectWiFi(uint32_t timeoutMs) {
   }
   Serial.print("Wi-Fi connected: ");
   Serial.println(WiFi.localIP());
-  configTzTime(
+  SafeNetwork::configureTime(
       LOCAL_TIME_ZONE, NTP_SERVER_PRIMARY, NTP_SERVER_SECONDARY);
   return true;
 }
@@ -9526,6 +9528,8 @@ void setup() {
   findEnvironmentSensor();
 
 #if FLIGHTWALL_HAS_MATRIX
+  bootHeadingText = String("START ") + uiText("BLICK ", "VIEW ") +
+      String(bootHeadingDegrees(viewHeading)) + uiText(" GRAD", " DEG");
   bootSiteText = displayAscii(siteName.length() ? siteName :
       String(uiText("Standort nicht benannt", "Site not named")));
   drawStatus("FLIGHTWALL", uiText("VERBINDET...", "CONNECTING..."));

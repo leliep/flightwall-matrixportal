@@ -1,6 +1,6 @@
 # PlatformIO und VS Code
 
-Stand: **Firmware `3.6.1-dual-target.102` · 10. Dezember 2026**.
+Stand: **Firmware `3.6.1-dual-target.103` · 11. Dezember 2026**.
 Für Hardwareaufbau und erste Einrichtung siehe [Getting Started](GETTING_STARTED.md),
 für alle Optionen die [README](README.md#liste-der-konfigurationsoptionen).
 
@@ -210,3 +210,18 @@ Die Anbindung richtet sich nach dem gepinnten ESP-IDF-4.4-SDK:
 [Espressif Panic-Handler](https://github.com/espressif/esp-idf/blob/v4.4.7/components/esp_system/panic.c)
 und [Xtensa-Backtrace](https://github.com/espressif/esp-idf/blob/v4.4.7/components/esp_system/port/arch/xtensa/debug_helpers.c).
 Bei einem Framework-Upgrade muss die Link-/IRAM-Prüfung erneut bestehen.
+
+## DNS- und NTP-Absicherung ab .103
+
+Die Buildflags enthalten zusätzlich
+`--wrap=_ZN16WiFiGenericClass10hostByNameEPKcR9IPAddress`. Damit nutzen auch die
+unveränderten HTTP-/TLS-Bibliotheken den threadsicheren IPv4-Resolver in
+`SafeNetwork.cpp`. `tools/check_safe_network.py` prüft nach allen drei Builds,
+dass die Aufrufer den Wrapper erreichen, der unsichere Arduino-Resolver und
+`configTzTime` entfernt sind und DNS/NTP tatsächlich an den TCP/IP-Thread
+weitergereicht werden. Bei einem Frameworkwechsel muss diese Prüfung bestehen.
+
+`tools/test_safe_network.py` prüft den echten Anwendungscode gegen einen
+simulierten TCP/IP-Thread mit parallelen HTTP-, HTTPS- und MQTT-Auflösungen,
+Fehlern, Speicherfreigabe und asynchroner NTP-Einrichtung. Die bestehenden
+Crash-, Stack- und Speicherprüfungen bleiben aktiv.
