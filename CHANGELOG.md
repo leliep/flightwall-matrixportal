@@ -8,6 +8,7 @@
 - PSRAM-Datenhaltung, kompakte dauerhafte Speicherung, Konfigurationssicherung und Erhalt bei älteren Sicherungen ohne Profile
 - Tests aller drei Varianten für HTTP-Anmeldung, Grenzen, Fehlerfälle, Wiederherstellung und gemeinsame Browserbedienung mit Standortprofilen
 - RSW, WBG und MHG mit Namen, Koordinaten und Höhen aus dem vorhandenen Recherchewerkzeug ergänzt; Airporttabellen neu erzeugt und validiert
+- Vor OTA zusätzlich MAF als MISTER AIR TRANSPORT ergänzt; FAA-Änderungsmitteilung N 7340.903 vom 5. März 2026 (SHIPMENT, Rumänien), Airline-Tabelle neu erzeugt und validiert
 
 ## 3.6.1-dual-target.103 – 2026-12-11
 

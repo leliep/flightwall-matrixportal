@@ -297,6 +297,7 @@ const AirlineName names[] = {
   {"LYF", "Lithuanian Air Force"},
   {"LZB", "Bulgaria Air"},
   {"MAC", "Air Arabia Maroc"},
+  {"MAF", "MISTER AIR TRANSPORT"},
   {"MAS", "Malaysia Airlines"},
   {"MBK", "Chrono Jet"},
   {"MBU", "Marabu Airlines"},
