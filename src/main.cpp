@@ -4,6 +4,7 @@
 #include "PsramTable.hpp"
 #include "ManualAircraftSelection.hpp"
 #include "SiteProfiles.hpp"
+#include "SettingsProfiles.hpp"
 #include "NumericForm.hpp"
 #include "WifiScan.hpp"
 // Version generated: 2026-10-03 12:17:49 CEST (Europe/Berlin)
@@ -96,8 +97,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.103";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-11 safe DNS and NTP, boot heading";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.104";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-12 operating settings profiles";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -603,6 +604,8 @@ uint32_t lastPreferredAdsbProbe = 0;
 String routeUrl = DEFAULT_ROUTE_URL;
 String siteName;
 SiteProfiles &siteProfiles() { static SiteProfiles profiles; return profiles; }
+SettingsProfiles &settingsProfiles() { static SettingsProfiles profiles; return profiles; }
+bool settingsProfilesStorageError = false;
 std::atomic<bool> bootShowIp{true};
 bool bootScreenVisible = false;
 #if FLIGHTWALL_HAS_MATRIX
@@ -4667,11 +4670,52 @@ void handleSiteAirports() {
 }
 
 
+PsramBuffer settingsProfilesJson() {
+  JsonDocument d(&temporaryJsonAllocator());
+  d["profiles"] = settingsProfiles().profiles();
+  SettingsProfiles::fieldNames(d["fields"].to<JsonArray>());
+  d["storage_error"] = settingsProfilesStorageError;
+  PsramBuffer out;
+  if(d.overflowed()) out.reserve(PsramBuffer::maximumSize+1);
+  else serializeJson(d,out);
+  return out;
+}
+
+void handleSettingsProfiles(bool write) {
+  if(otaPassword.length()>=8 && !webServer.authenticate("admin",otaPassword.c_str())) {
+    webServer.requestAuthentication(); return;
+  }
+  webServer.sendHeader("Cache-Control","no-store");
+  if(!write) { sendPsramResponse("application/json; charset=utf-8",settingsProfilesJson()); return; }
+  if(webServer.header("X-FlightWall-Profiles")!="1") {webServer.send(400,"text/plain","Missing profile request header");return;}
+  const String body=webServer.arg("plain");
+  if(body.length()>SettingsProfiles::MaxBytes){webServer.send(413,"text/plain","Profile request too large");return;}
+  JsonDocument request(&temporaryJsonAllocator());
+  if(deserializeJson(request,body.c_str(),body.length())||request.overflowed()||!request["action"].is<const char*>()||!request["index"].is<int>()) {
+    webServer.send(400,"text/plain","Invalid profile request");return;
+  }
+  SettingsProfiles staged;
+  if(!staged.assign(settingsProfiles().profiles()) || !staged.change(request["action"].as<const char*>(),request["index"].as<int>(),request["name"]|"",request["values"])) {
+    webServer.send(400,"text/plain; charset=utf-8",uiText("Ungültiges Profil: eindeutiger Name, passende Werte und höchstens acht Profile erforderlich.","Invalid profile: unique name, compatible values and at most eight profiles required."));return;
+  }
+  const PsramBuffer bytes=staged.encodeStorage();
+  if(bytes.failed()){webServer.send(503,"text/plain","Profile memory unavailable");return;}
+  settingsWritePreparing=true;
+  if(xSemaphoreTake(preferencesMutex,pdMS_TO_TICKS(1000))!=pdTRUE){settingsWritePreparing=false;webServer.send(503,"text/plain","Preferences busy");return;}
+  settingsWritePreparing=false;settingsWriteInProgress=true;
+  const bool saved=preferences.putBytes("setProfiles",bytes.c_str(),bytes.length())==bytes.length();
+  xSemaphoreGive(preferencesMutex);settingsWriteInProgress=false;
+  if(!saved){webServer.send(503,"text/plain; charset=utf-8",uiText("Profilspeicher voll oder Schreibfehler; bisherige Profile bleiben erhalten.","Profile storage full or write failed; previous profiles retained."));return;}
+  settingsProfiles().swap(staged);settingsProfilesStorageError=false;
+  sendPsramResponse("application/json; charset=utf-8",settingsProfilesJson());
+}
+
 PsramBuffer configurationJson() {
   JsonDocument document(&temporaryJsonAllocator());
   document["format"] = "flightwall-config-v1";
   document["firmware"] = APP_VERSION;
   document["device_variant"] = DEVICE_VARIANT;
+  document["settings_profiles"] = settingsProfiles().profiles();
   JsonObject settings = document["settings"].to<JsonObject>();
   settings["wifi_ssid"] = wifiSsid;
   settings["wifi_password"] = wifiPassword;
@@ -4802,6 +4846,14 @@ void handleConfigurationRestore() {
     return;
   }
   JsonObjectConst s = document["settings"].as<JsonObjectConst>();
+  SettingsProfiles restoredSettings;
+  const bool hasSettingsProfiles=!document["settings_profiles"].isUnbound();
+  if(hasSettingsProfiles&&!restoredSettings.assign(document["settings_profiles"])){
+    webServer.send(400,"text/plain","Invalid or incompatible settings profiles");return;
+  }
+  const PsramBuffer restoredSettingsBytes=restoredSettings.encodeStorage();
+  if(hasSettingsProfiles&&restoredSettingsBytes.failed()){webServer.send(503,"text/plain","Profile memory unavailable");return;}
+
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
   if (!s["radar_idle_enabled"].isUnbound() && !s["radar_idle_enabled"].is<bool>()) {
     webServer.send(400, "text/plain", "Invalid idle radar setting"); return;
@@ -4896,6 +4948,10 @@ void handleConfigurationRestore() {
   if (preferences.putBytes("siteProfiles", restoredProfileBytes.c_str(), restoredProfileBytes.length()) != restoredProfileBytes.length()) {
     xSemaphoreGive(preferencesMutex); settingsWriteInProgress = false;
     siteProfilesError(503); return;
+  }
+  if(hasSettingsProfiles&&preferences.putBytes("setProfiles",restoredSettingsBytes.c_str(),restoredSettingsBytes.length())!=restoredSettingsBytes.length()){
+    xSemaphoreGive(preferencesMutex);settingsWriteInProgress=false;
+    webServer.send(503,"text/plain","Cannot save settings profiles");return;
   }
   auto putString = [&](const char* key, const char* field) {
     if (!s[field].isNull()) preferences.putString(key, s[field].as<String>());
@@ -5557,6 +5613,7 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += F(">Konfiguration</a><a href='/display'>FlightWall</a><a href='/update'>Firmware-Update</a></nav>");
   if (configurationPage) {
     html += F("<form method='post' action='/save'>");
+    html += settingsProfilesUi(uiEnglish);
   html += F("<fieldset><legend>Sprache / Language</legend><div class='fieldGrid'><label class='third'><select name='uiLanguage'>"
             "<option value='de'");
   html += selected(!uiEnglish);
@@ -6515,7 +6572,7 @@ wifiScanResults.addEventListener('change',()=>{
 #if FLIGHTWALL_HAS_MATRIX
   html += F("<p class='muted'>UP/DOWN: manuell; beide Tasten: Automatik.</p>");
 #endif
-  if (configurationPage) html += siteProfilesEditorScript();
+  if (configurationPage) { html += siteProfilesEditorScript(); html += settingsProfilesEditorScript(); }
   html += F("</body></html>");
   translateWebPageToEnglish(html);
   // Insert all user values in one pass; names resembling placeholders stay literal.
@@ -8924,8 +8981,8 @@ void mqttTask(void *) {
 void startWebServer() {
   if (webServerStarted) return;
   if (!webServerConfigured) {
-    const char* lookupHeaders[] = {"X-FlightWall-Lookup"};
-    webServer.collectHeaders(lookupHeaders, 1);
+    const char* lookupHeaders[] = {"X-FlightWall-Lookup", "X-FlightWall-Profiles"};
+    webServer.collectHeaders(lookupHeaders, 2);
     webServer.on("/lookups", HTTP_GET, handleLookupPage);
     webServer.on("/lookups/upload", HTTP_POST, finishLookupUpload, handleLookupUpload);
     webServer.on("/lookups/initialize", HTTP_POST, handleLookupInitialize);
@@ -8970,6 +9027,8 @@ void startWebServer() {
     webServer.on("/unknown-codes.json", HTTP_GET, []() {
       pulseWebActivity(); handleUnknownCodesDownload();
     });
+    webServer.on("/api/settings-profiles", HTTP_GET, [](){pulseWebActivity();handleSettingsProfiles(false);});
+    webServer.on("/api/settings-profiles", HTTP_POST, [](){pulseWebActivity();handleSettingsProfiles(true);});
     webServer.on("/configuration.json", HTTP_GET, []() {
       pulseWebActivity(); handleConfigurationDownload();
     });
@@ -9437,6 +9496,11 @@ void setup() {
   siteLatitude = preferences.getDouble("siteLat", DEFAULT_SITE_LATITUDE);
   siteLongitude = preferences.getDouble("siteLon", DEFAULT_SITE_LONGITUDE);
   viewHeading = preferences.getFloat("heading", DEFAULT_VIEW_HEADING);
+  const size_t settingSize=preferences.getBytesLength("setProfiles");
+  if(settingSize){
+    PsramBuffer stored;
+    settingsProfilesStorageError=settingSize>8192||!stored.reserve(settingSize)||preferences.getBytes("setProfiles",stored.data(),settingSize)!=settingSize||!settingsProfiles().decodeStorage(stored.c_str(),settingSize);
+  }
   bool loadedProfiles = false;
   const size_t profileSize = preferences.getBytesLength("siteProfiles");
   if (profileSize && profileSize <= SiteProfiles::MaxBytes) {

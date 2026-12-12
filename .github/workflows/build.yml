@@ -61,6 +61,7 @@ jobs:
       - name: Test temporary PSRAM buffers and TLS cleanup
         run: |
           python3 tools/test_site_profiles.py
+          python3 tools/test_settings_profiles.py
           python3 tools/test_temporary_psram.py
           python3 tools/test_radar_sweep.py
           python3 tools/test_route_test_responses.py

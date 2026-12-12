@@ -1,7 +1,7 @@
 # FlightWall – Getting Started
 
 Diese Anleitung beschreibt die grundlegende Einrichtung von FlightWall in der
-Firmwareversion `3.6.1-dual-target.103` (Stand: 11. Dezember 2026). Sie führt
+Firmwareversion `3.6.1-dual-target.104` (Stand: 12. Dezember 2026). Sie führt
 vom Hardwareaufbau bis zur ersten Flugzeuganzeige und erklärt auch die
 optionalen Komponenten.
 
@@ -212,6 +212,20 @@ folgenden Bereiche in dieser Reihenfolge geprüft werden.
 
 Deutsch oder Englisch auswählen. Die Einstellung gilt für Matrix,
 Konfigurationsseite, Status, Diagnose und Web-Display.
+
+### Einstellungsprofile
+
+Unter `/config` können bis zu acht benannte Einstellungsprofile angelegt werden.
+**Als neues Profil speichern** sichert die aktuellen Formularwerte. Ein Profil
+im Pulldown auswählen, **Profil laden** und danach **Einstellungen speichern**
+aktiviert die geladenen Werte ohne Neustart. Überschreiben, Umbenennen und Löschen
+speichern die Profilliste unmittelbar. Profile gehören zur Konfigurationssicherung.
+
+Anzeige, Radar, Filter, Helligkeit, Nachtruhe und aktueller Standort werden erfasst;
+die aktuelle Standortauswahl wird beim Aktivieren aktualisiert. Andere Standorte,
+WLAN, OTA, MQTT, Quelladressen und Lookup-Ergänzungen bleiben außerhalb der Profile.
+Bereits ungespeicherte Änderungen an diesen Formularfeldern werden beim normalen
+Speichern weiterhin übernommen. Profile gelten für den jeweiligen Controller und Build.
 
 ### Standort und Ausrichtung
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.6.1-dual-target.104 – 2026-12-12
+
+- Bis zu acht benannte Einstellungsprofile pro Controller: anlegen, laden, überschreiben, umbenennen und löschen
+- Betriebswerte einschließlich aktuellem Standort; Netzwerk-/MQTT-Konfiguration, Zugangsdaten, Standortliste und Lookup-Ergänzungen bleiben getrennt
+- Laden füllt das Formular, normales Speichern aktiviert ohne Neustart; strikte feld- und buildspezifische Validierung
+- PSRAM-Datenhaltung, kompakte dauerhafte Speicherung, Konfigurationssicherung und Erhalt bei älteren Sicherungen ohne Profile
+- Tests aller drei Varianten für HTTP-Anmeldung, Grenzen, Fehlerfälle, Wiederherstellung und gemeinsame Browserbedienung mit Standortprofilen
+- RSW, WBG und MHG mit Namen, Koordinaten und Höhen aus dem vorhandenen Recherchewerkzeug ergänzt; Airporttabellen neu erzeugt und validiert
+
 ## 3.6.1-dual-target.103 – 2026-12-11
 
 - Gemeinsamer threadsicherer IPv4-Resolver über lwIP-Netdb statt rohem Arduino-DNS-Aufruf

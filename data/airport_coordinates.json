@@ -1749,6 +1749,11 @@
     "longitude": 6.504444,
     "elevation_ft": 125
   },
+  "MHG": {
+    "latitude": 49.473057,
+    "longitude": 8.514167,
+    "elevation_ft": 308
+  },
   "MHZ": {
     "latitude": 52.3619,
     "longitude": 0.486406,
@@ -2248,6 +2253,11 @@
     "latitude": 36.645198822,
     "longitude": -6.34946012497,
     "elevation_ft": 86
+  },
+  "RSW": {
+    "latitude": 26.534685,
+    "longitude": -81.752816,
+    "elevation_ft": 30
   },
   "RTM": {
     "latitude": 51.956902,
@@ -2758,6 +2768,11 @@
     "latitude": 52.165699,
     "longitude": 20.9671,
     "elevation_ft": 362
+  },
+  "WBG": {
+    "latitude": 54.459301,
+    "longitude": 9.51633,
+    "elevation_ft": 70
   },
   "WIE": {
     "latitude": 50.049801,

@@ -1,6 +1,6 @@
 # PlatformIO und VS Code
 
-Stand: **Firmware `3.6.1-dual-target.103` · 11. Dezember 2026**.
+Stand: **Firmware `3.6.1-dual-target.104` · 12. Dezember 2026**.
 Für Hardwareaufbau und erste Einrichtung siehe [Getting Started](GETTING_STARTED.md),
 für alle Optionen die [README](README.md#liste-der-konfigurationsoptionen).
 
@@ -91,7 +91,7 @@ responsive Webdisplay mit anklickbarem Radar. Eine manuelle Flugzeugwahl endet
 nach 60 Sekunden ohne weitere Aktion.
 
 Die Konfiguration umfasst ADS-B-Quellen, Filter, Routenauflösung, bis zu 16
-Standortprofile, Wetter/MQTT und die acht sortierbaren Matrixseiten. Ein
+Standortprofile, bis zu acht separate Einstellungsprofile, Wetter/MQTT und die acht sortierbaren Matrixseiten. Ein
 separater FlightMatrixServer ist nicht erforderlich. Lange Namen laufen
 vorwärts, pausieren und kehren schneller zum Anfang zurück.
 
@@ -225,3 +225,30 @@ weitergereicht werden. Bei einem Frameworkwechsel muss diese Prüfung bestehen.
 simulierten TCP/IP-Thread mit parallelen HTTP-, HTTPS- und MQTT-Auflösungen,
 Fehlern, Speicherfreigabe und asynchroner NTP-Einrichtung. Die bestehenden
 Crash-, Stack- und Speicherprüfungen bleiben aktiv.
+
+## Einstellungsprofile ab .104
+
+`SettingsProfiles` verwendet den PSRAM-Allocator, eine vollständige Allowlist der
+Betriebsfelder und maximal acht Einträge. API und Konfigurationsbackup enthalten
+selbstbeschreibende Objekte; NVS speichert Feldnamen einmal mit kompakten Zeilen
+im Schlüssel `setProfiles` (höchstens 8 KiB). Dezimalwerte bleiben Strings und
+behalten ihre Genauigkeit. Keine Partitionsänderung, kein automatisches Formatieren.
+
+`GET /api/settings-profiles` und `POST /api/settings-profiles` verwenden bei
+konfiguriertem OTA-Kennwort dessen HTTP-Anmeldung. Schreibzugriffe erfordern
+zusätzlich `X-FlightWall-Profiles: 1`. Ungültige, unvollständige oder zum Build
+unpassende Profile werden verworfen. Ein Speichervorgang aktiviert keine
+Betriebswerte: Laden füllt das Formular, `/save` übernimmt die geprüften Werte
+über den bestehenden Weg. Netzwerk- und Zugangsfelder sind ausgeschlossen.
+Alte Konfigurationssicherungen ohne Profile erhalten den vorhandenen Bestand.
+
+Prüfungen mit installierten PIO-Abhängigkeiten:
+
+```sh
+python3 tools/test_settings_profiles.py
+python3 tools/test_settings_profiles.py --fixtures /tmp/flightwall-profile-fixtures
+python3 tools/test_settings_profiles_browser.py /tmp/flightwall-profile-fixtures
+```
+
+Der letzte Aufruf benötigt lokal Google Chrome und prüft beide tatsächlichen
+Profil-Editoren gemeinsam; er greift auf keinen Controller zu.
