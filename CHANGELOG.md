@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.6.1-dual-target.107 – 2026-12-14
+
+- Speichern bleibt auch ohne erkanntes Änderungsereignis möglich, insbesondere bei automatisch ausgefüllten WLAN-Daten im Einrichtungsmodus
+- Änderungserkennung und Neustart-Rückfrage vergleichen WLAN-/OTA-Eingaben mit den vom Server gelieferten HTML-Vorgaben statt bereits automatisch ausgefüllten Werten
+- Eingeschränkte History-API in WLAN-Anmeldefenstern verhindert die Formularinitialisierung und Speicherung nicht mehr
+- Browserregression für Autofill vor und nach Initialisierung, fehlende Eingabeereignisse, Setup-Adresse und eingeschränkte History ergänzt
+- Bestätigten Betreiber GAM (German Army, FAA) in die Lookup-Quelle und generierte Tabelle aufgenommen; bestehende externe Ergänzungen bleiben erhalten
+
 ## 3.6.1-dual-target.106 – 2026-12-14
 
 - Ruheanzeige: native `input`-/`change`-Ereignisfolge korrigiert; die allgemeine Formularaktualisierung setzt eine neu gewählte Option nicht mehr auf den alten Wert zurück

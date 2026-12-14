@@ -21,6 +21,7 @@ bool lookupOverrideAirline(const String&,String& result){if(!overrides)return fa
 bool lookupOverrideCoordinates(const String&,AirportCoordinates& result){if(!overrides)return false;result.latitude=12;result.longitude=34;result.elevationFt=56;result.hasElevation=true;return true;}
 int main(){
  AirportCoordinates point;
+ assert(airlineDisplayName("GAM")==String("German Army"));
 '''
 for entry in package['airports']:
  c=entry['code'];assert names[c]==entry['name']

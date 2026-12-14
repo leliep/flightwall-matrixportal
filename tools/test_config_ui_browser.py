@@ -13,12 +13,12 @@ checks=r'''<script>
 (async()=>{try{
  const by=id=>document.getElementById(id),form=document.querySelector('form[action="/save"]'),field=k=>form.elements.namedItem(k),wait=()=>new Promise(r=>setTimeout(r,30)),assert=(ok,m)=>{if(!ok)throw Error(m)};
  await wait();assert(document.body.classList.contains('configEnhanced'),'UI initialization failed');assert(!document.querySelector('.configFallback'),'fallback used: '+window.uiError);
- assert(document.querySelectorAll('.configPanel').length===7,'seven panels missing');assert(!by('config-overview').hidden&&by('config-location').hidden,'initial section');assert(by('configSave').disabled,'initial form dirty');
+ assert(document.querySelectorAll('.configPanel').length===7,'seven panels missing');assert(!by('config-overview').hidden&&by('config-location').hidden,'initial section');assert(!by('configSave').disabled&&by('configDiscard').disabled,'initial save/dirty state');
  const counts={};for(const e of [...form.elements])if(e.name)counts[e.name]=(counts[e.name]||0)+1;
  assert(JSON.stringify(Object.entries(counts).sort())===JSON.stringify(Object.entries(window.initialNames).sort()),'named controls lost/duplicated');
  const current=window.snapshot();for(const [k,v]of Object.entries(window.initialValues))assert(current[k]===v,'initial value changed: '+k);
  const go=id=>document.querySelector('.configNavigation [data-area="'+id+'"]').click();
- field('radius').value='35';field('radius').dispatchEvent(new Event('input',{bubbles:true}));assert(!by('configSave').disabled,'draft not detected');
+ field('radius').value='35';field('radius').dispatchEvent(new Event('input',{bubbles:true}));assert(!by('configSave').disabled&&!by('configDiscard').disabled,'draft not detected');
  go('network');go('location');assert(field('radius').value==='35','draft lost across sections');
  assert(field('wifiSsid').closest('.configPanel').id==='config-network','network section');assert(field('siteName').closest('.configPanel').id==='config-location','site section');assert(field('routeUrl').closest('.configPanel').id==='config-sources','route section');
  assert(field('routeTestCallsign').closest('.configPanel').id==='config-maintenance','test section');

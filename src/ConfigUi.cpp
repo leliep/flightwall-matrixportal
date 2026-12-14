@@ -35,6 +35,8 @@ const by=id=>document.getElementById(id),control=n=>form.elements.namedItem(n);
 const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
 const originalFields=[...form.querySelectorAll('fieldset')],originalControls=[...form.elements];
 const originalField=n=>originalControls.find(e=>e.name===n)?.closest('fieldset');
+// HTML defaults reflect the server, unlike current values restored by autofill.
+const savedAccess=new Map(['wifiSsid','wifiPassword','wifiOpen','otaPassword','otaDisable'].map(n=>{const e=control(n);return [n,e.type==='checkbox'?e.defaultChecked:e.defaultValue]}));
 let active='overview',saving=false,testing=false,baseline,ready=false;
 try{
 const layout=make('div','configLayout'),nav=make('nav','configNavigation'),content=make('main','configContent');nav.setAttribute('aria-label',t('Konfigurationsbereiche','Configuration sections'));layout.append(nav,content);form.prepend(layout);
@@ -44,7 +46,7 @@ const panels=new Map(),navButtons=new Map();
 for(const [id,title,intro]of areas){const section=make('section','configPanel');section.id='config-'+id;section.append(make('h2','',title),make('p','configIntro',intro));panels.set(id,section);content.append(section);const b=make('button','',title);b.type='button';b.dataset.area=id;b.addEventListener('click',()=>show(id,true));nav.append(b);navButtons.set(id,b);mobile.append(new Option(title,id))}
 const feedback=make('div','configMessage');feedback.id='configFeedback';feedback.hidden=true;feedback.setAttribute('role','status');content.insertBefore(feedback,mobileLabel.nextSibling);
 function message(text,error=false){feedback.textContent=text;feedback.classList.toggle('error',error);feedback.hidden=false}
-function show(id,focus=false){if(!panels.has(id))id='overview';active=id;for(const [key,p]of panels)p.hidden=key!==id;for(const [key,b]of navButtons){if(key===id)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}mobile.value=id;history.replaceState(null,'','#'+id);if(focus){const h=panels.get(id).querySelector('h2');h.tabIndex=-1;h.focus({preventScroll:true});layout.scrollIntoView({block:'start',behavior:'smooth'})}}
+function show(id,focus=false){if(!panels.has(id))id='overview';active=id;for(const [key,p]of panels)p.hidden=key!==id;for(const [key,b]of navButtons){if(key===id)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}mobile.value=id;try{history.replaceState(null,'','#'+id)}catch(_){/* Captive browsers may restrict history. */}if(focus){const h=panels.get(id).querySelector('h2');h.tabIndex=-1;h.focus({preventScroll:true});layout.scrollIntoView({block:'start',behavior:'smooth'})}}
 mobile.addEventListener('change',()=>show(mobile.value));
 function card(area,title){const f=make('fieldset');f.append(make('legend','',title));panels.get(area).append(f);return f}
 function grid(parent){const d=make('div','fieldGrid');parent.append(d);return d}
@@ -149,9 +151,10 @@ function refresh(){
  control('maximumAltitude').closest('label').hidden=!control('altitudeFilter').checked;
  for(const n of ['radarSweepStyle','radarSweepDuration'])if(control(n))control(n).closest('label').hidden=control('radarSweepInterval').value==='0';
  if(pageList){for(let i=0;i<8;i++){const row=pageList._rows.get(Number(control('order'+i).value));if(row)pageList.append(row)}[...pageList.children].forEach((li,i)=>{const bs=li.querySelectorAll('button');bs[0].disabled=i===0;bs[1].disabled=i===7})}
- const changed=dirty();state.textContent=saving?t('Wird gespeichert …','Saving …'):changed?t('Ungespeicherte Änderungen','Unsaved changes'):t('Alle Einstellungen gespeichert','All settings saved');save.disabled=saving||!changed;discard.disabled=saving||!changed;
+ const changed=dirty();state.textContent=saving?t('Wird gespeichert …','Saving …'):changed?t('Ungespeicherte Änderungen','Unsaved changes'):t('Keine erkannten Änderungen','No detected changes');save.disabled=saving;discard.disabled=saving||!changed;
 }
 form.addEventListener('input',refresh);form.addEventListener('change',refresh);form.addEventListener('click',()=>setTimeout(refresh,0));
+form.addEventListener('focusin',()=>setTimeout(refresh,0));window.addEventListener('pageshow',refresh);
 form.addEventListener('invalid',e=>{reveal(e.target);e.target.setAttribute('aria-invalid','true');message(t('Bitte das markierte Feld prüfen.','Please check the highlighted field.'),true)},true);
 form.addEventListener('input',e=>e.target.removeAttribute('aria-invalid'));
 window.addEventListener('beforeunload',e=>{if(ready&&!saving&&dirty()){e.preventDefault();e.returnValue=''}});
@@ -184,7 +187,7 @@ form.addEventListener('submit',async e=>{
  }catch(err){saving=false;message(err.message,true);refresh()}
 });
 const wifi=control('wifiSsid');if(wifi)wifi.required=true;
-ready=true;baseline=JSON.stringify(values());document.body.classList.add('configEnhanced');mobileLabel.hidden=false;show(location.hash.slice(1));refresh();
+ready=true;baseline=JSON.stringify(values().map(([n,v])=>[n,savedAccess.has(n)?savedAccess.get(n):v]));document.body.classList.add('configEnhanced');mobileLabel.hidden=false;show(location.hash.slice(1));refresh();
 try{if(sessionStorage.getItem('flightwall-config-saved')){sessionStorage.removeItem('flightwall-config-saved');message(t('Einstellungen gespeichert.','Settings saved.'))}}catch(_){}
 }catch(error){const note=make('p','configFallback',t('Die vereinfachte Navigation konnte nicht geladen werden. Alle vorhandenen Eingabefelder bleiben verfügbar.','Simplified navigation could not be loaded. All existing controls remain available.'));form.prepend(note);console.error(error)}
 })();

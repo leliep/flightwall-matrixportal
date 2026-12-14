@@ -1,6 +1,6 @@
 # PlatformIO und VS Code
 
-Stand: **Firmware `3.6.1-dual-target.106` · 14. Dezember 2026**.
+Stand: **Firmware `3.6.1-dual-target.107` · 14. Dezember 2026**.
 Für Hardwareaufbau und erste Einrichtung siehe [Getting Started](GETTING_STARTED.md),
 für alle Optionen die [README](README.md#liste-der-konfigurationsoptionen).
 
@@ -312,3 +312,24 @@ Dieser Test sendet reale Formular-POSTs an einen lokalen Testserver, ruft die
 echte C++-Speicherlogik auf und prüft das erneute Laden sowie Verwerfen.
 Er ersetzt weder OTA noch die abschließende Geräteprüfung.
 Weitere Abdeckung und Grenzen stehen im [Prüfbericht](docs/config-dialog-audit-2026-12-14.md).
+
+
+### Setup und Browser-Autofill ab .107
+
+Die Zugriffsfelder werden mit ihren vom Server gelieferten HTML-Vorgaben
+verglichen. Automatisch ausgefüllte aktuelle Werte sind keine gespeicherte
+Konfiguration. Der Speicherknopf bleibt außer während einer laufenden Anfrage
+bedienbar, auch wenn der Browser kein `input`-/`change`-Ereignis gesendet hat.
+Eingeschränkte History-APIs in WLAN-Anmeldefenstern werden abgefangen.
+
+Zusätzlicher lokaler Regressionstest (keine Controllerzugriffe):
+
+```sh
+python3 tools/test_config_setup_browser.py /tmp/config-form-fixtures --profile-fixtures /tmp/profile-fixtures
+```
+
+Er prüft unveränderte Formulare, Autofill vor und nach Initialisierung, manuelle
+WLAN-Eingaben und verweigerte History-Zugriffe auf allen drei Formularvarianten
+in Desktop- und Handyansicht. Die Speicheranfrage und die Neustart-Rückfrage
+werden dabei tatsächlich durch den Anwendungscode ausgelöst; die Antwort
+wird isoliert simuliert.

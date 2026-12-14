@@ -18,7 +18,7 @@ checks=r'''<script>
  await new Promise(r=>setTimeout(r,40));assert(document.body.classList.contains('configEnhanced'),'initialization');
  const modes=by('configIdleChoice')?['empty','weather','radar','rain','christmas']:['headless'];
  let step=Number(sessionStorage.getItem('step')||0);
- if(step>0){assert(f('radius').value==='37'&&f('maximumAltitude').value==='20500','scalar values not reloaded');assert(f('siteName').value==='Saved demo','site not reloaded');if(by('configIdleChoice'))assert(by('configIdleChoice').value===modes[step-1],'idle not reloaded '+modes[step-1]);assert(by('configSave').disabled,'saved form still dirty')}
+ if(step>0){assert(f('radius').value==='37'&&f('maximumAltitude').value==='20500','scalar values not reloaded');assert(f('siteName').value==='Saved demo','site not reloaded');if(by('configIdleChoice'))assert(by('configIdleChoice').value===modes[step-1],'idle not reloaded '+modes[step-1]);assert(!by('configSave').disabled&&by('configDiscard').disabled,'saved form still dirty')}
  if(step<modes.length){
   set('radius','37');set('maximumAltitude','20500');set('siteName','Saved demo');set('mqttWeatherElevation','40');
   if(by('configIdleChoice')){const idle=by('configIdleChoice');idle.value=modes[step];idle.dispatchEvent(new Event('input',{bubbles:true}));idle.dispatchEvent(new Event('change',{bubbles:true}));assert(idle.value===modes[step],'idle reverted before save')}

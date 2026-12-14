@@ -76,3 +76,24 @@ führt dafür **GERMAN ARMY**. Diese neu erkannte Ergänzung ist noch nicht
 hochgeladen oder in die Lookup-Quellen übernommen. Vor einer späteren
 Installation sind die Codes erneut zu prüfen und neue bestätigte Einträge
 mit den Projektwerkzeugen zu übernehmen.
+
+
+## Nachtrag .107: Setup und automatisch ausgefüllte WLAN-Daten
+
+Der anschließend gemeldete deaktivierte Speicherknopf im Einrichtungsmodus
+wurde lokal für Browser-Autofill reproduziert: Der ursprüngliche Vergleich
+nahm bereits automatisch ausgefüllte Werte als gespeicherten Ausgangszustand.
+Die Änderungserkennung verwendet für WLAN/OTA nun die HTML-Vorgaben des
+Servers. Speichern bleibt auch ohne erkanntes Eingabeereignis möglich.
+Die Einschränkung wurde lokal nachgestellt; die genaue Ursache des auf dem
+Gerät gemeldeten Falls ist damit allein noch nicht bewiesen.
+
+Zusätzlich wird eine verweigerte History-API abgefangen, damit ein
+WLAN-Anmeldefenster die Initialisierung nicht wegen der Bereichs-URL abbricht.
+Der neue Browserregressionstest prüft fünf Szenarien auf drei Varianten in
+zwei Viewports, einschließlich tatsächlichem POST und Neustart-Rückfrage.
+
+GAM wurde inzwischen mit dem vorhandenen Generator in die Lookup-Quelle und
+C++-Tabelle integriert; siehe [Quellenprüfung](../data/lookup_review.2026-12-14-GAM.json).
+Der offene militärische Rufzeichenpräfix GRI wird weiterhin nicht pauschal
+einer zivilen Airline zugewiesen.

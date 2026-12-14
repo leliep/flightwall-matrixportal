@@ -193,6 +193,7 @@ const AirlineName names[] = {
   {"FYL", "Flying Group Luxembourg"},
   {"GAC", "GlobeAir"},
   {"GAF", "German Airforce"},
+  {"GAM", "German Army"},
   {"GDK", "Goldeck-Flug"},
   {"GEC", "Lufthansa Cargo"},
   {"GER", "German Airways"},
