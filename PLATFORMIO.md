@@ -1,6 +1,6 @@
 # PlatformIO und VS Code
 
-Stand: **Firmware `3.6.1-dual-target.104` · 12. Dezember 2026**.
+Stand: **Firmware `3.6.1-dual-target.105` · 14. Dezember 2026**.
 Für Hardwareaufbau und erste Einrichtung siehe [Getting Started](GETTING_STARTED.md),
 für alle Optionen die [README](README.md#liste-der-konfigurationsoptionen).
 
@@ -252,3 +252,34 @@ python3 tools/test_settings_profiles_browser.py /tmp/flightwall-profile-fixtures
 
 Der letzte Aufruf benötigt lokal Google Chrome und prüft beide tatsächlichen
 Profil-Editoren gemeinsam; er greift auf keinen Controller zu.
+
+## Konfigurationsoberfläche ab .105
+
+`ConfigUi.cpp` liefert CSS und JavaScript aus Flash. Die Oberfläche gruppiert
+bestehende Formularelemente in sieben Bereiche; vorhandene Feldnamen und
+Sicherungsformate bleiben erhalten. Alle Werte bleiben im selben Formular,
+auch wenn ihr Bereich eingeklappt ist. Ohne JavaScript steht das vollständige
+Formular zur Verfügung. Der Umbau legt keinen zusätzlichen Matrixpuffer an.
+
+`POST /save` liefert mit `X-FlightWall-Config: 1` eine JSON-Bestätigung mit
+`ok` und `restart`; alte Clients behalten ihre bisherigen Weiterleitungen.
+Der ADS-B-Test verwendet gespeicherte Quellen und ruft `applyWebSettings()`
+nicht mehr auf. Testergebnisse werden in einem Sandbox-Iframe angezeigt;
+Polling erfolgt im Elternfenster. Zugangsdaten werden nicht im Browserspeicher
+abgelegt. Nur der Bestätigungshinweis nach erfolgreichem Speichern nutzt
+`sessionStorage`.
+
+`tools/test_config_ui.py` kompiliert echte Assets und den Save-Handler und prüft
+JavaScript-Syntax; `tools/test_background_jobs.py` prüft den nicht speichernden
+ADS-B-Test. Der lokale Browsertest benötigt anonymisierte `/config`-HTML-Dateien
+für die drei Builds (`0-32.html`, `1-32.html`, `1-64.html`) und Profilmetadaten:
+
+```sh
+python3 tools/test_settings_profiles.py --fixtures /tmp/profile-fixtures
+python3 tools/test_config_ui_browser.py /tmp/config-form-fixtures --profile-fixtures /tmp/profile-fixtures --screenshots /tmp/config-preview
+```
+
+Der Browser-Helfer `tools/config_ui_browser.mjs` benötigt Node 22 und lokales
+Google Chrome. Er startet eine isolierte Browserinstanz, emuliert die tatsächlichen
+Viewport-Maße und verwendet ausschließlich lokale Testseiten mit simulierten
+Antworten. Die Tests schreiben nichts auf Controller.

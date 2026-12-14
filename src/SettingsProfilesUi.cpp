@@ -13,7 +13,7 @@ PsramBuffer settingsProfilesUi(bool english) {
  const char *en[]={"Load profile","Save as new profile","Overwrite profile","Rename","Delete"};
  for(size_t i=0;i<5;++i){html += "<button type='button' disabled id='settingsProfile";html += ids[i];html += "'>";html += english?en[i]:de[i];html += "</button>";}
  html += "</div></div><p class='muted'>";
- html += english?"Up to eight profiles for this controller. Includes display, radar, filters, brightness, quiet hours and current location. Network/MQTT settings, passwords, lookup data and the saved site list remain separate. Loading fills the form; Save settings activates it without a restart.":"Bis zu acht Profile für diesen Controller: Anzeige, Radar, Filter, Helligkeit, Nachtruhe und aktueller Standort. Netzwerk-/MQTT-Einstellungen, Passwörter, Lookups und die gespeicherte Standortliste bleiben separat. Laden füllt das Formular; „Einstellungen speichern“ aktiviert die Werte ohne Neustart.";
+ html += english?"Up to eight profiles for this controller. Includes display, radar, filters, brightness, quiet hours and current location. Network/MQTT settings, passwords, lookup data and the saved site list remain separate. Loading fills the form; Save changes activates it without a restart.":"Bis zu acht Profile für diesen Controller: Anzeige, Radar, Filter, Helligkeit, Nachtruhe und aktueller Standort. Netzwerk-/MQTT-Einstellungen, Passwörter, Lookups und die gespeicherte Standortliste bleiben separat. Laden füllt das Formular; „Änderungen speichern“ aktiviert die Werte ohne Neustart.";
  html += "</p><p id='settingsProfileHint' class='muted' role='status'></p></fieldset>";
  return html;
 }
@@ -27,7 +27,7 @@ let profiles=[],fields=[],busy=true;
 const buttons=[...panel.querySelectorAll('button')];
 const input=k=>form.elements.namedItem(k);
 function render(selected=0){
- choose.replaceChildren();profiles.forEach((p,i)=>choose.append(new Option(p.name,String(i))));
+ choose.replaceChildren();profiles.forEach((p,i)=>choose.append(new Option(p.name,String(i))));if(!profiles.length)choose.append(new Option(text('Noch keine Betriebsprofile','No operating profiles yet'),''));
  if(profiles.length){choose.value=String(Math.min(selected,profiles.length-1));name.value=profiles[Number(choose.value)].name}else name.value='';
  for(const b of buttons)b.disabled=busy||(!profiles.length&&b.id!=='settingsProfileNew')||(profiles.length>=8&&b.id==='settingsProfileNew');
  choose.disabled=busy||!profiles.length;
@@ -64,7 +64,7 @@ document.getElementById('settingsProfileLoad').addEventListener('click',()=>{
  for(const [k,v]of Object.entries(p.values)){const e=input(k);if(!e||e.type==='checkbox'&&typeof v!=='boolean'||e.tagName==='SELECT'&&![...e.options].some(o=>o.value===v)){hint.textContent=text('Dieses Profil passt nicht zum Formular.','This profile is incompatible with the form.');return}}
  for(const [k,v]of Object.entries(p.values)){const e=input(k);if(e.type==='checkbox')e.checked=v;else e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}
  // The site editor updates only the selected site on submit; its list survives.
- hint.textContent=text('Profil geladen. Mit „Einstellungen speichern“ aktivieren. Der aktive Standort wird dabei aktualisiert.','Profile loaded. Save settings to activate; this updates the active site.');
+ hint.textContent=text('Profil geladen. Mit „Änderungen speichern“ aktivieren. Der aktive Standort wird dabei aktualisiert.','Profile loaded. Save changes to activate; this updates the active site.');
 });
 request().then(result=>{if(result.storage_error){hint.textContent=text('Gespeicherte Profile konnten nicht gelesen werden. Bitte eine Konfigurationssicherung wiederherstellen.','Stored profiles could not be read. Please restore a configuration backup.');return}profiles=result.profiles;fields=result.fields;busy=false;render();hint.textContent=text('Bereit. Profile werden dauerhaft auf diesem Controller gespeichert.','Ready. Profiles are stored permanently on this controller.')}).catch(e=>{hint.textContent=e.message});
 })();

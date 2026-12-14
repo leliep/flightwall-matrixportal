@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.6.1-dual-target.105 – 2026-12-14
+
+- Konfiguration in sieben Bereiche gegliedert, mit Desktop-Seitennavigation und mobiler Bereichsauswahl
+- Übersicht mit Betriebsprofilen, durchgehend sichtbare Speicherleiste, Erkennung ungespeicherter Änderungen und Verwerfen mit Rückfrage
+- Unveränderte Feldnamen und Sicherungsformate; Bereiche verschieben vorhandene Eingabefelder statt sie zu duplizieren
+- Einheitliche Ruheanzeige über bestehende Optionen, geordnete Seitenliste mit Auf/Ab-Tasten, eingeklappte technische Optionen
+- Validierungsfehler öffnen den betroffenen Bereich; Speichern zeigt Fehler bei erhaltenen Eingaben und benennt notwendige WLAN-/OTA-Neustarts vorab
+- Verbindungstests inline mit isolierter Ergebnisanzeige; ADS-B-Test verwendet gespeicherte Quellen und speichert keine Formulareinstellungen mehr
+- Alle drei Varianten mit realen Formularen, Desktop und emulierter 390-Pixel-Handyansicht geprüft; kein zusätzlicher Bildpuffer oder NVS-Schemawechsel
+
 ## 3.6.1-dual-target.104 – 2026-12-12
 
 - Bis zu acht benannte Einstellungsprofile pro Controller: anlegen, laden, überschreiben, umbenennen und löschen

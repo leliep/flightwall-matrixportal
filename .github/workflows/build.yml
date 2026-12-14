@@ -31,6 +31,7 @@ jobs:
           python3 tools/test_builtin_lookup_integration.py
           python3 tools/test_decode_crash.py
           python3 tools/test_safe_network.py
+          python3 tools/test_config_ui.py
           python3 tools/test_cpa_page.py
           python3 tools/test_matrix_layout.py
           python3 tools/test_auto_orientation.py

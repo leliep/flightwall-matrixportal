@@ -32,7 +32,7 @@ function remember(){
  }
  model.profiles[model.active]=Object.fromEntries(Object.entries(fields).map(([k,input])=>[k,k==='name'?input.value:Number(input.value)]));sync();return true;
 }
-function pending(){hint.textContent=text('Änderungen werden erst mit „Einstellungen speichern“ aktiviert.','Changes take effect only after Save settings.')}
+function pending(){hint.textContent=text('Änderungen werden erst mit „Änderungen speichern“ aktiviert.','Changes take effect only after Save changes.')}
 async function nearby(){
  const serial=++request,lat=Number(fields.latitude.value),lon=Number(fields.longitude.value);
  airports=[];options();
@@ -60,7 +60,7 @@ document.getElementById('siteProfileDelete').addEventListener('click',()=>{
  if(!confirm(text('Diesen Standort aus der Liste entfernen?','Remove this site from the list?')))return;
  model.profiles.splice(model.active,1);model.active=Math.min(model.active,model.profiles.length-1);fill();pending();nearby();
 });
-form.addEventListener('submit',e=>{if(!remember())e.preventDefault()});
+form.addEventListener('submit',e=>{if(e.submitter?.hasAttribute('formaction'))return;if(!remember())e.preventDefault()});
 for(const input of [fields.latitude,fields.longitude])input.addEventListener('change',nearby);
 options();
 })();

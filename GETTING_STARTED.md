@@ -1,7 +1,7 @@
 # FlightWall – Getting Started
 
 Diese Anleitung beschreibt die grundlegende Einrichtung von FlightWall in der
-Firmwareversion `3.6.1-dual-target.104` (Stand: 12. Dezember 2026). Sie führt
+Firmwareversion `3.6.1-dual-target.105` (Stand: 14. Dezember 2026). Sie führt
 vom Hardwareaufbau bis zur ersten Flugzeuganzeige und erklärt auch die
 optionalen Komponenten.
 
@@ -213,11 +213,25 @@ folgenden Bereiche in dieser Reihenfolge geprüft werden.
 Deutsch oder Englisch auswählen. Die Einstellung gilt für Matrix,
 Konfigurationsseite, Status, Diagnose und Web-Display.
 
+### Konfiguration bedienen
+
+Ab `.105` hat `/config` eine Bereichsnavigation: am Desktop links, auf dem
+Telefon als Auswahl oben. Standort, Anzeige, Datenquellen, Wetter und Netzwerk
+sind getrennt. Eingaben bleiben beim Wechsel erhalten. **Änderungen speichern**
+in der unteren Leiste aktiviert sie, **Verwerfen** lädt nach Rückfrage die
+zuletzt gespeicherten Werte neu. Fehler öffnen den betroffenen Bereich.
+
+Unter **Anzeige & Radar** sind Flugzeugseiten und Ruheanzeige getrennt.
+**Tests & Wartung** enthält Verbindungstests und Sicherungen. Tests speichern
+keine Einstellungen; ADS-B prüft die bereits gespeicherten Quellen. Routen-
+und MQTT-Tests können die Formularwerte verwenden. Netzwerk-/OTA-Änderungen
+werden vor dem nötigen Neustart ausdrücklich angekündigt.
+
 ### Einstellungsprofile
 
 Unter `/config` können bis zu acht benannte Einstellungsprofile angelegt werden.
 **Als neues Profil speichern** sichert die aktuellen Formularwerte. Ein Profil
-im Pulldown auswählen, **Profil laden** und danach **Einstellungen speichern**
+im Pulldown auswählen, **Profil laden** und danach **Änderungen speichern**
 aktiviert die geladenen Werte ohne Neustart. Überschreiben, Umbenennen und Löschen
 speichern die Profilliste unmittelbar. Profile gehören zur Konfigurationssicherung.
 
@@ -235,7 +249,7 @@ Flughafen-Vorlagen aus den vorhandenen Lookups werden im Umkreis von **150 km**
 angeboten. Sie sind Ausgangspunkte, kein vollständiges Flugplatzverzeichnis;
 Höhe und Blickrichtung für den tatsächlichen Aufstellort prüfen.
 **Änderungen übernehmen** aktualisiert das Profil im Formular, erst
-**Einstellungen speichern** speichert und aktiviert die Auswahl. Jeder
+**Änderungen speichern** speichert und aktiviert die Auswahl. Jeder
 Controller behält seine eigenen Standorte. Die Bezeichnung erscheint auch im
 Webdisplay sowie in den Titeln von Status und Konfiguration.
 

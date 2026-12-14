@@ -5,6 +5,7 @@
 #include "ManualAircraftSelection.hpp"
 #include "SiteProfiles.hpp"
 #include "SettingsProfiles.hpp"
+#include "ConfigUi.hpp"
 #include "NumericForm.hpp"
 #include "WifiScan.hpp"
 // Version generated: 2026-10-03 12:17:49 CEST (Europe/Berlin)
@@ -97,8 +98,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.104";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-12 operating settings profiles";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.105";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-14 organized configuration interface";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -5601,6 +5602,7 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += F("label{display:block;margin:12px 0}input[type=number],input[type=text],input[type=password],input[type=url],input[type=time],select,textarea{width:100%;box-sizing:border-box;padding:9px;min-height:42px}input[type=checkbox]{width:auto;min-height:auto}.fieldGrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px 14px;align-items:end;margin:10px 0}.fieldGrid>label{grid-column:span 6;margin:0;min-width:0}.fieldGrid>.third{grid-column:span 4}.fieldGrid>.quarter{grid-column:span 3}.fieldGrid>.twoThird{grid-column:span 8}.fieldGrid>.threeQuarter{grid-column:span 9}.fieldGrid>.fieldWide{grid-column:1/-1}.fieldGrid .check{align-self:center;padding:9px 0}.buttonRow{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.pageSettings{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,180px);gap:8px 14px;align-items:end;margin:10px 0}.pageSettings label{margin:0}.orderGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 14px}.orderGrid label{margin:0}");
   html += F("button{background:#00bcd4;color:#001018;border:0;border-radius:8px;padding:12px 18px;font-weight:bold}.danger{background:#ff8597;color:#24050b}.smallButton{padding:7px 10px;font-size:.82rem}.inlineForm{display:inline;margin:0 4px 0 0}.networkSummary{background:#172533;border:1px solid #31546b;border-radius:10px;padding:11px 13px;margin:0 0 13px;overflow-wrap:anywhere}.networkSummary a{color:#7ee7f0;font-weight:700}.tableScroll{overflow-x:auto}.cacheTable{width:100%;border-collapse:collapse}.cacheTable th,.cacheTable td{text-align:left;padding:8px 6px;border-bottom:1px solid #343d50;vertical-align:top}.cacheTable th{color:#aab;font-size:.8rem}.cacheActions{white-space:nowrap}");
   html += F(".status{display:grid;grid-template-columns:minmax(145px,42%) minmax(0,1fr);gap:7px 14px}.status span{color:#aab}.status b{overflow-wrap:anywhere}.statusNote{grid-column:1/-1;margin:2px 0 5px;line-height:1.35}.statusCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.statusCard{background:#171c26;border:1px solid #343d50;border-radius:12px;padding:14px}.statusCard h3{margin:0 0 12px;font-size:1rem;color:#7ee7f0}.healthbar{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 14px}.pill{border-radius:999px;padding:7px 11px;font-size:.86rem;font-weight:700}.ok{background:#153b2b;color:#74e3aa}.warn{background:#493c16;color:#ffd166}.bad{background:#4a1f29;color:#ff8597}.off{background:#303541;color:#abb3c3}.wide{grid-column:1/-1}details summary{cursor:pointer;font-weight:700;color:#7ee7f0}details .status{margin-top:12px}.nav{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 18px}.nav a{color:#cbd5e1;text-decoration:none;background:#171c26;border:1px solid #343d50;border-radius:9px;padding:9px 12px;font-weight:700}.nav a.active{color:#06141b;background:#7ee7f0;border-color:#7ee7f0}@media(max-width:650px){body{padding:12px}.fieldGrid>label,.fieldGrid>.third,.fieldGrid>.quarter,.fieldGrid>.twoThird,.fieldGrid>.threeQuarter{grid-column:span 6}.fieldGrid>.fieldWide{grid-column:1/-1}.statusCards{grid-template-columns:1fr}.wide{grid-column:auto}.status{grid-template-columns:1fr}.status b{margin-bottom:7px}}@media(max-width:430px){.fieldGrid>label,.fieldGrid>.third,.fieldGrid>.quarter,.fieldGrid>.twoThird,.fieldGrid>.threeQuarter{grid-column:1/-1}.pageSettings{grid-template-columns:minmax(0,1fr) 112px;gap:8px}.pageSettings label{font-size:.92rem}fieldset{padding:11px}.nav{display:grid;grid-template-columns:1fr 1fr}.nav a{text-align:center;padding:10px 6px}}.muted{color:#aab}</style></head><body>");
+  if(configurationPage) html += configUiStyle();
   html += F("<h1>");
   html += DEVICE_NAME;
   html += ' ';
@@ -6572,7 +6574,7 @@ wifiScanResults.addEventListener('change',()=>{
 #if FLIGHTWALL_HAS_MATRIX
   html += F("<p class='muted'>UP/DOWN: manuell; beide Tasten: Automatik.</p>");
 #endif
-  if (configurationPage) { html += siteProfilesEditorScript(); html += settingsProfilesEditorScript(); }
+  if (configurationPage) { html += siteProfilesEditorScript(); html += settingsProfilesEditorScript(); html += configUiScript(); }
   html += F("</body></html>");
   translateWebPageToEnglish(html);
   // Insert all user values in one pass; names resembling placeholders stay literal.
@@ -7014,6 +7016,12 @@ void handleWebSave() {
         "</a></p></body></html>");
     return;
   }
+  if(webServer.header("X-FlightWall-Config")=="1") {
+    webServer.sendHeader("Cache-Control","no-store");
+    webServer.send(200,"application/json",String("{\"ok\":true,\"restart\":")+
+        ((wifiSettingsChanged||otaSettingsChanged)?"true}":"false}"));
+    return;
+  }
   if (wifiSettingsChanged || otaSettingsChanged) {
     webServer.send(200, "text/html; charset=utf-8",
         String("<!doctype html><html lang='") + (uiEnglish ? "en" : "de") +
@@ -7153,20 +7161,8 @@ void handleRouteCacheClear() {
 
 
 void handleAdsbTest() {
+  // Test saved sources only; never apply unrelated draft form settings.
   if (!prepareManualNetworkJob(ManualJobKind::Adsb)) return;
-  if (!applyWebSettings()) { manualNetworkJob.queued = false; manualNetworkJob.done = true; return; }
-  if (manualRebootAt) {
-    // Wi-Fi/OTA credential edits require a restart. Do not leave an orphaned
-    // test polling an ID that disappears during that already scheduled reset.
-    manualNetworkJob.queued = false;
-    manualNetworkJob.done = true;
-    manualNetworkJob.page = "<!doctype html><html><meta name='viewport' content='width=device-width'><meta http-equiv='refresh' content='6;url=/config'><body><p>";
-    manualNetworkJob.page += uiText("Einstellungen gespeichert. Nach dem Neustart den Verbindungstest erneut starten.",
-                                   "Settings saved. Run the connection test again after restart.");
-    manualNetworkJob.page += "</p><a href='/config'>";
-    manualNetworkJob.page += uiText("Konfiguration", "Configuration");
-    manualNetworkJob.page += "</a></body></html>";
-  }
   redirectToManualNetworkJob();
 }
 
@@ -8981,8 +8977,8 @@ void mqttTask(void *) {
 void startWebServer() {
   if (webServerStarted) return;
   if (!webServerConfigured) {
-    const char* lookupHeaders[] = {"X-FlightWall-Lookup", "X-FlightWall-Profiles"};
-    webServer.collectHeaders(lookupHeaders, 2);
+    const char* lookupHeaders[] = {"X-FlightWall-Lookup", "X-FlightWall-Profiles", "X-FlightWall-Config"};
+    webServer.collectHeaders(lookupHeaders, 3);
     webServer.on("/lookups", HTTP_GET, handleLookupPage);
     webServer.on("/lookups/upload", HTTP_POST, finishLookupUpload, handleLookupUpload);
     webServer.on("/lookups/initialize", HTTP_POST, handleLookupInitialize);

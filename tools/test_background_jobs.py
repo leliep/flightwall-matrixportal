@@ -32,7 +32,7 @@ uint32_t applicationRevision=9,operationRevision=0;
 void noteWebMutation(){++applicationRevision;}
 String networkLastError;
 uint32_t manualRebootAt=0;bool requireRestart=false;
-bool applyWebSettings(){if(requireRestart)manualRebootAt=500;return true;}
+int applyCalls=0;bool applyWebSettings(){++applyCalls;if(requireRestart)manualRebootAt=500;return true;}
 int adsbCalls=0;
 bool fetchLocalFlight(){++adsbCalls;return true;}
 struct Server {
@@ -86,9 +86,10 @@ int main(){
  runManualNetworkJob();assert(adsbCalls==1);handleManualNetworkJobResult();assert(webServer.status==200);
  manualNetworkJob.id=UINT32_MAX;assert(prepareManualNetworkJob(ManualJobKind::Adsb));assert(manualNetworkJob.id==1);
  manualNetworkJob={};requireRestart=true;handleAdsbTest();
- assert(manualNetworkJob.done && !manualNetworkJob.queued && manualRebootAt==500);
+ assert(!manualNetworkJob.done && manualNetworkJob.queued && manualRebootAt==0 && applyCalls==0);
+ runManualNetworkJob();
  webServer.id=String(manualNetworkJob.id);handleManualNetworkJobResult();
- assert(webServer.status==200 && webServer.body.find("after restart")!=std::string::npos);
+ assert(webServer.status==200 && applyCalls==0);
  manualNetworkJob={};manualRebootAt=0;requireRestart=false;
  assert(prepareManualNetworkJob(ManualJobKind::Route));collectOnly=true;
  auto before=adsbCalls;networkCycle(1000);
