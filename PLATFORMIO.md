@@ -1,6 +1,6 @@
 # PlatformIO und VS Code
 
-Stand: **Firmware `3.6.1-dual-target.107` · 14. Dezember 2026**.
+Stand: **Firmware `3.6.1-dual-target.108` · 14. Dezember 2026**.
 Für Hardwareaufbau und erste Einrichtung siehe [Getting Started](GETTING_STARTED.md),
 für alle Optionen die [README](README.md#liste-der-konfigurationsoptionen).
 
@@ -333,3 +333,15 @@ WLAN-Eingaben und verweigerte History-Zugriffe auf allen drei Formularvarianten
 in Desktop- und Handyansicht. Die Speicheranfrage und die Neustart-Rückfrage
 werden dabei tatsächlich durch den Anwendungscode ausgelöst; die Antwort
 wird isoliert simuliert.
+
+
+### Eigene Bestätigungen ab .108
+
+Die Konfigurationsseite verwendet `flightwallConfirm()` mit sichtbaren
+HTML-Schaltflächen für OK und Abbruch. Sie hängt damit nicht vom nativen
+`window.confirm()` ab, das ein Captive-WLAN-Browser unterdrücken kann.
+Dies gilt auch für Verwerfen, Standort-/Betriebsprofilaktionen und Restore.
+Die Dialoge führen den Fokus, unterstützen Escape/Tab und erlauben jeweils
+nur eine ausstehende Bestätigung. Sie speichern erst nach ausdrücklichem OK.
+Der Setup-Browsertest sperrt native Bestätigungen vollständig und betätigt
+die tatsächlichen HTML-Schaltflächen einschließlich Abbruch und Wiederholen.

@@ -6,6 +6,7 @@ const char *siteProfilesEditorScript() {
 const hidden=document.getElementById('siteProfilesData');if(!hidden)return;
 const form=hidden.form,choose=document.getElementById('siteProfileChoice'),hint=document.getElementById('siteProfileHint'),group=document.getElementById('siteProfileFields');
 const english=document.documentElement.lang==='en',text=(de,en)=>english?en:de;
+const confirmChange=message=>window.flightwallConfirm?window.flightwallConfirm(message):Promise.resolve(confirm(message));
 let model=JSON.parse(hidden.value),airports=JSON.parse(document.getElementById('siteAirportsData').value),request=0;
 const fields={name:form.elements.namedItem('siteName'),latitude:form.elements.namedItem('siteLat'),longitude:form.elements.namedItem('siteLon'),elevation_m:form.elements.namedItem('observerElevation'),view_heading:form.elements.namedItem('viewHeading')};
 // Keep the existing elevation input, but show all profile fields together.
@@ -55,9 +56,9 @@ document.getElementById('siteProfileNew').addEventListener('click',()=>{
  model.profiles.push({...model.profiles[model.active],name:''});model.active=model.profiles.length-1;fill();fields.name.focus();pending();
 });
 document.getElementById('siteProfileApply').addEventListener('click',()=>{if(remember()){options();pending();nearby()}});
-document.getElementById('siteProfileDelete').addEventListener('click',()=>{
+document.getElementById('siteProfileDelete').addEventListener('click',async()=>{
  if(model.profiles.length===1){hint.textContent=text('Mindestens ein Standort muss erhalten bleiben.','At least one site must remain.');return}
- if(!confirm(text('Diesen Standort aus der Liste entfernen?','Remove this site from the list?')))return;
+ if(!await confirmChange(text('Diesen Standort aus der Liste entfernen?','Remove this site from the list?')))return;
  model.profiles.splice(model.active,1);model.active=Math.min(model.active,model.profiles.length-1);fill();pending();nearby();
 });
 form.addEventListener('submit',e=>{if(e.submitter?.hasAttribute('formaction'))return;if(!remember())e.preventDefault()});

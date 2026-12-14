@@ -97,3 +97,19 @@ GAM wurde inzwischen mit dem vorhandenen Generator in die Lookup-Quelle und
 C++-Tabelle integriert; siehe [Quellenprüfung](../data/lookup_review.2026-12-14-GAM.json).
 Der offene militärische Rufzeichenpräfix GRI wird weiterhin nicht pauschal
 einer zivilen Airline zugewiesen.
+
+
+## Nachtrag .108: Bestätigung im Captive-WLAN-Fenster
+
+Der Gerätevergleich bestätigte anschließend: Manuelle Eingabe und Speichern
+funktionieren in normalem Safari mit `.106`, im Captive-WLAN-Fenster blieben
+die Einstellungen dagegen nicht dauerhaft erhalten. Unterdrückte native
+Bestätigungen sind dabei ein möglicher Abbruchpunkt vor dem POST.
+Die Konfigurationsseite verwendet deshalb eigene HTML-Bestätigungen für
+Neustart, Verwerfen, Standort-/Betriebsprofilaktionen und Restore.
+
+Die Regression sperrt `window.confirm()` vollständig und prüft tatsächliche
+DOM-Klicks, Escape, Fokusführung, Abbruch, parallele Anfragen und Wiederholung.
+Normales Speichern, Fehler und Neuladen bleiben separat mit der tatsächlichen
+C++-Speicherlogik geprüft. Eine Bestätigung auf einem realen Captive-Gerät
+wird durch diese simulierte Browsereinschränkung nicht ersetzt.

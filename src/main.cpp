@@ -98,8 +98,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.107";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-14 captive setup and autofill saves";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.108";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-14 captive-safe configuration confirmations";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -5920,7 +5920,7 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += F("'></label></div></fieldset>");
 #endif
     html += "<fieldset><legend>Lookup</legend><a href='/lookups'>" + String(uiText("Lookup-Ergänzungen verwalten", "Manage lookup extensions")) + "</a></fieldset>";
-    html += F("<fieldset><legend>Konfiguration sichern</legend><p class='muted'>Die Sicherungsdatei enthält auch WLAN-, MQTT- und OTA-Passwörter. Bewahre sie geschützt auf.</p><div class='buttonRow'><a class='button' href='/configuration.json' download>Konfiguration herunterladen</a><input id='configRestoreFile' type='file' accept='application/json,.json'><button type='button' onclick='restoreConfiguration()'>Sicherung wiederherstellen</button></div><p id='configRestoreResult' class='muted'></p></fieldset><button type='submit'>Einstellungen speichern</button></form><script>async function restoreConfiguration(){const f=document.getElementById('configRestoreFile').files[0],o=document.getElementById('configRestoreResult');if(!f){o.textContent='Bitte zuerst eine JSON-Datei auswählen.';return}if(!confirm('Gesamte Konfiguration ersetzen und Controller neu starten?'))return;o.textContent='Wiederherstellung läuft…';try{const r=await fetch('/configuration/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:await f.text()});o.textContent=await r.text();if(r.ok)setTimeout(()=>location.href='/status',5000)}catch(e){o.textContent='Wiederherstellung fehlgeschlagen.'}}</script>");
+    html += F("<fieldset><legend>Konfiguration sichern</legend><p class='muted'>Die Sicherungsdatei enthält auch WLAN-, MQTT- und OTA-Passwörter. Bewahre sie geschützt auf.</p><div class='buttonRow'><a class='button' href='/configuration.json' download>Konfiguration herunterladen</a><input id='configRestoreFile' type='file' accept='application/json,.json'><button type='button' onclick='restoreConfiguration()'>Sicherung wiederherstellen</button></div><p id='configRestoreResult' class='muted'></p></fieldset><button type='submit'>Einstellungen speichern</button></form><script>async function restoreConfiguration(){const f=document.getElementById('configRestoreFile').files[0],o=document.getElementById('configRestoreResult');if(!f){o.textContent='Bitte zuerst eine JSON-Datei auswählen.';return}if(!await(window.flightwallConfirm?window.flightwallConfirm('Gesamte Konfiguration ersetzen und Controller neu starten?'):Promise.resolve(confirm('Gesamte Konfiguration ersetzen und Controller neu starten?'))))return;o.textContent='Wiederherstellung läuft…';try{const r=await fetch('/configuration/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:await f.text()});o.textContent=await r.text();if(r.ok)setTimeout(()=>location.href='/status',5000)}catch(e){o.textContent='Wiederherstellung fehlgeschlagen.'}}</script>");
   } else {
     html += F("<fieldset><legend>Status <small class='muted' id='statusRefresh'>wird automatisch aktualisiert</small></legend><div id='statusData'><div class='healthbar'>");
   html += statusError.length() ? F("<span class='pill warn'>● System eingeschränkt</span>") : F("<span class='pill ok'>● System OK</span>");

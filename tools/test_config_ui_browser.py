@@ -12,6 +12,7 @@ profiles=re.search(r'R"HTML\((.*?)\)HTML"',(root/'src/SettingsProfilesUi.cpp').r
 checks=r'''<script>
 (async()=>{try{
  const by=id=>document.getElementById(id),form=document.querySelector('form[action="/save"]'),field=k=>form.elements.namedItem(k),wait=()=>new Promise(r=>setTimeout(r,30)),assert=(ok,m)=>{if(!ok)throw Error(m)};
+ const realConfirm=window.flightwallConfirm;window.flightwallConfirm=message=>{const pending=realConfirm(message);setTimeout(()=>{const dialog=by('configConfirm');if(dialog&&!dialog.hidden)by(window.confirm(message)?'configConfirmAccept':'configConfirmCancel').click()},0);return pending};
  await wait();assert(document.body.classList.contains('configEnhanced'),'UI initialization failed');assert(!document.querySelector('.configFallback'),'fallback used: '+window.uiError);
  assert(document.querySelectorAll('.configPanel').length===7,'seven panels missing');assert(!by('config-overview').hidden&&by('config-location').hidden,'initial section');assert(!by('configSave').disabled&&by('configDiscard').disabled,'initial save/dirty state');
  const counts={};for(const e of [...form.elements])if(e.name)counts[e.name]=(counts[e.name]||0)+1;
@@ -57,7 +58,7 @@ checks=r'''<script>
  await restoreConfiguration();assert(by('configRestoreResult').textContent==='Restore rejected','restore HTTP failure');
  const timeout=window.setTimeout;window.setTimeout=(fn,ms,...args)=>ms===5000?(window.restoreScheduled=true,0):timeout(fn,ms,...args);window.restoreSuccess=true;await restoreConfiguration();window.setTimeout=timeout;assert(by('configRestoreResult').textContent==='Restore accepted'&&window.restoreScheduled,'restore success/redirect');
  // Discard cancellation and restart cancellation retain the draft.
- window.confirm=()=>false;by('configDiscard').click();assert(field('radius').value==='35','discard cancel lost draft');window.confirm=()=>true;
+ window.confirm=()=>false;by('configDiscard').click();await wait();assert(field('radius').value==='35','discard cancel lost draft');window.confirm=()=>true;
  // Native validation reveals the section containing an invalid hidden control.
  field('radius').value='0';go('overview');form.requestSubmit(by('configSave'));await wait();assert(!by('config-location').hidden&&field('radius').getAttribute('aria-invalid')==='true','invalid hidden section not revealed');assert(!window.requests.some(r=>r.path==='/save'),'invalid form submitted');
  field('radius').value='35';field('radius').dispatchEvent(new Event('input',{bubbles:true}));
@@ -121,6 +122,6 @@ window.fetch=async(path,opt={})=>{
  for width,height in [(1440,1100),(390,1000)]:
   with tempfile.TemporaryDirectory(prefix='flightwall-config-test-')as tmp:
    path=Path(tmp)/'test.html';path.write_text(page.replace('</body>',checks+'</body>'))
-   result=json.loads(subprocess.check_output(['node',str(root/'tools/config_ui_browser.mjs'),'--chrome',a.chrome,'--url',path.as_uri(),'--width',str(width),'--height',str(height)],text=True,timeout=45))
+   result=json.loads(subprocess.check_output(['node',str(root/'tools/config_ui_browser.mjs'),'--chrome',a.chrome,'--url',path.as_uri()+'#overview','--width',str(width),'--height',str(height)],text=True,timeout=45))
    assert result['width']==width and result['result'].startswith('PASS'),(key,width,result)
    print(key,width,result['result'],flush=True)

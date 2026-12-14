@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.6.1-dual-target.108 – 2026-12-14
+
+- Bestätigungen der Konfigurationsseite als eigene HTML-Dialoge statt nativer Browser-`confirm()`-Fenster, die in Captive-WLAN-Anmeldefenstern unterdrückt werden können
+- WLAN-/OTA-Neustart, Verwerfen, Standort-/Betriebsprofilaktionen und Wiederherstellung verwenden dieselbe explizite OK-/Abbruch-Bestätigung
+- Fokusführung, Escape/Tab-Bedienung, sichere Textausgabe und Schutz gegen parallele Bestätigungen
+- Setup-Browserregression mit vollständig gesperrtem nativem `confirm()`, tatsächlichen DOM-Klicks und erhaltenen Eingaben nach Abbruch
+
 ## 3.6.1-dual-target.107 – 2026-12-14
 
 - Speichern bleibt auch ohne erkanntes Änderungsereignis möglich, insbesondere bei automatisch ausgefüllten WLAN-Daten im Einrichtungsmodus

@@ -1,7 +1,7 @@
 # FlightWall – Getting Started
 
 Diese Anleitung beschreibt die grundlegende Einrichtung von FlightWall in der
-Firmwareversion `3.6.1-dual-target.107` (Stand: 14. Dezember 2026). Sie führt
+Firmwareversion `3.6.1-dual-target.108` (Stand: 14. Dezember 2026). Sie führt
 vom Hardwareaufbau bis zur ersten Flugzeuganzeige und erklärt auch die
 optionalen Komponenten.
 
@@ -222,6 +222,8 @@ in der unteren Leiste aktiviert sie, **Verwerfen** lädt nach Rückfrage die
 zuletzt gespeicherten Werte neu. Fehler öffnen den betroffenen Bereich.
 Ab `.107` bleibt Speichern auch ohne erkanntes Änderungsereignis möglich,
 etwa bei automatisch ausgefüllten WLAN-Daten im Einrichtungsmodus.
+Ab `.108` erscheinen notwendige Rückfragen direkt innerhalb der Webseite
+mit **OK** und **Abbruch**, auch im Captive-WLAN-Anmeldefenster.
 Ab `.106` bleibt die Ruheauswahl auch bei der nativen Browser-Ereignisfolge
 korrekt erhalten. Ungültige WLAN-/OTA-Zugangsdaten und nicht unterstützte
 Dienstadressformate weisen den Speicherversuch vor jeder Übernahme zurück.

@@ -15,6 +15,7 @@ profiles=re.search(r'R"HTML\((.*?)\)HTML"',(root/'src/SettingsProfilesUi.cpp').r
 checks=r'''<script>
 (async()=>{try{
  const by=id=>document.getElementById(id),form=document.querySelector('form[action="/save"]'),f=n=>form.elements.namedItem(n),assert=(v,m)=>{if(!v)throw Error(m)},set=(n,v)=>{if(!f(n))return;f(n).value=v;f(n).dispatchEvent(new Event('input',{bubbles:true}));f(n).dispatchEvent(new Event('change',{bubbles:true}))};
+ const realConfirm=window.flightwallConfirm;window.flightwallConfirm=message=>{const pending=realConfirm(message);setTimeout(()=>document.getElementById('configConfirmAccept').click(),0);return pending};
  await new Promise(r=>setTimeout(r,40));assert(document.body.classList.contains('configEnhanced'),'initialization');
  const modes=by('configIdleChoice')?['empty','weather','radar','rain','christmas']:['headless'];
  let step=Number(sessionStorage.getItem('step')||0);

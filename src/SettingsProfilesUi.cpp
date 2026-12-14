@@ -23,6 +23,7 @@ const char *settingsProfilesEditorScript() {
 const panel=document.getElementById('settingsProfilesPanel');if(!panel)return;
 const form=panel.closest('form'),choose=document.getElementById('settingsProfileChoice'),name=document.getElementById('settingsProfileName'),hint=document.getElementById('settingsProfileHint');
 const en=document.documentElement.lang==='en',text=(de,enText)=>en?enText:de;
+const confirmChange=message=>window.flightwallConfirm?window.flightwallConfirm(message):Promise.resolve(confirm(message));
 let profiles=[],fields=[],busy=true;
 const buttons=[...panel.querySelectorAll('button')];
 const input=k=>form.elements.namedItem(k);
@@ -49,7 +50,7 @@ function capture(){
 async function change(action){
  if(busy)return;
  const selected=Number(choose.value)||0,draftName=name.value;
- if(['delete','overwrite'].includes(action)&&!confirm(text('Profil „','Profile “')+(profiles[selected]?.name||'')+text('“ wirklich '+(action==='delete'?'löschen':'überschreiben')+'?','”: '+action+'?')))return;
+ if(['delete','overwrite'].includes(action)&&!await confirmChange(text('Profil „','Profile “')+(profiles[selected]?.name||'')+text('“ wirklich '+(action==='delete'?'löschen':'überschreiben')+'?','”: '+action+'?')))return;
  try{
  const payload={action,index:selected,name:name.value.trim()};if(action==='new'||action==='overwrite')payload.values=capture();
  busy=true;render(selected);const result=await request(payload);profiles=result.profiles;

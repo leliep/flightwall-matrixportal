@@ -21,6 +21,7 @@ body.configEnhanced{max-width:1440px;padding-bottom:110px;background:#0b111a;col
 .configSummary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:24px}.configSummary article{background:#111c29;border:1px solid #263749;border-radius:12px;padding:18px}.configSummary small{display:block;color:#9dafc0;margin-bottom:7px}.configSummary strong{font-size:1.12rem;overflow-wrap:anywhere;display:block}.configQuick{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:24px}
 .configPageList{list-style:none;padding:0;margin:0;display:grid;gap:10px}.configPageList li{display:grid;grid-template-columns:minmax(0,1fr) 140px auto;align-items:center;gap:18px;background:#0d1722;border:1px solid #2b3c50;border-radius:10px;padding:12px 16px}.configPageList label{margin:0}.configPageList .pageMoves{display:flex;gap:6px}.configPageList button{padding:8px 13px}.configTestFrame{display:block;border:1px solid #40536a;border-radius:10px;background:white;width:100%;height:430px;box-sizing:border-box}.configTestResult{margin:14px 0}.configTestResult p{white-space:pre-line}
 .configEnhanced [hidden]{display:none!important}.configFallback{padding:14px;border:1px solid #ffbc64;color:#ffd9a1}
+.configConfirmOverlay{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:20px;background:#000b}.configConfirmOverlay[hidden]{display:none}.configConfirmCard{background:#111c29;color:#e5edf6;border:1px solid #526a82;border-radius:14px;padding:24px;width:min(460px,100%);box-sizing:border-box;max-height:80vh;overflow:auto;box-shadow:0 12px 60px #0009}.configConfirmCard h2{margin:0 0 16px;font-size:1.3rem}.configConfirmCard p{white-space:pre-line;overflow-wrap:anywhere;line-height:1.6}.configConfirmActions{display:flex;justify-content:flex-end;gap:12px;margin-top:24px}.configConfirmActions button{min-width:88px}
 @media(max-width:850px){.configLayout{grid-template-columns:1fr;gap:18px}.configNavigation{display:none}.configMobileLabel{display:block!important;margin:0 0 20px}.configSummary{grid-template-columns:1fr 1fr}.configEnhanced fieldset{padding:18px}}
 @media(max-width:520px){.configSummary{grid-template-columns:1fr}.configSaveBar{padding:10px 12px;gap:8px;align-items:center}.configSaveBar p{font-size:.8rem;max-width:35vw}.configSaveBar button{padding:10px;font-size:.85rem}.configPageList li{grid-template-columns:minmax(0,1fr) 95px;gap:10px}.configPageList .pageMoves{grid-column:1/-1;justify-content:flex-end}.configEnhanced fieldset{padding:14px}.configLayout{margin-top:16px}}
 </style>)HTML";
@@ -33,6 +34,26 @@ const form=document.querySelector('form[action="/save"]');if(!form)return;
 const en=document.documentElement.lang==='en',t=(de,english)=>en?english:de;
 const by=id=>document.getElementById(id),control=n=>form.elements.namedItem(n);
 const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
+// Captive WLAN browsers can suppress native confirm() dialogs. Use DOM buttons.
+let confirmation=null,confirmOverlay,confirmCard,confirmText,confirmCancel,confirmAccept;
+function finishConfirmation(accepted){
+ if(!confirmation)return;const pending=confirmation;confirmation=null;confirmOverlay.hidden=true;
+ if(pending.focus?.isConnected)pending.focus.focus({preventScroll:true});pending.resolve(accepted);
+}
+window.flightwallConfirm=message=>{
+ if(confirmation)return Promise.resolve(false);
+ if(!confirmOverlay){
+  confirmOverlay=make('div','configConfirmOverlay');confirmOverlay.id='configConfirm';confirmOverlay.hidden=true;
+  confirmCard=make('section','configConfirmCard');confirmCard.setAttribute('role','dialog');confirmCard.setAttribute('aria-modal','true');confirmCard.setAttribute('aria-labelledby','configConfirmTitle');confirmCard.setAttribute('aria-describedby','configConfirmText');
+  const title=make('h2','',t('Bitte bestätigen','Please confirm'));title.id='configConfirmTitle';confirmText=make('p');confirmText.id='configConfirmText';
+  const actions=make('div','configConfirmActions');confirmCancel=make('button','secondary',t('Abbruch','Cancel'));confirmCancel.type='button';confirmCancel.id='configConfirmCancel';confirmAccept=make('button','','OK');confirmAccept.type='button';confirmAccept.id='configConfirmAccept';
+  confirmCancel.addEventListener('click',()=>finishConfirmation(false));confirmAccept.addEventListener('click',()=>finishConfirmation(true));actions.append(confirmCancel,confirmAccept);confirmCard.append(title,confirmText,actions);confirmOverlay.append(confirmCard);document.body.append(confirmOverlay);
+  confirmOverlay.addEventListener('click',e=>{if(e.target===confirmOverlay)finishConfirmation(false)});
+  document.addEventListener('keydown',e=>{if(!confirmation)return;if(e.key==='Escape'){e.preventDefault();finishConfirmation(false)}else if(e.key==='Tab'){e.preventDefault();(document.activeElement===confirmCancel?confirmAccept:confirmCancel).focus()}},true);
+  document.addEventListener('focusin',e=>{if(confirmation&&!confirmCard.contains(e.target))confirmCancel.focus()});
+ }
+ return new Promise(resolve=>{confirmation={resolve,focus:document.activeElement};confirmText.textContent=String(message);confirmOverlay.hidden=false;confirmCancel.focus()});
+};
 const originalFields=[...form.querySelectorAll('fieldset')],originalControls=[...form.elements];
 const originalField=n=>originalControls.find(e=>e.name===n)?.closest('fieldset');
 // HTML defaults reflect the server, unlike current values restored by autofill.
@@ -158,7 +179,7 @@ form.addEventListener('focusin',()=>setTimeout(refresh,0));window.addEventListen
 form.addEventListener('invalid',e=>{reveal(e.target);e.target.setAttribute('aria-invalid','true');message(t('Bitte das markierte Feld prüfen.','Please check the highlighted field.'),true)},true);
 form.addEventListener('input',e=>e.target.removeAttribute('aria-invalid'));
 window.addEventListener('beforeunload',e=>{if(ready&&!saving&&dirty()){e.preventDefault();e.returnValue=''}});
-discard.addEventListener('click',()=>{if(!confirm(t('Ungespeicherte Einstellungen verwerfen? Bereits gespeicherte Betriebsprofile bleiben erhalten.','Discard unsaved settings? Already saved operating profiles are retained.')))return;saving=true;location.reload()});
+discard.addEventListener('click',async()=>{if(!await window.flightwallConfirm(t('Ungespeicherte Einstellungen verwerfen? Bereits gespeicherte Betriebsprofile bleiben erhalten.','Discard unsaved settings? Already saved operating profiles are retained.')))return;saving=true;location.reload()});
 async function test(path){
  if(testing)return;testing=true;allTestButtons.forEach(b=>b.disabled=true);testResult.replaceChildren(make('p','',t('Test läuft … Die Einstellungen werden nicht gespeichert.','Test running … Settings will not be saved.')));
  try{let r=await fetch(path,{method:'POST',body:new URLSearchParams(new FormData(form))});let body=await r.text();const resultUrl=r.url;
@@ -177,7 +198,7 @@ form.addEventListener('submit',async e=>{
  const changedNetwork=[];const old=new Map(JSON.parse(baseline));
  if(control('wifiSsid').value!==old.get('wifiSsid')||control('wifiPassword').value||control('wifiOpen').checked!==old.get('wifiOpen'))changedNetwork.push(t('WLAN-Zugang','Wi-Fi access'));
  if(control('otaPassword').value||control('otaDisable').checked!==old.get('otaDisable'))changedNetwork.push(t('OTA-Zugangsschutz','OTA access control'));
- if(changedNetwork.length&&!confirm(t('Nach dem Speichern ist ein Neustart erforderlich für: ','Saving requires a restart for: ')+changedNetwork.join(', ')))return;
+ if(changedNetwork.length&&!await window.flightwallConfirm(t('Nach dem Speichern ist ein Neustart erforderlich für: ','Saving requires a restart for: ')+changedNetwork.join(', ')))return;
  saving=true;refresh();
  try{const r=await fetch('/save',{method:'POST',headers:{'X-FlightWall-Config':'1'},body:new URLSearchParams(new FormData(form))});
   if(!r.ok){const doc=new DOMParser().parseFromString(await r.text(),'text/html');throw Error(doc.body.textContent.trim()||'HTTP '+r.status)}
