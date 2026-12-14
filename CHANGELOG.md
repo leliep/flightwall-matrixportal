@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.6.1-dual-target.106 – 2026-12-14
+
+- Ruheanzeige: native `input`-/`change`-Ereignisfolge korrigiert; die allgemeine Formularaktualisierung setzt eine neu gewählte Option nicht mehr auf den alten Wert zurück
+- Betriebsprofile: eingegebener Profilname bleibt nach fehlgeschlagenem Speichern erhalten
+- WLAN-/OTA-Zugangsdaten und Dienstadressformate werden vor jeder Konfigurationsübernahme validiert; ungültige Eingaben verursachen keine teilweise gespeicherten Einstellungen oder irreführenden Erfolgsbestätigungen mehr
+- Erweiterte Dialogprüfung mit echter Browser-Tastaturbedienung, allen Ruhemodus-Wechseln, Desktop-/Handyansicht sowie lokalem Speichern und erneutem Laden über die echte C++-Einstellungs-/NVS-Ladelogik
+- Speicherrundlauf für alle drei Builds im GitHub-Workflow ergänzt; kein geändertes NVS-/Lookup-Format
+- Prüfbericht: [Konfigurationsdialoge](docs/config-dialog-audit-2026-12-14.md)
+
 ## 3.6.1-dual-target.105 – 2026-12-14
 
 - Konfiguration in sieben Bereiche gegliedert, mit Desktop-Seitennavigation und mobiler Bereichsauswahl

@@ -25,7 +25,7 @@ checks=r'''<script>
  const sites=JSON.parse(by('siteProfilesData').value);assert(sites.profiles.length===2&&sites.profiles[0].latitude===51.79594&&sites.profiles[1].name==='Other','site editor lost list or stale data');
  by('settingsProfileName').value='Renamed';await click('Rename');assert(window.saved[0].name==='Renamed','rename');
  field('radius').value='45';await click('Overwrite');assert(window.saved[0].values.radius==='45','overwrite');
- window.failRequest=true;by('settingsProfileName').value='Must fail';await click('New');assert(window.saved.length===1&&by('settingsProfileHint').textContent.includes('HTTP 503'),'write failure hidden');window.failRequest=false;
+ window.failRequest=true;by('settingsProfileName').value='Must fail';await click('New');assert(window.saved.length===1&&by('settingsProfileHint').textContent.includes('HTTP 503'),'write failure hidden');assert(by('settingsProfileName').value==='Must fail','failed request lost profile name');window.failRequest=false;
  await click('Delete');assert(window.saved.length===0&&by('settingsProfileLoad').disabled&&!by('settingsProfileNew').disabled,'delete last profile');
  for(let i=0;i<8;i++){by('settingsProfileName').value='P'+i;await click('New')}
  assert(window.saved.length===8&&by('settingsProfileNew').disabled,'eight limit');

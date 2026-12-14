@@ -48,14 +48,14 @@ function capture(){
 }
 async function change(action){
  if(busy)return;
- const selected=Number(choose.value)||0;
+ const selected=Number(choose.value)||0,draftName=name.value;
  if(['delete','overwrite'].includes(action)&&!confirm(text('Profil „','Profile “')+(profiles[selected]?.name||'')+text('“ wirklich '+(action==='delete'?'löschen':'überschreiben')+'?','”: '+action+'?')))return;
  try{
  const payload={action,index:selected,name:name.value.trim()};if(action==='new'||action==='overwrite')payload.values=capture();
  busy=true;render(selected);const result=await request(payload);profiles=result.profiles;
  busy=false;render(action==='new'?profiles.length-1:selected);
  hint.textContent=text('Profilliste gespeichert. Die laufenden Einstellungen bleiben unverändert.','Profile list saved. Running settings remain unchanged.');
- }catch(e){hint.textContent=e.message;busy=false;render(selected)}
+ }catch(e){hint.textContent=e.message;busy=false;render(selected);name.value=draftName}
 }
 for(const [id,action]of [['New','new'],['Overwrite','overwrite'],['Rename','rename'],['Delete','delete']])document.getElementById('settingsProfile'+id).addEventListener('click',()=>change(action));
 document.getElementById('settingsProfileLoad').addEventListener('click',()=>{

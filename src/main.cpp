@@ -98,8 +98,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.105";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-14 organized configuration interface";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.106";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-14 native form event and dialog audit";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -6666,6 +6666,50 @@ bool applyWebSettings() {
     return false;
   }
 #endif
+  // Do not report a successful save while silently retaining an old address.
+  for (const char *field : {"adsbUrl1", "adsbUrl2", "routeUrl"}) {
+    if (!webServer.hasArg(field)) continue;
+    String address = webServer.arg(field); address.trim();
+    if (address.length() && !address.startsWith("http://") && !address.startsWith("https://")) {
+      webServer.send(400, "text/plain; charset=utf-8", uiText(
+          "ADS-B- und Routen-Adressen müssen mit http:// oder https:// beginnen.",
+          "ADS-B and route URLs must start with http:// or https://."));
+      return false;
+    }
+  }
+  if (webServer.hasArg("mqttHost")) {
+    String host = webServer.arg("mqttHost"); host.trim();
+    if (host.length() && !validFlightWallHost(host)) {
+      webServer.send(400, "text/plain; charset=utf-8", uiText(
+          "MQTT-Server: nur Hostname oder IPv4-Adresse, ohne Protokoll und Port eingeben.",
+          "MQTT server: enter a hostname or IPv4 address without a protocol or port."));
+      return false;
+    }
+  }
+  // Reject access errors before touching any runtime setting or NVS key.
+  const String requestedWifiSsid = webServer.arg("wifiSsid");
+  const String requestedWifiPassword = webServer.arg("wifiPassword");
+  const bool requestedOpenWifi = webServer.hasArg("wifiOpen");
+  const String requestedOtaPassword = webServer.arg("otaPassword");
+  const bool requestedOtaDisabled = webServer.hasArg("otaDisable");
+  wifiSettingsError = "";
+  otaSettingsError = "";
+  if (!requestedWifiSsid.length() || requestedWifiSsid.length() > 32)
+    wifiSettingsError = uiText("Der WLAN-Name muss 1 bis 32 Zeichen lang sein.",
+        "The Wi-Fi name must contain 1 to 32 characters.");
+  else if (!requestedOpenWifi && requestedWifiPassword.length() &&
+      (requestedWifiPassword.length() < 8 || requestedWifiPassword.length() > 63))
+    wifiSettingsError = uiText("Das WLAN-Passwort muss 8 bis 63 Zeichen lang sein.",
+        "The Wi-Fi password must contain 8 to 63 characters.");
+  if (!requestedOtaDisabled && requestedOtaPassword.length() &&
+      (requestedOtaPassword.length() < 8 || requestedOtaPassword.length() > 63))
+    otaSettingsError = uiText("Das OTA-Passwort muss 8 bis 63 Zeichen lang sein.",
+        "The OTA password must contain 8 to 63 characters.");
+  if (wifiSettingsError.length() || otaSettingsError.length()) {
+    webServer.send(400, "text/plain; charset=utf-8",
+        wifiSettingsError.length() ? wifiSettingsError : otaSettingsError);
+    return false;
+  }
   SiteProfiles stagedProfiles;
   if (!prepareSiteProfilesSubmission(stagedProfiles)) return siteProfilesError();
   const PsramBuffer profileBytes = stagedProfiles.encode();
@@ -6686,45 +6730,15 @@ bool applyWebSettings() {
     const int previousProfile = siteProfiles().active();
     siteProfiles().swap(stagedProfiles);
 
-    String requestedWifiSsid = webServer.arg("wifiSsid");
-    const String requestedWifiPassword = webServer.arg("wifiPassword");
-    const bool requestedOpenWifi = webServer.hasArg("wifiOpen");
-    if (!requestedWifiSsid.length() || requestedWifiSsid.length() > 32) {
-      wifiSettingsError = uiText(
-          "Der WLAN-Name muss 1 bis 32 Zeichen lang sein.",
-          "The Wi-Fi name must contain 1 to 32 characters.");
-    } else if (!requestedOpenWifi && requestedWifiPassword.length() &&
-               (requestedWifiPassword.length() < 8 ||
-                requestedWifiPassword.length() > 63)) {
-      wifiSettingsError = uiText(
-          "Das WLAN-Passwort muss 8 bis 63 Zeichen lang sein.",
-          "The Wi-Fi password must contain 8 to 63 characters.");
-    } else {
-      String nextWifiPassword = wifiPassword;
-      if (requestedOpenWifi) nextWifiPassword = "";
-      else if (requestedWifiPassword.length())
-        nextWifiPassword = requestedWifiPassword;
-      wifiSettingsChanged = requestedWifiSsid != wifiSsid ||
-                            nextWifiPassword != wifiPassword;
-      wifiSsid = requestedWifiSsid;
-      wifiPassword = nextWifiPassword;
-    }
-    const String requestedOtaPassword = webServer.arg("otaPassword");
-    const bool requestedOtaDisabled = webServer.hasArg("otaDisable");
-    String nextOtaPassword = otaPassword;
-    if (requestedOtaDisabled) {
-      nextOtaPassword = "";
-    } else if (requestedOtaPassword.length()) {
-      if (requestedOtaPassword.length() < 8 ||
-          requestedOtaPassword.length() > 63) {
-        otaSettingsError = uiText(
-            "Das OTA-Passwort muss 8 bis 63 Zeichen lang sein.",
-            "The OTA password must contain 8 to 63 characters.");
-      } else {
-        nextOtaPassword = requestedOtaPassword;
-      }
-    }
-    if (!otaSettingsError.length() && nextOtaPassword != otaPassword) {
+    String nextWifiPassword = wifiPassword;
+    if (requestedOpenWifi) nextWifiPassword = "";
+    else if (requestedWifiPassword.length()) nextWifiPassword = requestedWifiPassword;
+    wifiSettingsChanged = requestedWifiSsid != wifiSsid || nextWifiPassword != wifiPassword;
+    wifiSsid = requestedWifiSsid;
+    wifiPassword = nextWifiPassword;
+    String nextOtaPassword = requestedOtaDisabled ? String("") :
+        requestedOtaPassword.length() ? requestedOtaPassword : otaPassword;
+    if (nextOtaPassword != otaPassword) {
       otaPassword = nextOtaPassword;
       otaSettingsChanged = true;
     }

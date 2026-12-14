@@ -91,10 +91,13 @@ if(idle){
  for(const [v,de,english]of [['empty','Leer / nur Betriebspunkt','Blank / activity pixel only'],['weather',big?'Wetter oben, Radar unten':'Wetter','Weather'+(big?' above radar':'')],['radar','Radar','Radar'],['rain','Matrix-Regen','Matrix rain'],['christmas','Weihnachten','Christmas']])idleChoice.append(new Option(t(de,english),v));
  const extra=make('div');extra.id='configChristmasOptions';take(['christmasPterosaur'],extra);idle.append(extra);
  idle.append(make('p','muted',t('Nachtruhe und ausgeschaltetes Display haben Vorrang. Die Radarseite während der Flugzeuganzeige wird separat gewählt.','Quiet hours and display off take priority. The radar page during aircraft display is configured separately.')));
- idleChoice.addEventListener('change',()=>{
+ function applyIdleChoice(){
   const v=idleChoice.value;for(const n of ['environmentIdle','matrixRain','christmasIdle','radarIdleEnabled']){const e=control(n);if(e)e.checked=n==='environmentIdle'?v==='weather':n==='matrixRain'?v==='rain':n==='christmasIdle'?v==='christmas':v==='radar'}
   if(big)control('matrixIdleRadar').value=v==='radar'?'full':v==='weather'?'lower':'off';refresh();
- });
+ }
+ // Native selects emit input before change; update stored fields before the form's refresh.
+ idleChoice.addEventListener('input',applyIdleChoice);
+ idleChoice.addEventListener('change',applyIdleChoice);
 }
 // Replace the separate order selectors with a keyboard/touch-friendly ordered list.
 let pageList=null;

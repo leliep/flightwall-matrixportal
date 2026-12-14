@@ -1,6 +1,6 @@
 # PlatformIO und VS Code
 
-Stand: **Firmware `3.6.1-dual-target.105` · 14. Dezember 2026**.
+Stand: **Firmware `3.6.1-dual-target.106` · 14. Dezember 2026**.
 Für Hardwareaufbau und erste Einrichtung siehe [Getting Started](GETTING_STARTED.md),
 für alle Optionen die [README](README.md#liste-der-konfigurationsoptionen).
 
@@ -283,3 +283,32 @@ Der Browser-Helfer `tools/config_ui_browser.mjs` benötigt Node 22 und lokales
 Google Chrome. Er startet eine isolierte Browserinstanz, emuliert die tatsächlichen
 Viewport-Maße und verwendet ausschließlich lokale Testseiten mit simulierten
 Antworten. Die Tests schreiben nichts auf Controller.
+
+
+### Dialog- und Speicherrundlauf ab .106
+
+Die Ruheauswahl übernimmt ihre Werte bereits beim nativen `input`-Ereignis,
+bevor die allgemeine Formularaktualisierung läuft. `change` bleibt ebenfalls
+unterstützt. Zugangsdaten werden vor dem ersten Schreiben geprüft.
+
+`tools/test_config_roundtrip.py` kompiliert `applyWebSettings()`,
+`configurationJson()` und den tatsächlichen NVS-Ladeabschnitt aus `setup()`.
+Nur NVS, RTOS und Hardware sind isolierte Testgrenzen. Alle drei Varianten
+laufen mit AddressSanitizer/UndefinedBehaviorSanitizer im Workflow, nach der
+Installation von ArduinoJson durch den Matrix-Build.
+
+Für einen zusätzlichen lokalen Browser-Speicherrundlauf mit den oben genannten
+anonymisierten Formularen und Profilmetadaten:
+
+```sh
+mkdir -p /tmp/config-backends
+python3 tools/test_config_roundtrip.py --matrix 0 --height 32 --output /tmp/config-backends/backend-0-32
+python3 tools/test_config_roundtrip.py --matrix 1 --height 32 --output /tmp/config-backends/backend-1-32
+python3 tools/test_config_roundtrip.py --matrix 1 --height 64 --output /tmp/config-backends/backend-1-64
+python3 tools/test_config_save_browser.py /tmp/config-form-fixtures --profile-fixtures /tmp/profile-fixtures --backends /tmp/config-backends
+```
+
+Dieser Test sendet reale Formular-POSTs an einen lokalen Testserver, ruft die
+echte C++-Speicherlogik auf und prüft das erneute Laden sowie Verwerfen.
+Er ersetzt weder OTA noch die abschließende Geräteprüfung.
+Weitere Abdeckung und Grenzen stehen im [Prüfbericht](docs/config-dialog-audit-2026-12-14.md).

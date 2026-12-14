@@ -20,9 +20,21 @@ try{
  await call('Page.enable');await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<600});
  await call('Page.navigate',{url:args.url});
  const end=Date.now()+25000;let result;
- while(Date.now()<end){await pause(100);result=await evaluate(`({ready:document.readyState,enhanced:document.body?.classList.contains('configEnhanced'),result:document.getElementById('result')?.textContent||'',width:innerWidth,scroll:document.documentElement.scrollWidth})`);if(args.screenshot?result.ready==='complete'&&result.enhanced:result.result)break}
+ while(Date.now()<end){await pause(100);result=await evaluate(`({ready:document.readyState,enhanced:document.body?.classList.contains('configEnhanced'),result:document.getElementById('result')?.textContent||'',width:innerWidth,scroll:document.documentElement.scrollWidth,feedback:document.getElementById('configFeedback')?.textContent,invalid:[...document.querySelectorAll(':invalid')].map(e=>e.name||e.tagName)})`);if(args.screenshot||args.nativeIdle?result.ready==='complete'&&result.enhanced:result.result)break}
+ if(args.nativeIdle){
+  await evaluate(`window.nativeEvents=[];document.querySelector('.configNavigation [data-area=display]').click();document.getElementById('configIdleChoice').size=5;document.getElementById('configIdleChoice').value='empty';document.getElementById('configIdleChoice').dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('configIdleChoice').dispatchEvent(new Event('change',{bubbles:true}));document.getElementById('configIdleChoice').focus();for(const kind of ['input','change'])document.getElementById('configIdleChoice').addEventListener(kind,e=>window.nativeEvents.push({kind:e.type,trusted:e.isTrusted}));true`);
+  await call('Page.bringToFront');await call('Emulation.setFocusEmulationEnabled',{enabled:true});
+  const key=async(name,code)=>{await call('Input.dispatchKeyEvent',{type:'rawKeyDown',key:name,windowsVirtualKeyCode:code});await call('Input.dispatchKeyEvent',{type:'keyUp',key:name,windowsVirtualKeyCode:code})};
+  // Expanded native select avoids the OS-owned popup in headless macOS.
+  for(const value of ['weather','radar','rain','christmas']){
+   await key('ArrowDown',40);
+   const selected=await evaluate(`document.getElementById('configIdleChoice').value`);if(selected!==value)throw Error('Native keyboard idle reverted: '+selected+' expected '+value+' '+JSON.stringify(await evaluate('({active:document.activeElement?.id,events:window.nativeEvents})')));
+  }
+  const events=await evaluate('window.nativeEvents');if(events.length<8||events.some(e=>!e.trusted))throw Error('Missing trusted browser select events: '+JSON.stringify(events));
+  result.result='PASS: trusted native keyboard input/change events retain every idle choice';
+ }
  if(args.screenshot){if(!result.enhanced)throw Error('UI not initialized');await pause(250);const r=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});await writeFile(args.screenshot,Buffer.from(r.data,'base64'))}
- else if(!result.result)throw Error('Browser tests did not finish');
+ else if(!result.result)throw Error('Browser tests did not finish: '+JSON.stringify(result));
  console.log(JSON.stringify(result));
 }finally{
  if(socket)socket.close();if(chrome){chrome.kill('SIGTERM');await new Promise(r=>{if(chrome.exitCode!==null)r();else{chrome.once('exit',r);setTimeout(r,2000)}})}await rm(folder,{recursive:true,force:true,maxRetries:5,retryDelay:100});

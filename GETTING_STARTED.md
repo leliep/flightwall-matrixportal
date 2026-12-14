@@ -1,7 +1,7 @@
 # FlightWall – Getting Started
 
 Diese Anleitung beschreibt die grundlegende Einrichtung von FlightWall in der
-Firmwareversion `3.6.1-dual-target.105` (Stand: 14. Dezember 2026). Sie führt
+Firmwareversion `3.6.1-dual-target.106` (Stand: 14. Dezember 2026). Sie führt
 vom Hardwareaufbau bis zur ersten Flugzeuganzeige und erklärt auch die
 optionalen Komponenten.
 
@@ -220,6 +220,9 @@ Telefon als Auswahl oben. Standort, Anzeige, Datenquellen, Wetter und Netzwerk
 sind getrennt. Eingaben bleiben beim Wechsel erhalten. **Änderungen speichern**
 in der unteren Leiste aktiviert sie, **Verwerfen** lädt nach Rückfrage die
 zuletzt gespeicherten Werte neu. Fehler öffnen den betroffenen Bereich.
+Ab `.106` bleibt die Ruheauswahl auch bei der nativen Browser-Ereignisfolge
+korrekt erhalten. Ungültige WLAN-/OTA-Zugangsdaten und nicht unterstützte
+Dienstadressformate weisen den Speicherversuch vor jeder Übernahme zurück.
 
 Unter **Anzeige & Radar** sind Flugzeugseiten und Ruheanzeige getrennt.
 **Tests & Wartung** enthält Verbindungstests und Sicherungen. Tests speichern
