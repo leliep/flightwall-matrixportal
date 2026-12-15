@@ -1,0 +1,146 @@
+{
+  "entries": [
+    {
+      "entry": {
+        "code": "BNA",
+        "name": "Nashville",
+        "latitude": 36.1245,
+        "longitude": -86.6782,
+        "elevation_ft": 599
+      },
+      "source": {
+        "url": "https://davidmegginson.github.io/ourairports-data/airports.csv",
+        "retrieved_at": "2026-12-15T20:39:17+01:00",
+        "sha256": "e6939b1ccde0e11bd577429408457b33a5cb874c51a09d78efebf0b3c6530fed",
+        "input": "live download",
+        "records": [
+          {
+            "id": "3420",
+            "ident": "KBNA",
+            "type": "large_airport",
+            "name": "Nashville International Airport",
+            "latitude_deg": "36.1245",
+            "longitude_deg": "-86.6782",
+            "elevation_ft": "599",
+            "continent": "NA",
+            "iso_country": "US",
+            "iso_region": "US-TN",
+            "municipality": "Nashville",
+            "scheduled_service": "yes",
+            "icao_code": "KBNA",
+            "iata_code": "BNA",
+            "gps_code": "KBNA",
+            "local_code": "BNA",
+            "home_link": "https://flynashville.com/",
+            "wikipedia_link": "https://en.wikipedia.org/wiki/Nashville_International_Airport",
+            "keywords": ""
+          }
+        ],
+        "display_name_adjustment": {
+          "original": "Nashville International Airport",
+          "display": "Nashville",
+          "reason": "generic airport suffix removed"
+        }
+      }
+    },
+    {
+      "entry": {
+        "code": "ESU",
+        "name": "Essaouira-Mogador Airport",
+        "latitude": 31.397499,
+        "longitude": -9.68167,
+        "elevation_ft": 384
+      },
+      "source": {
+        "url": "https://davidmegginson.github.io/ourairports-data/airports.csv",
+        "retrieved_at": "2026-12-15T20:39:17+01:00",
+        "sha256": "e6939b1ccde0e11bd577429408457b33a5cb874c51a09d78efebf0b3c6530fed",
+        "input": "live download",
+        "records": [
+          {
+            "id": "3111",
+            "ident": "GMMI",
+            "type": "medium_airport",
+            "name": "Essaouira-Mogador Airport",
+            "latitude_deg": "31.397499",
+            "longitude_deg": "-9.68167",
+            "elevation_ft": "384",
+            "continent": "AF",
+            "iso_country": "MA",
+            "iso_region": "MA-07",
+            "municipality": "Essaouira",
+            "scheduled_service": "yes",
+            "icao_code": "GMMI",
+            "iata_code": "ESU",
+            "gps_code": "GMMI",
+            "local_code": "",
+            "home_link": "",
+            "wikipedia_link": "https://en.wikipedia.org/wiki/Essaouira-Mogador_Airport",
+            "keywords": ""
+          }
+        ]
+      }
+    },
+    {
+      "entry": {
+        "code": "CXB",
+        "name": "COMLUX ARUBA"
+      },
+      "source": {
+        "url": "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html",
+        "retrieved_at": "2026-12-15T20:39:18+01:00",
+        "sha256": "ff4ea1eae7f394e2d2bbd544a8df594263a90abb9d55d8e108dae6719e845b79",
+        "input": "live download",
+        "records": [
+          {
+            "code": "CXB",
+            "company": "COMLUX ARUBA",
+            "country": "NETHERLANDS",
+            "telephony": "STARLUX"
+          }
+        ]
+      }
+    },
+    {
+      "entry": {
+        "code": "OCO",
+        "name": "OSTEND AIR COLLEGE"
+      },
+      "source": {
+        "url": "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html",
+        "retrieved_at": "2026-12-15T20:39:18+01:00",
+        "sha256": "ff4ea1eae7f394e2d2bbd544a8df594263a90abb9d55d8e108dae6719e845b79",
+        "input": "live download",
+        "records": [
+          {
+            "code": "OCO",
+            "company": "OSTEND AIR COLLEGE",
+            "country": "BELGIUM",
+            "telephony": "AIR COLLEGE"
+          }
+        ]
+      }
+    }
+  ],
+  "unresolved": [
+    {
+      "code": "MIL",
+      "reason": "Observed MILAN7M (hex 3B7B3D, DH8D, classification Military); no matching civil operator in current FAA table. Do not assign an unconfirmed airline name.",
+      "source": {
+        "url": "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html",
+        "retrieved_at": "2026-12-15T20:39:18+01:00",
+        "sha256": "ff4ea1eae7f394e2d2bbd544a8df594263a90abb9d55d8e108dae6719e845b79",
+        "input": "live download",
+        "records": []
+      }
+    }
+  ],
+  "already_integrated": [
+    "LKO",
+    "IDR",
+    "DJT"
+  ],
+  "already_corrected_in_109": {
+    "VAN": "Recognized full VANTA military mission callsigns; no civil VAN override added."
+  }
+}

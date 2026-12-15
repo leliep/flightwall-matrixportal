@@ -354,6 +354,11 @@
     "longitude": 17.9417,
     "elevation_ft": 47
   },
+  "BNA": {
+    "latitude": 36.1245,
+    "longitude": -86.6782,
+    "elevation_ft": 599
+  },
   "BNE": {
     "latitude": -27.384199,
     "longitude": 153.117004,
@@ -983,6 +988,11 @@
     "latitude": 40.128101,
     "longitude": 32.995098,
     "elevation_ft": 3125
+  },
+  "ESU": {
+    "latitude": 31.397499,
+    "longitude": -9.68167,
+    "elevation_ft": 384
   },
   "EVN": {
     "latitude": 40.148941,

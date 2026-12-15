@@ -39,8 +39,10 @@ for entry in package['airlines']:
  assert airlines[entry['code']]==entry['name']
  code+=' assert(airlineDisplayName('+json.dumps(entry['code'])+')==String('+json.dumps(entry['name'],ensure_ascii=False)+'));\n'
 # Verify the newly researched airport/operator entries against actual tables.
-review=json.loads((root/'data/lookup_review.2026-12-15-LKO-IDR-DJT.json').read_text())
-for item in review['entries']:
+review_entries=[]
+for filename in ['lookup_review.2026-12-15-LKO-IDR-DJT.json','lookup_review.2026-12-15-BNA-ESU-CXB-OCO.json']:
+ review_entries.extend(json.loads((root/'data'/filename).read_text())['entries'])
+for item in review_entries:
  row=item['entry'];c=row['code']
  if 'latitude' in row:
   assert names[c]==row['name'] and coords[c]=={k:row[k]for k in ['latitude','longitude','elevation_ft']}
@@ -66,4 +68,4 @@ with tempfile.TemporaryDirectory(prefix='flightwall-builtin-lookup-') as d:
  p=Path(d);(p/'test.cpp').write_text(code)
  subprocess.run(['c++','-std=c++11','-Wall','-Wextra','-pedantic','-fsanitize=address,undefined','-I'+str(root/'tools/test_support'),'-I'+str(root/'include'),str(p/'test.cpp'),*[str(root/'src'/f) for f in ['AirportNames.generated.cpp','AirportCoordinates.generated.cpp','AirlineNames.generated.cpp']],'-o',str(p/'test')],check=True)
  subprocess.run([str(p/'test')],check=True)
-print('Integrated lookups: all 35 airports/coordinates/elevations and 47 airlines resolved from real built-ins with overrides absent; reviewed DUS precision, new LKO/IDR coordinates and DJT, and later override priority passed')
+print('Integrated lookups: all 35 airports/coordinates/elevations and 47 airlines resolved from real built-ins with overrides absent; reviewed DUS precision, new LKO/IDR/BNA/ESU coordinates and DJT/CXB/OCO, and later override priority passed')

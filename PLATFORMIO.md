@@ -1,6 +1,6 @@
 # PlatformIO und VS Code
 
-Stand: **Firmware `3.6.1-dual-target.109` · 15. Dezember 2026**.
+Stand: **Firmware `3.6.1-dual-target.110` · 15. Dezember 2026**.
 Für Hardwareaufbau und erste Einrichtung siehe [Getting Started](GETTING_STARTED.md),
 für alle Optionen die [README](README.md#liste-der-konfigurationsoptionen).
 

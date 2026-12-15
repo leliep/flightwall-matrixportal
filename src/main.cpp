@@ -98,8 +98,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.109";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-15 bounded military mission callsigns";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.110";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-15 reviewed BNA ESU CXB OCO lookups";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64

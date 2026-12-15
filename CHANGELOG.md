@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.6.1-dual-target.110 – 2026-12-15
+
+- Airport-Codes BNA (Nashville) und ESU (Essaouira-Mogador) einschließlich Koordinaten und Höhe in die Lookup-Quellen integriert
+- Airline-Codes CXB (Comlux Aruba) und OCO (Ostend Air College) ergänzt; tatsächliche zivile Rufzeichen mit FAA-Daten abgeglichen
+- MIL aus MILAN7M als unbestätigten Betreiberpräfix dokumentiert; kein falscher ziviler Lookup für den als Military erfassten DH8D
+- Generierte C++-Tabellen und kompilierten Lookup-Regressionsprüfungen erweitert; bestehende Ergänzungen und Konfigurationsformate unverändert
+
 ## 3.6.1-dual-target.109 – 2026-12-15
 
 - VANTA-Missionsrufzeichen wie VANTA02 als Luftwaffe erkannt; keine falsche Zuordnung zum zivilen Betreiber VAN
