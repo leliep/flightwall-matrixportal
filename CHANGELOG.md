@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.6.1-dual-target.109 – 2026-12-15
+
+- VANTA-Missionsrufzeichen wie VANTA02 als Luftwaffe erkannt; keine falsche Zuordnung zum zivilen Betreiber VAN
+- GRIFN-Missionen wie GRIFN05/GRIFN29 als Military erkannt; zivile GRI-Zuordnung unterdrückt
+- Taktische Codewörter mit klarer Grenze und numerisch beginnender alphanumerischer Missionskennung; zivile VAN-/GRI-/PAC-Rufzeichen bleiben verfügbar
+- Bekannte militärische Missionen übernehmen auch aus zwischengespeicherten Routenantworten keinen irreführenden zivilen Airline-Code
+- Gemeinsame Erkennung wirkt in Auswahl, Special-Typ, Airline-Anzeige und kurzer Routen-Cache-Laufzeit auf allen Varianten
+- Neue beobachtete Codes LKO/IDR einschließlich Koordinaten und Höhe sowie DJT in Quellen und generierte Tabellen aufgenommen
+
 ## 3.6.1-dual-target.108 – 2026-12-14
 
 - Bestätigungen der Konfigurationsseite als eigene HTML-Dialoge statt nativer Browser-`confirm()`-Fenster, die in Captive-WLAN-Anmeldefenstern unterdrückt werden können

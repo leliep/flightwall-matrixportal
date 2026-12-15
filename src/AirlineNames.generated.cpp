@@ -137,6 +137,7 @@ const AirlineName names[] = {
   {"DFC", "AEROPARTNER A.S."},
   {"DGJ", "DIGAJET AVIATION GMBH"},
   {"DHK", "DHL Air UK"},
+  {"DJT", "DREAMJET"},
   {"DL", "Delta Air Lines"},
   {"DLA", "Air Dolomiti"},
   {"DLH", "Lufthansa"},

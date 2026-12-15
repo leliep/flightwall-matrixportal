@@ -98,8 +98,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.108";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-14 captive-safe configuration confirmations";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.109";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-15 bounded military mission callsigns";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -3603,6 +3603,18 @@ String airlineCode(const String &callsign) {
 }
 
 
+String resolvedAirlineCode(const String& callsign, const String& routeAirlineCode) {
+  const String code = airlineCode(callsign);
+  if (code.length()) return code;
+  // Known military missions must not regain a civil operator from route data.
+  if (isMilitaryCallsign(callsign)) return "";
+  String fallback = routeAirlineCode;
+  fallback.trim();
+  fallback.toUpperCase();
+  return fallback == "UNKNOWN" ? String("") : fallback;
+}
+
+
 String specialTypeDisplayName(String specialType) {
   String category = specialType;
   category.toUpperCase();
@@ -4241,14 +4253,7 @@ bool fetchLocalFlight() {
         : 0;
     next.specialType = selected.specialTypes.empty()
                            ? "" : selected.specialTypes.front();
-    const String callsignAirlineCode = airlineCode(selected.flight);
-    String routeAirlineCode = currentRoute.airlineCode;
-    routeAirlineCode.trim();
-    routeAirlineCode.toUpperCase();
-    if (routeAirlineCode == "UNKNOWN") routeAirlineCode = "";
-    const String code = callsignAirlineCode.length()
-                            ? callsignAirlineCode
-                            : routeAirlineCode;
+    const String code = resolvedAirlineCode(selected.flight, currentRoute.airlineCode);
     const String translatedAirline = airlineDisplayName(code);
     if (!code.isEmpty() && translatedAirline.isEmpty())
       rememberUnknownAirline(code);

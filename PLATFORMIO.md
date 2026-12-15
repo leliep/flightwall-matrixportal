@@ -1,6 +1,6 @@
 # PlatformIO und VS Code
 
-Stand: **Firmware `3.6.1-dual-target.108` · 14. Dezember 2026**.
+Stand: **Firmware `3.6.1-dual-target.109` · 15. Dezember 2026**.
 Für Hardwareaufbau und erste Einrichtung siehe [Getting Started](GETTING_STARTED.md),
 für alle Optionen die [README](README.md#liste-der-konfigurationsoptionen).
 
@@ -345,3 +345,24 @@ Die Dialoge führen den Fokus, unterstützen Escape/Tab und erlauben jeweils
 nur eine ausstehende Bestätigung. Sie speichern erst nach ausdrücklichem OK.
 Der Setup-Browsertest sperrt native Bestätigungen vollständig und betätigt
 die tatsächlichen HTML-Schaltflächen einschließlich Abbruch und Wiederholen.
+
+
+## Militärische Missionsrufzeichen ab .109
+
+Die gemeinsame `CallsignClassifier.hpp` erkennt vollständige taktische
+Codewörter mit numerisch beginnender alphanumerischer Missionskennung.
+`VANTA02` wird als Luftwaffe (`GAF`), `GRIFN05`/`GRIFN29` als allgemeine
+Militärmission erkannt. Zivile `VAN123`/`GRI123` und längere andere Wörter
+wie `VANTAGE1` bleiben davon getrennt. Bestehende Standardpräfixe bleiben erhalten.
+
+`resolvedAirlineCode()` verhindert, dass eine bekannte Militärmission ohne
+zivilen Betreiber über die Routenantwort wieder einen falschen ICAO-Code
+übernimmt. Die gemeinsame Erkennung bestimmt zugleich die Special-Klasse
+und die vorhandene kurze Routen-Cache-Laufzeit. Gespeicherte Cachedateien
+werden dafür weder gelöscht noch umgeschrieben.
+
+`tools/test_callsign_classifier.py` prüft die tatsächliche Special-Erkennung,
+Airline-Anzeige, Unknown-Code-Sammlung und Cache-Laufzeit in allen drei
+Varianten, einschließlich ziviler Gegenbeispiele und irreführender
+Routenantworten. Die Lookup-Integration prüft außerdem die neuen Einträge
+LKO, IDR und DJT gegen die kompilierten Tabellen und den Quellenbericht.

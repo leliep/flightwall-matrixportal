@@ -1,0 +1,127 @@
+{
+  "entries": [
+    {
+      "entry": {
+        "code": "LKO",
+        "name": "Chaudhary Charan Singh",
+        "latitude": 26.760599,
+        "longitude": 80.889297,
+        "elevation_ft": 410
+      },
+      "source": {
+        "url": "https://davidmegginson.github.io/ourairports-data/airports.csv",
+        "retrieved_at": "2026-12-15T10:50:29+01:00",
+        "sha256": "e6939b1ccde0e11bd577429408457b33a5cb874c51a09d78efebf0b3c6530fed",
+        "input": "live download",
+        "records": [
+          {
+            "id": "26570",
+            "ident": "VILK",
+            "type": "large_airport",
+            "name": "Chaudhary Charan Singh International Airport",
+            "latitude_deg": "26.760599",
+            "longitude_deg": "80.889297",
+            "elevation_ft": "410",
+            "continent": "AS",
+            "iso_country": "IN",
+            "iso_region": "IN-UP",
+            "municipality": "Lucknow",
+            "scheduled_service": "yes",
+            "icao_code": "VILK",
+            "iata_code": "LKO",
+            "gps_code": "VILK",
+            "local_code": "",
+            "home_link": "http://aai.aero/allAirports/lucknow_generalinfo.jsp",
+            "wikipedia_link": "https://en.wikipedia.org/wiki/Amausi_Airport",
+            "keywords": "Amausi International Airport"
+          }
+        ],
+        "display_name_adjustment": {
+          "original": "Chaudhary Charan Singh International Airport",
+          "display": "Chaudhary Charan Singh",
+          "reason": "generic airport suffix removed"
+        }
+      }
+    },
+    {
+      "entry": {
+        "code": "IDR",
+        "name": "Devi Ahilya Bai Holkar",
+        "latitude": 22.721404,
+        "longitude": 75.80051,
+        "elevation_ft": 1850
+      },
+      "source": {
+        "url": "https://davidmegginson.github.io/ourairports-data/airports.csv",
+        "retrieved_at": "2026-12-15T10:50:29+01:00",
+        "sha256": "e6939b1ccde0e11bd577429408457b33a5cb874c51a09d78efebf0b3c6530fed",
+        "input": "live download",
+        "records": [
+          {
+            "id": "26446",
+            "ident": "VAID",
+            "type": "large_airport",
+            "name": "Devi Ahilya Bai Holkar International Airport",
+            "latitude_deg": "22.721404",
+            "longitude_deg": "75.80051",
+            "elevation_ft": "1850",
+            "continent": "AS",
+            "iso_country": "IN",
+            "iso_region": "IN-MP",
+            "municipality": "Indore",
+            "scheduled_service": "yes",
+            "icao_code": "VAID",
+            "iata_code": "IDR",
+            "gps_code": "VAID",
+            "local_code": "",
+            "home_link": "http://aai.aero/allAirports/indore_technicalinfo.jsp",
+            "wikipedia_link": "https://en.wikipedia.org/wiki/Devi_Ahilyabai_Holkar_International_Airport",
+            "keywords": ""
+          }
+        ],
+        "display_name_adjustment": {
+          "original": "Devi Ahilya Bai Holkar International Airport",
+          "display": "Devi Ahilya Bai Holkar",
+          "reason": "generic airport suffix removed"
+        }
+      }
+    },
+    {
+      "entry": {
+        "code": "DJT",
+        "name": "DREAMJET"
+      },
+      "source": {
+        "url": "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html",
+        "retrieved_at": "2026-12-15T10:50:30+01:00",
+        "sha256": "ff4ea1eae7f394e2d2bbd544a8df594263a90abb9d55d8e108dae6719e845b79",
+        "input": "live download",
+        "records": [
+          {
+            "code": "DJT",
+            "company": "DREAMJET",
+            "country": "FRANCE",
+            "telephony": "DREAMJET"
+          }
+        ]
+      }
+    }
+  ],
+  "military_mission_review": [
+    {
+      "callsign": "VANTA02",
+      "hex": "3F5BFF",
+      "type": "A400",
+      "observed_classification": "Military",
+      "decision": "Recognize full VANTA mission word as Luftwaffe; never map VAN to Caravan Air for this mission."
+    },
+    {
+      "callsigns": [
+        "GRIFN05",
+        "GRIFN29"
+      ],
+      "observed_classification": "Military",
+      "decision": "Recognize GRIFN as generic military; ignore civil GRI fallback from route data."
+    }
+  ]
+}

@@ -1254,6 +1254,11 @@
     "longitude": 126.450996,
     "elevation_ft": 23
   },
+  "IDR": {
+    "latitude": 22.721404,
+    "longitude": 75.80051,
+    "elevation_ft": 1850
+  },
   "IND": {
     "latitude": 39.7173,
     "longitude": -86.294403,
@@ -1613,6 +1618,11 @@
     "latitude": 46.223701,
     "longitude": 14.4576,
     "elevation_ft": 1273
+  },
+  "LKO": {
+    "latitude": 26.760599,
+    "longitude": 80.889297,
+    "elevation_ft": 410
   },
   "LLA": {
     "latitude": 65.5438,

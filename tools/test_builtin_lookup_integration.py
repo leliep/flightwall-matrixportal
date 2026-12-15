@@ -38,6 +38,18 @@ for entry in package['airports']:
 for entry in package['airlines']:
  assert airlines[entry['code']]==entry['name']
  code+=' assert(airlineDisplayName('+json.dumps(entry['code'])+')==String('+json.dumps(entry['name'],ensure_ascii=False)+'));\n'
+# Verify the newly researched airport/operator entries against actual tables.
+review=json.loads((root/'data/lookup_review.2026-12-15-LKO-IDR-DJT.json').read_text())
+for item in review['entries']:
+ row=item['entry'];c=row['code']
+ if 'latitude' in row:
+  assert names[c]==row['name'] and coords[c]=={k:row[k]for k in ['latitude','longitude','elevation_ft']}
+  code+=' assert(airportDisplayName('+json.dumps(c)+')==String('+json.dumps(row['name'])+'));\n'
+  code+=' assert(airportCoordinates('+json.dumps(c)+',point));\n'
+  code+=f" assert(std::fabs(point.latitude-({row['latitude']}))<=0.00000051&&std::fabs(point.longitude-({row['longitude']}))<=0.00000051&&point.hasElevation&&point.elevationFt=={row['elevation_ft']});\n"
+ else:
+  assert airlines[c]==row['name']
+  code+=' assert(airlineDisplayName('+json.dumps(c)+')==String('+json.dumps(row['name'])+'));\n'
 code+=f' assert(airportCoordinateCount()=={len(coords)});\n'
 code+=r'''
  assert(airportDisplayName("NO_SUCH_CODE").isEmpty());
@@ -54,4 +66,4 @@ with tempfile.TemporaryDirectory(prefix='flightwall-builtin-lookup-') as d:
  p=Path(d);(p/'test.cpp').write_text(code)
  subprocess.run(['c++','-std=c++11','-Wall','-Wextra','-pedantic','-fsanitize=address,undefined','-I'+str(root/'tools/test_support'),'-I'+str(root/'include'),str(p/'test.cpp'),*[str(root/'src'/f) for f in ['AirportNames.generated.cpp','AirportCoordinates.generated.cpp','AirlineNames.generated.cpp']],'-o',str(p/'test')],check=True)
  subprocess.run([str(p/'test')],check=True)
-print('Integrated lookups: all 35 airports/coordinates/elevations and 47 airlines resolved from real built-ins with overrides absent; reviewed DUS precision and later override priority passed')
+print('Integrated lookups: all 35 airports/coordinates/elevations and 47 airlines resolved from real built-ins with overrides absent; reviewed DUS precision, new LKO/IDR coordinates and DJT, and later override priority passed')

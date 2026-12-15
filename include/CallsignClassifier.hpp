@@ -3,34 +3,42 @@
 #include <Arduino.h>
 #include "RegistrationCallsign.hpp"
 
+// Feeds and route clients pass trimmed, uppercase callsigns. Tactical words
+// are matched in full; a suffix starts with a digit and contains only A-Z/0-9.
+// This keeps VAN123 / VANTAGE1 separate from the observed VANTA02 mission.
+inline bool matchesMilitaryMissionCallsign(const String& callsign, const char* word) {
+  if (!callsign.startsWith(word)) return false;
+  const size_t length = std::strlen(word);
+  if (callsign.length() == length) return true;
+  if (callsign[length] < '0' || callsign[length] > '9') return false;
+  for (size_t i = length + 1; i < callsign.length(); ++i) {
+    const char c = callsign[i];
+    if (!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z'))) return false;
+  }
+  return true;
+}
+
 inline bool isGermanAirforceCallsign(const String& callsign) {
   // Standard and already observed abbreviated Luftwaffe prefixes.
   if (callsign.startsWith("GAF") || callsign.startsWith("VAD") ||
       callsign.startsWith("SHO")) {
     return true;
   }
-
-  // PACK is a Luftwaffe mission codeword, not the civil operator PAC.
-  // Require the full word plus a numeric mission suffix (or the bare word),
-  // so longer unrelated callsigns such as PACKET do not become Luftwaffe.
-  if (callsign.startsWith("PACK") &&
-      (callsign.length() == 4 || isDigit(callsign[4]))) return true;
-
-  // Tactical formation and mission callsigns. Match the complete codeword
-  // to avoid confusing civil ICAO operator codes such as HAM and BUR.
+  // PACK and VANTA are observed Luftwaffe mission codewords, not PAC/VAN.
   static const char* const tacticalCallsigns[] = {
-      "BURRO", "HAMMER", "SMASH", "VADER",
+      "PACK", "VANTA", "BURRO", "HAMMER", "SMASH", "VADER",
       "CONAN", "FALCON", "THOR", "VIRUS"};
-  for (const char* prefix : tacticalCallsigns) {
-    if (callsign.startsWith(prefix)) return true;
+  for (const char* word : tacticalCallsigns) {
+    if (matchesMilitaryMissionCallsign(callsign, word)) return true;
   }
   return false;
 }
 
 inline bool isMilitaryCallsign(const String& callsign) {
-  // SONIC and FELON are military mission callsigns. Match the complete
-  // codewords so the unrelated civil ICAO operator prefixes SON and FEL
-  // remain available.
-  return isGermanAirforceCallsign(callsign) || callsign.startsWith("SONIC") ||
-         callsign.startsWith("FELON") || callsign.startsWith("IAM");
+  // Observed GRIFN05/29 are military missions. Do not assign civil GRI.
+  return isGermanAirforceCallsign(callsign) ||
+         matchesMilitaryMissionCallsign(callsign, "GRIFN") ||
+         matchesMilitaryMissionCallsign(callsign, "SONIC") ||
+         matchesMilitaryMissionCallsign(callsign, "FELON") ||
+         callsign.startsWith("IAM");
 }
