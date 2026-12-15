@@ -6,6 +6,7 @@
 #include "SiteProfiles.hpp"
 #include "SettingsProfiles.hpp"
 #include "SettingsProfileNvs.hpp"
+#include "SettingsProfileStorage.hpp"
 #include "ConfigUi.hpp"
 #include "NumericForm.hpp"
 #include "WifiScan.hpp"
@@ -99,8 +100,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.112";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-15 precise profile NVS diagnostics";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.113";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-15 filesystem settings profiles";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -608,7 +609,6 @@ String siteName;
 SiteProfiles &siteProfiles() { static SiteProfiles profiles; return profiles; }
 SettingsProfiles &settingsProfiles() { static SettingsProfiles profiles; return profiles; }
 bool settingsProfilesStorageError = false;
-SettingsProfileNvs::Diagnostic settingsProfileNvsDiagnostic;
 std::atomic<bool> bootShowIp{true};
 bool bootScreenVisible = false;
 #if FLIGHTWALL_HAS_MATRIX
@@ -4686,7 +4686,8 @@ PsramBuffer settingsProfilesJson() {
   d["profiles"] = settingsProfiles().profiles();
   SettingsProfiles::fieldNames(d["fields"].to<JsonArray>());
   d["storage_error"] = settingsProfilesStorageError;
-  SettingsProfileNvs::appendDiagnostic(d["nvs_diagnostic"].to<JsonObject>(), settingsProfileNvsDiagnostic);
+  SettingsProfileNvs::appendSnapshot(d["nvs_diagnostic"]["current"].to<JsonObject>(), SettingsProfileNvs::snapshot());
+  SettingsProfileStorage::appendDiagnostic(d["storage_diagnostic"].to<JsonObject>());
   PsramBuffer out;
   if(d.overflowed()) out.reserve(PsramBuffer::maximumSize+1);
   else serializeJson(d,out);
@@ -4715,12 +4716,11 @@ void handleSettingsProfiles(bool write) {
   settingsWritePreparing=true;
   if(xSemaphoreTake(preferencesMutex,pdMS_TO_TICKS(1000))!=pdTRUE){settingsWritePreparing=false;webServer.send(503,"text/plain","Preferences busy");return;}
   settingsWritePreparing=false;settingsWriteInProgress=true;
-  settingsProfileNvsDiagnostic=SettingsProfileNvs::write(bytes.c_str(),bytes.length());
-  const bool saved=settingsProfileNvsDiagnostic.error==ESP_OK;
+  const bool saved=SettingsProfileStorage::save(staged);
   xSemaphoreGive(preferencesMutex);settingsWriteInProgress=false;
   if(!saved){
     char error[600];
-    SettingsProfileNvs::failureText(settingsProfileNvsDiagnostic,uiEnglish,error,sizeof(error));
+    SettingsProfileStorage::failureText(uiEnglish,error,sizeof(error));
     webServer.send(503,"text/plain; charset=utf-8",error);return;
   }
   settingsProfiles().swap(staged);settingsProfilesStorageError=false;
@@ -4962,13 +4962,15 @@ void handleConfigurationRestore() {
   }
   settingsWritePreparing = false;
   settingsWriteInProgress = true;
+  // Persist verified file profiles first: retiring the legacy blob frees the
+  // NVS entries needed by the remaining configuration restore.
+  if(hasSettingsProfiles&&!SettingsProfileStorage::save(restoredSettings,true)){
+    xSemaphoreGive(preferencesMutex);settingsWriteInProgress=false;
+    webServer.send(503,"text/plain","Cannot save settings profiles");return;
+  }
   if (preferences.putBytes("siteProfiles", restoredProfileBytes.c_str(), restoredProfileBytes.length()) != restoredProfileBytes.length()) {
     xSemaphoreGive(preferencesMutex); settingsWriteInProgress = false;
     siteProfilesError(503); return;
-  }
-  if(hasSettingsProfiles&&preferences.putBytes("setProfiles",restoredSettingsBytes.c_str(),restoredSettingsBytes.length())!=restoredSettingsBytes.length()){
-    xSemaphoreGive(preferencesMutex);settingsWriteInProgress=false;
-    webServer.send(503,"text/plain","Cannot save settings profiles");return;
   }
   auto putString = [&](const char* key, const char* field) {
     if (!s[field].isNull()) preferences.putString(key, s[field].as<String>());
@@ -8579,8 +8581,8 @@ void handleLookupPage() {
       String(lookupAirlineCount()) + "</p><p>" + htmlEscape(lookupLastError()) + "</p>";
   if (!lookupStorageReady()) {
     html += "<button id='initialize' type='button'>" + String(uiText("Lookup-Speicher einrichten", "Initialize lookup storage")) + "</button><p>" +
-        uiText("Nur bei der ersten Verwendung: löscht den Dateispeicher der Lookup-Partition. Geräteeinstellungen bleiben erhalten.",
-               "First use only: erases the lookup filesystem partition. Device settings are preserved.") + "</p>";
+        uiText("Nur bei der ersten Verwendung: richtet den gemeinsamen Dateispeicher ein. Ist er nicht lesbar, werden Lookup- und Profildateien auf dieser Partition gelöscht. Geräteeinstellungen bleiben erhalten.",
+               "First use only: initializes shared file storage. If unreadable, lookup and settings-profile files on this partition are erased. Device settings are preserved.") + "</p>";
   }
   html += "<p><a href='/lookups-example.json'>" + String(uiText("Beispieldatei", "Example file")) +
       "</a> · <a href='/lookups.json'>" + uiText("Aktuelle Ergänzungen herunterladen", "Download current extensions") +
@@ -8660,6 +8662,7 @@ void handleLookupInitialize() {
   LookupFlashGuard guard;
   NetworkPhaseScope phase(NetworkPhase::Flash);
   const bool ok = initializeLookupStorage();
+  if (ok) settingsProfilesStorageError = !SettingsProfileStorage::load(settingsProfiles());
   webServer.send(ok ? 200 : 503, "text/plain; charset=utf-8", ok
       ? "Lookup storage ready" : lookupLastError());
 }
@@ -9522,11 +9525,7 @@ void setup() {
   siteLatitude = preferences.getDouble("siteLat", DEFAULT_SITE_LATITUDE);
   siteLongitude = preferences.getDouble("siteLon", DEFAULT_SITE_LONGITUDE);
   viewHeading = preferences.getFloat("heading", DEFAULT_VIEW_HEADING);
-  const size_t settingSize=preferences.getBytesLength("setProfiles");
-  if(settingSize){
-    PsramBuffer stored;
-    settingsProfilesStorageError=settingSize>8192||!stored.reserve(settingSize)||preferences.getBytes("setProfiles",stored.data(),settingSize)!=settingSize||!settingsProfiles().decodeStorage(stored.c_str(),settingSize);
-  }
+  settingsProfilesStorageError = !SettingsProfileStorage::load(settingsProfiles());
   bool loadedProfiles = false;
   const size_t profileSize = preferences.getBytesLength("siteProfiles");
   if (profileSize && profileSize <= SiteProfiles::MaxBytes) {

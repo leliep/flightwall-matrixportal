@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.6.1-dual-target.113 – 2026-12-15
+
+- Einstellungsprofile aus dem knappen NVS in zwei eigene Dateien des vorhandenen FFat-/LittleFS-Dateisystems verlagert; Profildaten und aktiver Dateizeiger benötigen keine NVS-Schreibvorgänge mehr
+- Generationsnummer, Daten-/Header-Prüfsummen, Commit-Abschluss und Rücklesen nach erneutem Mount sichern vollständige Datensätze; ein gültiger älterer Stand bleibt als Rückfall erhalten
+- Vorhandene NVS-Profile werden validiert und übernommen; nur nach geprüfter Dateispeicherung wird der alte Schlüssel `flightwall/setProfiles` entfernt, ohne andere Einstellungen oder Lookups anzutasten
+- Bei fehlendem Dateispeicher oder fehlgeschlagener Migration bleiben gültige NVS-Profile verfügbar; kein automatisches Formatieren, beschädigte Dateistände werden nicht mit möglicherweise älteren NVS-Daten überschrieben
+- Profil-CRUD und Konfigurationswiederherstellung verwenden denselben Dateispeicher; explizite Sicherungswiederherstellung kann beschädigte Profildateien ersetzen
+- Speicherdiagnose zeigt Backend, Generation, Dateislot, Migration und genaue NVS-Aufräumfehler; Serverfehler bleiben in der Oberfläche sichtbar
+- Lookup-Initialisierung prüft den Datenträger erneut vor einer Formatierung, damit ein inzwischen lesbares gemeinsames Dateisystem erhalten bleibt
+- Fault-Injection-Regression für alle Teil-Schreibabbrüche, vollen NVS, maximale Profile, leere Liste, Neustartauswahl, CRC, Migrations-/Aufräumfehler, Konfigurationswiederherstellung und Lookup-Erhalt
+
 ## 3.6.1-dual-target.112 – 2026-12-15
 
 - Profil-Schreibpfad erfasst originale ESP-IDF-NVS-Fehler für Öffnen, Lesen der bisherigen Größe, Schreiben und Commit statt nur einer zurückgegebenen Bytezahl

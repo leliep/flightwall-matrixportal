@@ -57,7 +57,7 @@ bool lookupStorageMount() {
 }
 bool lookupStorageInitialize() {
   // Explicit first-use action only. Refuse to erase a mounted filesystem.
-  if (mounted) return true;
+  if (mounted || lookupStorageMount()) return true;
 #if FLIGHTWALL_HAS_MATRIX
   if (!LOOKUP_FS.format(false)) return false;
 #else

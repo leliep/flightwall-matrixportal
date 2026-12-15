@@ -1,6 +1,6 @@
 # PlatformIO und VS Code
 
-Stand: **Firmware `3.6.1-dual-target.112` · 15. Dezember 2026**.
+Stand: **Firmware `3.6.1-dual-target.113` · 15. Dezember 2026**.
 Für Hardwareaufbau und erste Einrichtung siehe [Getting Started](GETTING_STARTED.md),
 für alle Optionen die [README](README.md#liste-der-konfigurationsoptionen).
 
@@ -377,7 +377,7 @@ pauschalen Military-Datenbankflags. `MIL`, `MILAN` ohne Kennung und längere
 andere Wörter wie `MILANO1` werden nicht erfasst. Der Routen-Cache verwendet
 für diese Einsatzrufzeichen dieselbe kurze Laufzeit wie für andere Specials.
 
-## NVS-Diagnose der Einstellungsprofile ab .112
+## NVS-Diagnose der Einstellungsprofile in .112
 
 Die authentifizierte Schnittstelle `/api/settings-profiles` enthält neben
 Profilen und Feldliste ein Objekt `nvs_diagnostic`. `current` zeigt die aktuelle
@@ -397,3 +397,49 @@ Ein Timeout am bestehenden Preferences-Mutex und PSRAM-Probleme behalten
 eigene Fehlermeldungen. Die Diagnose wird weder in NVS gespeichert noch durch
 GET-Abfragen zurückgesetzt. Namespace `flightwall`, Schlüssel `setProfiles`,
 Profildatenformat und Konfigurations-/Lookup-Daten bleiben unverändert.
+
+## Dateispeicher für Einstellungsprofile ab .113
+
+`SettingsProfileStorage` speichert die kompakte, weiterhin auf 8192 Byte begrenzte
+Profilliste in `/flightwall-profiles-0.bin` und `/flightwall-profiles-1.bin`.
+Matrixvarianten verwenden den bereits vorhandenen FFat-Datenträger, Headless
+verwendet LittleFS. Partitionen, Lookup-Dateien, Standortliste und übrige
+Konfigurationsschlüssel bleiben erhalten. Es gibt keinen NVS-Dateizeiger und
+keinen Rückfall auf das Schreiben großer NVS-Blobs.
+
+Jeder Stand enthält Generation, Längen, Header-/Daten-Prüfsummen und einen
+separaten Commit-Abschluss. Der neue Stand wird im anderen Slot geschrieben,
+vor dem Abschluss vollständig zurückgelesen und nach Unmount/Remount erneut
+geprüft. Beim Start zählt der neueste vollständig gültige Datensatz einschließlich
+Profilvalidierung. Ein Schreibabbruch darf einen alten oder vollständig neuen
+Stand hinterlassen; unvollständige Kandidaten werden ignoriert. Diese Prüfung
+ersetzt keinen physischen Stromausfalltest am realen Datenträger.
+
+Beim ersten Start werden vorhandene NVS-Profile validiert und in den
+Dateispeicher übernommen. Erst nach geprüfter Speicherung wird ausschließlich
+`flightwall/setProfiles` gelöscht und committed. Ein Aufräumfehler macht bereits
+geprüfte Dateiprofile nicht unbrauchbar; er bleibt in der Diagnose sichtbar.
+Kann der Datenträger nicht gemountet oder die Migration nicht beendet werden,
+bleiben gültige NVS-Profile lesbar. Das Dateisystem wird nie automatisch formatiert. Bei einem neuen, noch nicht
+eingerichteten Datenträger erfolgt die ausdrückliche Einrichtung über
+`/lookups`; nach erfolgreicher Einrichtung wird die Profilübernahme erneut
+versucht und die Konfigurationsseite kann ohne Neustart neu geöffnet werden.
+Sind beide Dateistände beschädigt, werden sie nicht automatisch mit einer
+möglicherweise älteren NVS-Kopie überschrieben. Eine explizite Konfigurations-
+wiederherstellung aus einer gültigen Sicherung kann die Dateistände reparieren.
+Auch eine leere Profilliste wird als gültiger Stand gespeichert, damit gelöschte
+Profile nach einem Neustart nicht wieder aus einer Alt-Kopie auftauchen.
+
+`/api/settings-profiles` enthält `storage_diagnostic` mit Backend, Bereitschaft,
+letztem Speicherschritt, Generation, Slot, Bytezahl, Übernahmestatus und
+NVS-Aufräumergebnis samt ESP-IDF-Fehlern. `nvs_diagnostic.current` zeigt weiterhin
+die aktuelle NVS-Belegung. Serverfehler werden wie in `.112` als Text angezeigt.
+Die Oberfläche und das Konfigurations-Sicherungsformat bleiben kompatibel.
+Ältere Firmware bis `.112` liest die neuen Dateien nicht; vor einem Downgrade
+müssen die Profile deshalb zusätzlich als Konfigurationssicherung vorliegen.
+
+Die Speicherregression `python3 tools/test_settings_profile_storage.py` kompiliert
+Produktionsmodell und -speicher gegen fehlerinjizierte NVS-/Dateisystemtreiber
+für alle drei Varianten. Sie prüft Migration bei vollem NVS, Rücklesen,
+Teil-Schreibabbrüche an jeder Byteposition, beschädigte Datensätze,
+maximale Profile, leere Liste, Aufräumfehler und den Erhalt anderer Dateien.

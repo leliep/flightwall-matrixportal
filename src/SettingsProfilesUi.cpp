@@ -70,7 +70,7 @@ document.getElementById('settingsProfileLoad').addEventListener('click',()=>{
  // The site editor updates only the selected site on submit; its list survives.
  hint.textContent=text('Profil geladen. Mit „Änderungen speichern“ aktivieren. Der aktive Standort wird dabei aktualisiert.','Profile loaded. Save changes to activate; this updates the active site.');
 });
-request().then(result=>{if(result.storage_error){hint.textContent=text('Gespeicherte Profile konnten nicht gelesen werden. Bitte eine Konfigurationssicherung wiederherstellen.','Stored profiles could not be read. Please restore a configuration backup.');return}profiles=result.profiles;fields=result.fields;busy=false;render();hint.textContent=text('Bereit. Profile werden dauerhaft auf diesem Controller gespeichert.','Ready. Profiles are stored permanently on this controller.')}).catch(e=>{hint.textContent=e.message});
+request().then(result=>{if(result.storage_error){hint.textContent=result.storage_diagnostic?.ready===false?text('Der Dateispeicher für Profile ist nicht verfügbar. Unter /lookups den Dateispeicher prüfen oder einrichten, danach die Konfigurationsseite neu öffnen.','Profile file storage is unavailable. Check or initialize storage at /lookups, then reopen configuration.'):text('Gespeicherte Profile konnten nicht gelesen werden. Bitte eine Konfigurationssicherung wiederherstellen.','Stored profiles could not be read. Please restore a configuration backup.');return}profiles=result.profiles;fields=result.fields;busy=false;render();hint.textContent=text('Bereit. Profile werden dauerhaft auf diesem Controller gespeichert.','Ready. Profiles are stored permanently on this controller.')}).catch(e=>{hint.textContent=e.message});
 })();
 </script>)HTML";
  return script;

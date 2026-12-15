@@ -9,6 +9,9 @@ FakeFilesystem FFat,LittleFS;
 std::string loaded(){std::string s(lookupStorageSize(),' ');assert(lookupStorageRead(&s[0],s.size()));return s;}
 int main(){
  assert(!lookupStorageMount());assert(fakeFiles.empty()); // no automatic format
+ fakeMounted=true;fakeFiles["/flightwall-profiles-0.bin"]="keep profiles";
+ assert(lookupStorageInitialize());assert(fakeFiles["/flightwall-profiles-0.bin"]=="keep profiles");
+ fakeMounted=false;assert(!lookupStorageMount());fakeFiles.clear();
  assert(lookupStorageInitialize());assert(lookupStorageCapacity()>0);
  assert(!lookupStorageCommit("",0));
  assert(lookupStorageCommit("old",3));assert(loaded()=="old");

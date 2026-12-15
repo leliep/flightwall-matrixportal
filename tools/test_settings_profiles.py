@@ -9,6 +9,8 @@ def function(sig):
 code=r'''
 #include "SettingsProfiles.hpp"
 #include "SettingsProfileNvs.hpp"
+#include "SettingsProfileStorage.hpp"
+#include "FakeStorage.hpp"
 #include <cassert>
 #include <cstdlib>
 #include <map>
@@ -30,22 +32,14 @@ struct Server {
  String arg(const char*){return body.c_str();}
 }webServer;
 bool operator!=(const String&a,const String&b){return !(a==b);}
-struct Prefs { bool fail=false;int writes=0;std::string blob,pending; } preferences;
-esp_err_t openError=ESP_OK,readError=ESP_OK,setError=ESP_OK,commitError=ESP_OK,statsError=ESP_OK;
-int openHandles=0;
-const char *esp_err_to_name(esp_err_t e){
- switch(e){case ESP_OK:return "ESP_OK";case ESP_ERR_NVS_NOT_FOUND:return "ESP_ERR_NVS_NOT_FOUND";
- case ESP_ERR_NVS_NOT_ENOUGH_SPACE:return "ESP_ERR_NVS_NOT_ENOUGH_SPACE";
- case ESP_ERR_NVS_READ_ONLY:return "ESP_ERR_NVS_READ_ONLY";case ESP_ERR_FLASH_OP_FAIL:return "ESP_ERR_FLASH_OP_FAIL";
- case ESP_ERR_NVS_TYPE_MISMATCH:return "ESP_ERR_NVS_TYPE_MISMATCH";default:return "ESP_FAIL";}
+FakeProfileStorage::State FakeProfileStorage::state;
+FakeFilesystem FFat,LittleFS;
+struct Prefs { bool fail=false;int writes=0;std::string blob; } preferences;
+namespace SettingsProfileStorage {
+ bool save(const SettingsProfiles&p,bool){if(preferences.fail)return false;auto b=p.encodeStorage();preferences.blob=b.c_str();++preferences.writes;return true;}
+ void appendDiagnostic(JsonObject out){out["backend"]="filesystem";}
+ void failureText(bool,char*out,size_t n){std::snprintf(out,n,"Filesystem step: write_data; active profiles retained");}
 }
-esp_err_t nvs_open(const char*ns,nvs_open_mode_t mode,nvs_handle_t*h){assert(std::string(ns)=="flightwall"&&mode==NVS_READWRITE);if(openError)return openError;*h=1;++openHandles;return ESP_OK;}
-void nvs_close(nvs_handle_t h){assert(h==1&&openHandles==1);--openHandles;}
-esp_err_t nvs_get_blob(nvs_handle_t h,const char*k,void*out,size_t*n){assert(h==1&&std::string(k)=="setProfiles"&&!out);if(readError)return readError;if(preferences.blob.empty())return ESP_ERR_NVS_NOT_FOUND;*n=preferences.blob.size();return ESP_OK;}
-esp_err_t nvs_set_blob(nvs_handle_t h,const char*k,const void*p,size_t n){assert(h==1&&std::string(k)=="setProfiles");if(setError)return setError;if(preferences.fail)return ESP_ERR_NVS_NOT_ENOUGH_SPACE;preferences.pending.assign(static_cast<const char*>(p),n);return ESP_OK;}
-esp_err_t nvs_commit(nvs_handle_t h){assert(h==1);if(commitError)return commitError;preferences.blob=preferences.pending;++preferences.writes;return ESP_OK;}
-esp_err_t nvs_get_stats(const char*part,nvs_stats_t*out){assert(!part);if(statsError)return statsError;*out={110,400,510,3};return ESP_OK;}
-SettingsProfileNvs::Diagnostic settingsProfileNvsDiagnostic;
 bool uiEnglish=false;
 SettingsProfiles &settingsProfiles(){static SettingsProfiles p;return p;}
 bool settingsProfilesStorageError=false,settingsWritePreparing=false,settingsWriteInProgress=false;
@@ -110,47 +104,22 @@ int main(int argc,char**argv){
  preferences.fail=true;post(req);assert(webServer.status==503&&settingsProfiles().profiles().size()==0);preferences.fail=false;
  busy=true;post(req);assert(webServer.status==503&&preferences.writes==0);busy=false;
  post(req);assert(webServer.status==200&&preferences.writes==1&&settingsProfiles().profiles().size()==1);
- assert(settingsProfileNvsDiagnostic.attempted&&settingsProfileNvsDiagnostic.error==ESP_OK&&openHandles==0);
  const auto priorMemory=std::string(settingsProfiles().encode().c_str());
- req["action"]="rename";req["name"]="New name";
- for(int failure=0;failure<4;++failure){
-  if(failure==0)openError=ESP_ERR_NVS_READ_ONLY;
-  if(failure==1)readError=ESP_ERR_NVS_TYPE_MISMATCH;
-  if(failure==2)setError=ESP_ERR_NVS_NOT_ENOUGH_SPACE;
-  if(failure==3)commitError=ESP_ERR_FLASH_OP_FAIL;
-  post(req);assert(webServer.status==503&&openHandles==0);
-  assert(std::string(settingsProfiles().encode().c_str())==priorMemory);
-  const char*step[]={"nvs_open","nvs_get_blob_size","nvs_set_blob","nvs_commit"};
-  const char*error[]={"ESP_ERR_NVS_READ_ONLY","ESP_ERR_NVS_TYPE_MISMATCH","ESP_ERR_NVS_NOT_ENOUGH_SPACE","ESP_ERR_FLASH_OP_FAIL"};
-  assert(webServer.response.find(step[failure])!=std::string::npos&&webServer.response.find(error[failure])!=std::string::npos);
-  assert(webServer.response.find("NVS entries used/free/total: 110/400/510")!=std::string::npos);
-  handleSettingsProfiles(false);JsonDocument diagnosis;assert(!deserializeJson(diagnosis,webServer.response));
-  assert(std::string(diagnosis["nvs_diagnostic"]["last_write"]["step"].as<const char*>())==step[failure]);
-  assert(diagnosis["nvs_diagnostic"]["last_write"]["requested_bytes"].as<size_t>()>0);
-  if(failure<=1)assert(diagnosis["nvs_diagnostic"]["last_write"]["previous_bytes"].isUnbound());
-  else assert(diagnosis["nvs_diagnostic"]["last_write"]["previous_bytes"].as<size_t>()==preferences.blob.size());
-  openError=readError=setError=commitError=ESP_OK;
- }
- // A failed statistics query must not replace the original write error or invent free space.
- statsError=ESP_ERR_FLASH_OP_FAIL;setError=ESP_ERR_NVS_NOT_ENOUGH_SPACE;
- post(req);assert(webServer.response.find("ESP_ERR_NVS_NOT_ENOUGH_SPACE")!=std::string::npos&&webServer.response.find("nvs_get_stats: ESP_ERR_FLASH_OP_FAIL")!=std::string::npos);
- handleSettingsProfiles(false);JsonDocument statsFailure;assert(!deserializeJson(statsFailure,webServer.response));
- assert(statsFailure["nvs_diagnostic"]["current"]["free_entries"].isUnbound());
- statsError=setError=ESP_OK;assert(preferences.writes==1);
- req["action"]="new";
+ preferences.fail=true;req["action"]="rename";req["name"]="New name";post(req);
+ assert(webServer.status==503&&std::string(settingsProfiles().encode().c_str())==priorMemory&&webServer.response.find("write_data")!=std::string::npos);
+ handleSettingsProfiles(false);JsonDocument diagnosis;assert(!deserializeJson(diagnosis,webServer.response));
+ assert(std::string(diagnosis["storage_diagnostic"]["backend"].as<const char*>())=="filesystem");
+ preferences.fail=false;assert(preferences.writes==1);req["action"]="new";
  auto saved=preferences.blob;SettingsProfiles reboot;assert(reboot.decodeStorage(saved.c_str(),saved.size()));assert(reboot.profiles().size()==1);
  req["values"]["otaDisable"]=true;post(req);assert(webServer.status==400&&preferences.writes==1&&preferences.blob==saved);req["values"]=f;
  req["action"]="rename";req["name"]="Night";post(req);assert(webServer.status==200&&std::string(settingsProfiles().profiles()[0]["name"].as<const char*>())=="Night");
  req["action"]="delete";post(req);assert(webServer.status==200&&settingsProfiles().profiles().size()==0);
- std::cout<<"Settings profiles: strict complete allowlist, secrets rejected, 8 presets, precision, PSRAM/OOM, compact NVS/reboot, HTTP auth/errors, exact NVS open/read/write/commit diagnostics and CRUD passed\n";
+ std::cout<<"Settings profiles: strict complete allowlist, secrets rejected, 8 presets, precision, PSRAM/OOM, compact storage/reboot, HTTP auth/errors, filesystem rollback and CRUD passed\n";
 }
 '''
 with tempfile.TemporaryDirectory(prefix='flightwall-presets-') as tmp:
  p=Path(tmp);(p/'test.cpp').write_text(code)
- (p/'esp_err.h').write_text("#pragma once\nusing esp_err_t=int;\nconstexpr int ESP_OK=0,ESP_ERR_NVS_NOT_FOUND=0x1102,ESP_ERR_NVS_TYPE_MISMATCH=0x1103,ESP_ERR_NVS_READ_ONLY=0x1104,ESP_ERR_NVS_NOT_ENOUGH_SPACE=0x1105,ESP_ERR_FLASH_OP_FAIL=0x6001;\nconst char *esp_err_to_name(esp_err_t);\n")
- (p/'nvs.h').write_text("#pragma once\n#include <cstddef>\n#include <esp_err.h>\nusing nvs_handle_t=unsigned;enum nvs_open_mode_t{NVS_READONLY,NVS_READWRITE};struct nvs_stats_t{size_t used_entries,free_entries,total_entries,namespace_count;};\nesp_err_t nvs_open(const char*,nvs_open_mode_t,nvs_handle_t*);void nvs_close(nvs_handle_t);esp_err_t nvs_get_blob(nvs_handle_t,const char*,void*,size_t*);esp_err_t nvs_set_blob(nvs_handle_t,const char*,const void*,size_t);esp_err_t nvs_commit(nvs_handle_t);esp_err_t nvs_get_stats(const char*,nvs_stats_t*);\n")
-
- args=['c++','-std=c++11','-DPROGMEM=','-Wall','-Wextra','-pedantic','-pthread','-fsanitize=address,undefined','-I'+str(p),'-DARDUINOJSON_ENABLE_ARDUINO_STRING=0','-DARDUINOJSON_ENABLE_ARDUINO_STREAM=0','-DARDUINOJSON_ENABLE_ARDUINO_PRINT=0','-I'+str(root/'tools/test_support'),'-I'+str(root/'include'),'-I'+str(root/'.pio/libdeps/adafruit_matrixportal_esp32s3/ArduinoJson/src'),str(p/'test.cpp'),str(root/'src/SettingsProfiles.cpp'),str(root/'src/SettingsProfilesUi.cpp'),str(root/'src/TemporaryPsram.cpp'),'-o',str(p/'test')]
+ args=['c++','-std=c++11','-DPROGMEM=','-Wall','-Wextra','-pedantic','-pthread','-fsanitize=address,undefined','-I'+str(root/'tools/test_support/profile_storage'),'-DARDUINOJSON_ENABLE_ARDUINO_STRING=0','-DARDUINOJSON_ENABLE_ARDUINO_STREAM=0','-DARDUINOJSON_ENABLE_ARDUINO_PRINT=0','-I'+str(root/'tools/test_support'),'-I'+str(root/'include'),'-I'+str(root/'.pio/libdeps/adafruit_matrixportal_esp32s3/ArduinoJson/src'),str(p/'test.cpp'),str(root/'src/SettingsProfiles.cpp'),str(root/'src/SettingsProfilesUi.cpp'),str(root/'src/TemporaryPsram.cpp'),'-o',str(p/'test')]
  for matrix,height in ((0,32),(1,32),(1,64)):
   subprocess.run(args+[f'-DFLIGHTWALL_HAS_MATRIX={matrix}',f'-DFLIGHTWALL_MATRIX_HEIGHT={height}'],check=True);subprocess.run([str(p/'test')],check=True)
   if args_cli.fixtures:

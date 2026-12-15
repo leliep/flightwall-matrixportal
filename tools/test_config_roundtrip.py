@@ -12,6 +12,7 @@ helpers='\n'.join(function(x)for x in ['bool applyActiveSiteProfile(', 'bool sit
 code=r'''
 #include "SiteProfiles.hpp"
 #include "SettingsProfiles.hpp"
+#include "SettingsProfileStorage.hpp"
 #include "RadarSweep.hpp"
 #include "RadarIdle.hpp"
 #include "IdleRadarLabels.hpp"
@@ -56,7 +57,8 @@ struct Flight{}networkFlight;struct Route{}currentRoute;size_t networkRadarPoint
 void setStatusLedBrightness(int){}void resetPageTransition(){}bool adsbSourceConfigured(int n){return n!=1||adsbUrl2.length();}
 String displayAscii(String s){return s;}
 bool parseTimeMinutes(const String&s,uint16_t&v){if(s.length()!=5||s[2]!=':')return false;int h=std::atoi(s.c_str()),m=std::atoi(s.c_str()+3);if(h<0||h>23||m<0||m>59)return false;v=h*60+m;return true;}
-SiteProfiles &siteProfiles(){static SiteProfiles p;return p;}SettingsProfiles &settingsProfiles(){static SettingsProfiles p;return p;}bool settingsProfilesStorageError=false;
+SiteProfiles &siteProfiles(){static SiteProfiles p;return p;}namespace SettingsProfileStorage {bool load(SettingsProfiles&){return true;}}
+SettingsProfiles &settingsProfiles(){static SettingsProfiles p;return p;}bool settingsProfilesStorageError=false;
 const char APP_VERSION[]="test",DEVICE_VARIANT[]="test";
 constexpr const char *DEFAULT_MQTT_HOST="mqtt.example",*DEFAULT_MQTT_USER="demo",*MQTT_PASSWORD="mqtt-test-pass",*DEFAULT_WIND_DIRECTION_TOPIC="direction",*DEFAULT_WIND_SPEED_TOPIC="speed",*DEFAULT_WIND_GUST_TOPIC="gust",*DEFAULT_RAIN_TOPIC="rain",*DEFAULT_ADSB_URL="http://receiver.example/data/aircraft.json",*DEFAULT_ROUTE_URL="https://adsb.im/api/0/routeset";
 constexpr int DEFAULT_MQTT_PORT=1883,DEFAULT_MAXIMUM_ALTITUDE_FT=15000,DEFAULT_PAGE_INTERVAL_MS=5000,DEFAULT_RADAR_SWEEP_INTERVAL_SECONDS=5;constexpr double DEFAULT_DISPLAY_RADIUS_KM=10,DEFAULT_FAR_ELEVATION_DEG=30,DEFAULT_SITE_LATITUDE=51,DEFAULT_SITE_LONGITUDE=6,DEFAULT_VIEW_HEADING=0;

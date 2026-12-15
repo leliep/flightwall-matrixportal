@@ -1,7 +1,7 @@
 # FlightWall – Getting Started
 
 Diese Anleitung beschreibt die grundlegende Einrichtung von FlightWall in der
-Firmwareversion `3.6.1-dual-target.112` (Stand: 15. Dezember 2026). Sie führt
+Firmwareversion `3.6.1-dual-target.113` (Stand: 15. Dezember 2026). Sie führt
 vom Hardwareaufbau bis zur ersten Flugzeuganzeige und erklärt auch die
 optionalen Komponenten.
 
@@ -241,6 +241,14 @@ Unter `/config` können bis zu acht benannte Einstellungsprofile angelegt werden
 im Pulldown auswählen, **Profil laden** und danach **Änderungen speichern**
 aktiviert die geladenen Werte ohne Neustart. Überschreiben, Umbenennen und Löschen
 speichern die Profilliste unmittelbar. Profile gehören zur Konfigurationssicherung.
+
+Ab `.113` werden Profile im vorhandenen Dateispeicher abgelegt und belegen
+keinen großen NVS-Einstellungsblock mehr. Bisherige NVS-Profile werden automatisch
+übernommen; die alte Kopie wird erst nach geprüfter Speicherung entfernt.
+Bei einem neuen, noch nicht eingerichteten Dateispeicher weist der Profilbereich
+auf die ausdrückliche Einrichtung unter `/lookups` hin. Ein bereits lesbares
+Dateisystem wird dabei erhalten. Vor einem Downgrade auf ältere Firmware eine
+aktuelle Konfigurationssicherung mit den Profilen herunterladen.
 
 Anzeige, Radar, Filter, Helligkeit, Nachtruhe und aktueller Standort werden erfasst;
 die aktuelle Standortauswahl wird beim Aktivieren aktualisiert. Andere Standorte,

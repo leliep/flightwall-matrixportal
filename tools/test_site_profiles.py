@@ -9,6 +9,7 @@ helpers='\n'.join(function(x) for x in ['bool validMqttClimateTopic(', 'bool pre
 code=r'''
 #include "SiteProfiles.hpp"
 #include "SettingsProfiles.hpp"
+#include "SettingsProfileStorage.hpp"
 #include "AirportCoordinates.hpp"
 #include "ManualAircraftSelection.hpp"
 #include "Geo.hpp"
@@ -38,8 +39,8 @@ bool settingsWritePreparing=false,settingsWriteInProgress=false;
 int preferencesMutex=2;uint32_t manualRebootAt=0;
 constexpr int BRIGHTNESS_LEVEL_COUNT=7,PAGE_COUNT=8;
 struct Prefs {
- bool fail=false;int writes=0;std::string blob;std::map<std::string,std::string> blobs;std::map<std::string,double> numbers;std::map<std::string,std::string> texts;
- size_t putBytes(const char*k,const void*p,size_t n){if(fail)return 0;++writes;blob.assign(static_cast<const char*>(p),n);blobs[k]=blob;return n;}
+ bool fail=false,profilesNeedCleanup=false;int writes=0;std::string blob;std::map<std::string,std::string> blobs;std::map<std::string,double> numbers;std::map<std::string,std::string> texts;
+ size_t putBytes(const char*k,const void*p,size_t n){if(fail||(profilesNeedCleanup&&std::string(k)=="siteProfiles"))return 0;++writes;blob.assign(static_cast<const char*>(p),n);blobs[k]=blob;return n;}
  void putString(const char*k,const String&v){texts[k]=v.c_str();++writes;}
  void putBool(const char*k,bool v){numbers[k]=v;++writes;}
  void putUChar(const char*k,int v){numbers[k]=v;++writes;}
@@ -49,6 +50,9 @@ struct Prefs {
  void putFloat(const char*k,float v){numbers[k]=v;++writes;}
  void putDouble(const char*k,double v){numbers[k]=v;++writes;}
 }preferences;
+std::string profileFile;
+namespace SettingsProfileStorage {bool save(const SettingsProfiles&p,bool restore){assert(restore);if(preferences.fail)return false;preferences.profilesNeedCleanup=false;auto b=p.encodeStorage();profileFile=b.c_str();return true;}}
+
 bool failAllocation=false,relocate=false;
 void *heap_caps_realloc(void*p,size_t n,uint32_t caps){assert(caps==(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));return failAllocation?nullptr:std::realloc(p,n);}
 void *heap_caps_malloc(size_t n,uint32_t caps){return heap_caps_realloc(nullptr,n,caps);}
@@ -255,8 +259,8 @@ int main(){
  previousWrites=preferences.writes;request["settings_profiles"]="invalid";manualRebootAt=0;
  post();assert(webServer.status==400&&preferences.writes==previousWrites&&!manualRebootAt);
  request.remove("settings_profiles");post();assert(webServer.status==200&&preferences.blobs["setProfiles"]=="existing-profile-data");
- request["settings_profiles"].to<JsonArray>();post();assert(webServer.status==200);
- SettingsProfiles emptySettings;auto sb=preferences.blobs["setProfiles"];
+ request["settings_profiles"].to<JsonArray>();preferences.profilesNeedCleanup=true;post();assert(webServer.status==200&&!preferences.profilesNeedCleanup);
+ SettingsProfiles emptySettings;auto sb=profileFile;assert(preferences.blobs["setProfiles"]=="existing-profile-data");
  assert(emptySettings.decodeStorage(sb.c_str(),sb.size())&&emptySettings.profiles().size()==0);
  std::cout<<"Site profiles: legacy migration/restore, active mirrors, strict validation, bounded PSRAM/OOM, profile changes and 150km airport/override templates passed\n";
 }

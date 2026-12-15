@@ -62,7 +62,7 @@ jobs:
       - name: Test temporary PSRAM buffers and TLS cleanup
         run: |
           python3 tools/test_site_profiles.py
-          python3 tools/test_settings_profiles.py
+          python3 tools/test_settings_profile_storage.py
           python3 tools/test_config_roundtrip.py --matrix 1 --height 32
           python3 tools/test_config_roundtrip.py --matrix 1 --height 64
           python3 tools/test_config_roundtrip.py --matrix 0 --height 32
