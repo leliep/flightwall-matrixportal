@@ -50,6 +50,7 @@ void detectSpecialTypes(Aircraft& aircraft) {
                 aircraft.airline;
   text.toUpperCase();
 
+  const bool securiteCivile = isSecuriteCivileCallsign(aircraft.flight);
   const bool germanAirforce = isGermanAirforceCallsign(aircraft.flight);
   if (germanAirforce)
     aircraft.specialTypes.push_back("German Airforce");
@@ -66,11 +67,11 @@ void detectSpecialTypes(Aircraft& aircraft) {
              aircraft.flight.startsWith("NRW")) {
     aircraft.specialTypes.push_back("police");
   }
-  if (!germanAirforce && (militaryCallsign || (aircraft.dbFlags & 1U) ||
+  if (!securiteCivile && !germanAirforce && (militaryCallsign || (aircraft.dbFlags & 1U) ||
       containsAny(text, {"MILITARY", "LUFTWAFFE", "AIR FORCE", "ARMY",
                          "NAVY", "MARINE", "HEER"})))
     aircraft.specialTypes.push_back("military");
-  if (containsAny(text, {"GOVERNMENT", "GOVT", "REGIERUNG",
+  if (securiteCivile || containsAny(text, {"GOVERNMENT", "GOVT", "REGIERUNG",
                          "BUNDESREPUBLIK", "STAATSFLUG", "STATE OF"}))
     aircraft.specialTypes.push_back("government");
   if (aircraft.category == "A7" ||

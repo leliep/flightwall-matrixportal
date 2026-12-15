@@ -1,6 +1,6 @@
 # PlatformIO und VS Code
 
-Stand: **Firmware `3.6.1-dual-target.110` · 15. Dezember 2026**.
+Stand: **Firmware `3.6.1-dual-target.111` · 15. Dezember 2026**.
 Für Hardwareaufbau und erste Einrichtung siehe [Getting Started](GETTING_STARTED.md),
 für alle Optionen die [README](README.md#liste-der-konfigurationsoptionen).
 
@@ -366,3 +366,13 @@ Airline-Anzeige, Unknown-Code-Sammlung und Cache-Laufzeit in allen drei
 Varianten, einschließlich ziviler Gegenbeispiele und irreführender
 Routenantworten. Die Lookup-Integration prüft außerdem die neuen Einträge
 LKO, IDR und DJT gegen die kompilierten Tabellen und den Quellenbericht.
+
+## Sécurité-civile-Einsatzrufzeichen ab .111
+
+`isSecuriteCivileCallsign()` erkennt `MILAN` mit einer numerisch beginnenden
+alphanumerischen Missionskennung. `MILAN7M` wird auf `FRU` aufgelöst, als
+Regierung klassifiziert und mit dem recherchierten Betreiber angezeigt.
+Die Zuordnung hat Vorrang vor abweichenden ADS-B-/Routenbetreibern und
+pauschalen Military-Datenbankflags. `MIL`, `MILAN` ohne Kennung und längere
+andere Wörter wie `MILANO1` werden nicht erfasst. Der Routen-Cache verwendet
+für diese Einsatzrufzeichen dieselbe kurze Laufzeit wie für andere Specials.

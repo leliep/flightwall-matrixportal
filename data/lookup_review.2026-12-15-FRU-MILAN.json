@@ -1,0 +1,45 @@
+{
+  "entries": [
+    {
+      "entry": {
+        "code": "FRU",
+        "name": "SECURITE CIVILE FRANCAISE"
+      },
+      "source": {
+        "url": "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html",
+        "retrieved_at": "2026-12-15T21:01:40+01:00",
+        "sha256": "ff4ea1eae7f394e2d2bbd544a8df594263a90abb9d55d8e108dae6719e845b79",
+        "input": "live download",
+        "records": [
+          {
+            "code": "FRU",
+            "company": "SECURITE CIVILE FRANCAISE",
+            "country": "FRANCE",
+            "telephony": "FRENCH RESCUE"
+          }
+        ]
+      }
+    }
+  ],
+  "observed": {
+    "callsign": "MILAN7M",
+    "hex": "3B7B3D",
+    "registration": "F-ZBMK",
+    "type": "DH8D",
+    "operator": "Securite civile francaise"
+  },
+  "evidence": [
+    {
+      "url": "https://www.airfleets.fr/ficheapp/plane-dh8-4623.htm",
+      "supports": "F-ZBMK / 3B7B3D / DHC-8 402MR / Securite Civile / FRU"
+    },
+    {
+      "url": "https://free.flightradar24.com/data/callsigns/milan7m",
+      "supports": "MILAN7M associated with F-ZBMK"
+    },
+    {
+      "url": "https://www.ecologie.gouv.fr/sites/default/files/documents/12.06.2024_DP_feux_de_forets_0.pdf#page=20",
+      "supports": "Dash 8 Q400 MR operational callsign MILAN"
+    }
+  ]
+}

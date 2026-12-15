@@ -128,7 +128,8 @@ String upperTrimmed(String value) {
 }
 
 bool shortLivedCallsign(const String& callsign) {
-  return isGermanAirforceCallsign(callsign) ||
+  return isSecuriteCivileCallsign(callsign) ||
+         isGermanAirforceCallsign(callsign) ||
          isMilitaryCallsign(callsign) || callsign.startsWith("BPO") ||
          callsign.startsWith("POL") || callsign.startsWith("HBT") ||
          callsign.startsWith("HUM") || callsign.startsWith("NRW") ||

@@ -95,6 +95,32 @@ int main() {
     assert(unknownAirlineCount() == 0);
     assert(shortLivedCallsign(text) && cacheTtl(text, true, "adsb.im") == 1800);
   }
+  // Civil-protection mission overrides stale airline/route data and broad military flags.
+  for (const char* text : {"MILAN7M", "MILAN78", "MILAN7A", "MILAN1", "MILAN01A"}) {
+    assert(isSecuriteCivileCallsign(text));
+    assert(!isMilitaryCallsign(text) && !isGermanAirforceCallsign(text));
+    assert(airlineCode(text) == String("FRU"));
+    assert(resolvedAirlineCode(text, "MIL") == String("FRU"));
+    for (unsigned flags : {0U, 1U}) {
+      Aircraft aircraft; aircraft.flight = text; aircraft.dbFlags = flags;
+      aircraft.type = "DH8D"; aircraft.airline = "Wrong military operator";
+      detectSpecialTypes(aircraft);
+      assert(hasType(aircraft, "government") && !hasType(aircraft, "military"));
+      Route route; route.airlineCode = "MIL";
+      assert(publish(aircraft, route).airline == String("SECURITE CIVILE FRANCAISE"));
+      assert(unknownAirlineCount() == 0);
+    }
+    assert(shortLivedCallsign(text) && cacheTtl(text, true, "adsb.im") == 1800);
+    assert(cacheTtl(text, true, "adsbdb") == 1800);
+  }
+  for (const char* text : {"MIL", "MIL123", "MILAN", "MILANO1", "MILANA7", "MILAN-7", "MILAN7?", "MILAN7-", "MILANES1"}) {
+    assert(!isSecuriteCivileCallsign(text));
+    assert(airlineCode(text) != String("FRU"));
+    assert(!shortLivedCallsign(text));
+  }
+  Aircraft unrelated; unrelated.flight = "MIL123"; unrelated.dbFlags = 1U;
+  detectSpecialTypes(unrelated);
+  assert(hasType(unrelated, "military") && !hasType(unrelated, "government"));
   // Prefix collisions stay civil; do not turn all VAN/GRI flights military.
   for (const char* text : {"VAN123", "VANTAGE1", "VANTAX02", "VANT02", "GRI123", "GRIFNEX1", "GRIFNA01", "PAC123", "PACKET12", "SONICA12", "FELONIA1", "FALCONIA", "BURROW12", "HAMMERED", "THORAX12", "VIRUSES1"}) {
     assert(!isGermanAirforceCallsign(text));

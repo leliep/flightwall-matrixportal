@@ -188,6 +188,7 @@ const AirlineName names[] = {
   {"FR", "Ryanair"},
   {"FRF", "Fleet Air International"},
   {"FRO", "Frost Air"},
+  {"FRU", "SECURITE CIVILE FRANCAISE"},
   {"FTL", "FLIGHTLINE"},
   {"FXT", "FLEXFLIGHT APS"},
   {"FYC", "FLY CHAM"},

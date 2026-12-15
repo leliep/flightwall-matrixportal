@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.6.1-dual-target.111 – 2026-12-15
+
+- MILAN-Einsatzrufzeichen mit numerisch beginnender alphanumerischer Missionskennung (z. B. MILAN7M) gezielt der französischen Sécurité civile / FRU zugeordnet
+- Vollständige Erkennung verhindert falschen MIL-Airline-Code und überlagert veraltete Betreiberangaben aus ADS-B- und Routendaten
+- Special-Klasse Regierung statt pauschaler Military-Einstufung aus Datenbankflags; kurze Routen-Cache-Laufzeit für Einsatzflüge
+- Offiziellen FRU-Betreibereintrag mit Quellenbeleg in Lookup-Quellen und generierte Tabelle aufgenommen
+- Regression für beide Matrixgrößen und Headless einschließlich falscher Präfixähnlichkeiten, Betreiberanzeige und Unknown-Code-Erfassung
+
 ## 3.6.1-dual-target.110 – 2026-12-15
 
 - Airport-Codes BNA (Nashville) und ESU (Essaouira-Mogador) einschließlich Koordinaten und Höhe in die Lookup-Quellen integriert

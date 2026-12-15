@@ -98,8 +98,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.110";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-15 reviewed BNA ESU CXB OCO lookups";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.111";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-15 French civil protection MILAN callsigns";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -3589,6 +3589,7 @@ String activeAdsbSourceName() {
 
 
 String airlineCode(const String &callsign) {
+  if (isSecuriteCivileCallsign(callsign)) return "FRU";
   if (isRegistrationCallsign(callsign.c_str())) return "";
   if (isGermanAirforceCallsign(callsign)) return "GAF";
   if (isMilitaryCallsign(callsign)) return "";
@@ -4261,7 +4262,9 @@ bool fetchLocalFlight() {
     providedAirline.trim();
     String providedAirlineComparison = providedAirline;
     providedAirlineComparison.toUpperCase();
-    if (selected.flight.startsWith("BPO")) {
+    if (isSecuriteCivileCallsign(selected.flight)) {
+      next.airline = translatedAirline;
+    } else if (selected.flight.startsWith("BPO")) {
       next.airline = "Bundespolizei";
     } else if (isGermanAirforceCallsign(selected.flight)) {
       next.airline = "German Airforce";

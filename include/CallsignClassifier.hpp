@@ -18,6 +18,12 @@ inline bool matchesMilitaryMissionCallsign(const String& callsign, const char* w
   return true;
 }
 
+// MILAN is the operational callsign of French civil-protection Dash aircraft.
+// Require a mission suffix: MIL / MILANO / MILAN alone are not operator codes.
+inline bool isSecuriteCivileCallsign(const String& callsign) {
+  return callsign.length() > 5 && matchesMilitaryMissionCallsign(callsign, "MILAN");
+}
+
 inline bool isGermanAirforceCallsign(const String& callsign) {
   // Standard and already observed abbreviated Luftwaffe prefixes.
   if (callsign.startsWith("GAF") || callsign.startsWith("VAD") ||
