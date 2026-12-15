@@ -25,7 +25,17 @@ checks=r'''<script>
  const sites=JSON.parse(by('siteProfilesData').value);assert(sites.profiles.length===2&&sites.profiles[0].latitude===51.79594&&sites.profiles[1].name==='Other','site editor lost list or stale data');
  by('settingsProfileName').value='Renamed';await click('Rename');assert(window.saved[0].name==='Renamed','rename');
  field('radius').value='45';await click('Overwrite');assert(window.saved[0].values.radius==='45','overwrite');
- window.failRequest=true;by('settingsProfileName').value='Must fail';await click('New');assert(window.saved.length===1&&by('settingsProfileHint').textContent.includes('HTTP 503'),'write failure hidden');assert(by('settingsProfileName').value==='Must fail','failed request lost profile name');window.failRequest=false;
+ window.failRequest=true;
+ for(const action of ['New','Rename','Overwrite','Delete']){
+  const prior=JSON.stringify(window.saved);by('settingsProfileName').value='Must fail';await click(action);
+  assert(JSON.stringify(window.saved)===prior&&by('settingsProfileHint').textContent.includes('HTTP 503'),'write failure hidden');
+  assert(by('settingsProfileHint').textContent.includes('ESP_ERR_NVS_NOT_ENOUGH_SPACE'),'server diagnostic hidden');
+  assert(by('settingsProfileHint').textContent.includes('<img src=x onerror=alert(1)>')&&!by('settingsProfileHint').querySelector('img'),'server response interpreted as HTML');
+  assert(by('settingsProfileName').value==='Must fail'&&!by('settingsProfileNew').disabled,'failed request lost input/controls');
+ }
+ window.failureBody='';await click('New');assert(by('settingsProfileHint').textContent.includes('HTTP 503'),'empty body lost HTTP status');
+ window.failureBody='x'.repeat(10000);await click('New');assert(by('settingsProfileHint').textContent.length<1800,'unbounded server error');
+ window.failRequest=false;
  await click('Delete');assert(window.saved.length===0&&by('settingsProfileLoad').disabled&&!by('settingsProfileNew').disabled,'delete last profile');
  for(let i=0;i<8;i++){by('settingsProfileName').value='P'+i;await click('New')}
  assert(window.saved.length===8&&by('settingsProfileNew').disabled,'eight limit');
@@ -39,10 +49,10 @@ for file in sorted(a.fixtures.glob('*.json')):
   fields+=f"<label><input name='{k}' type='{typ}' value='{html.escape(str(v),quote=True)}' {'checked' if v is True else ''}></label>"
  sites={'profiles':[{'name':'Original','latitude':0,'longitude':0,'elevation_m':0,'view_heading':0},{'name':'Other','latitude':52,'longitude':7,'elevation_m':1,'view_heading':0}],'active':0}
  controls="<input type='hidden' id='siteProfilesData' name='siteProfiles' value='"+html.escape(json.dumps(sites),quote=True)+"'><input id='siteAirportsData' value='[]'><select id='siteProfileChoice'></select><p id='siteProfileHint'></p><div id='siteProfileFields'></div>"+''.join("<button type='button' id='siteProfile"+x+"'></button>" for x in ['New','Apply','Delete'])
- stub='''<script>window.saved=[];window.posts=0;window.submits=0;window.confirm=()=>true;document.querySelector('form').addEventListener('submit',e=>{window.submits++;e.preventDefault()});window.fetch=async(url,opt)=>{
+ stub='''<script>window.failureBody='nvs_set_blob: ESP_ERR_NVS_NOT_ENOUGH_SPACE <img src=x onerror=alert(1)>';window.saved=[];window.posts=0;window.submits=0;window.confirm=()=>true;document.querySelector('form').addEventListener('submit',e=>{window.submits++;e.preventDefault()});window.fetch=async(url,opt)=>{
  if(url.startsWith('/api/site-airports'))return {ok:true,json:async()=>[]};
  if(opt?.method==='POST'){
- if(window.failRequest)return {ok:false,status:503};window.posts++;const p=JSON.parse(opt.body);
+ if(window.failRequest)return {ok:false,status:503,text:async()=>window.failureBody};window.posts++;const p=JSON.parse(opt.body);
  if(p.action==='new')window.saved.push({name:p.name,values:p.values});
  if(p.action==='rename')window.saved[p.index].name=p.name;
  if(p.action==='overwrite')window.saved[p.index].values=p.values;

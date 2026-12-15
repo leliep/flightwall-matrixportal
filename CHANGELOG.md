@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.6.1-dual-target.112 – 2026-12-15
+
+- Profil-Schreibpfad erfasst originale ESP-IDF-NVS-Fehler für Öffnen, Lesen der bisherigen Größe, Schreiben und Commit statt nur einer zurückgegebenen Bytezahl
+- HTTP-Fehler nennt Schritt, Fehlername/-nummer, bisherige und angeforderte Größe sowie NVS-Belegung; Profiloberfläche zeigt den Servertext sicher als Text an
+- Authentifizierte `/api/settings-profiles` liefert `nvs_diagnostic` mit aktueller Belegung und letzter Schreibdiagnose einschließlich Vorher-/Nachher-Werten
+- Diagnose bleibt im RAM bis zum nächsten NVS-Profil-Schreibversuch oder Neustart; keine zusätzlichen Diagnose-Schreibvorgänge, unveränderte NVS-Schlüssel und Datenformate
+- Fehlerregression für NVS-Öffnen/Lesen/Schreiben/Commit, fehlende Statistik und Browseranzeige bei Neu/Umbenennen/Überschreiben/Löschen
+
 ## 3.6.1-dual-target.111 – 2026-12-15
 
 - MILAN-Einsatzrufzeichen mit numerisch beginnender alphanumerischer Missionskennung (z. B. MILAN7M) gezielt der französischen Sécurité civile / FRU zugeordnet

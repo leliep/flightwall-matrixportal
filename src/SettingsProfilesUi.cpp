@@ -36,7 +36,10 @@ function render(selected=0){
 choose.addEventListener('change',()=>{name.value=profiles[Number(choose.value)].name});
 async function request(payload){
  const r=await fetch('/api/settings-profiles',payload?{method:'POST',headers:{'Content-Type':'application/json','X-FlightWall-Profiles':'1'},body:JSON.stringify(payload)}:{cache:'no-store'});
- if(!r.ok)throw Error(text('Profile konnten nicht gespeichert oder geladen werden (HTTP ','Could not save or load profiles (HTTP ')+r.status+').');
+ if(!r.ok){
+  let detail='';try{detail=(await r.text()).trim().slice(0,1600)}catch(e){}
+  throw Error(text('Profile konnten nicht gespeichert oder geladen werden (HTTP ','Could not save or load profiles (HTTP ')+r.status+').'+(detail?' '+detail:''));
+ }
  return r.json();
 }
 function capture(){

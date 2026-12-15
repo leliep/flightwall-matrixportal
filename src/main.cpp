@@ -5,6 +5,7 @@
 #include "ManualAircraftSelection.hpp"
 #include "SiteProfiles.hpp"
 #include "SettingsProfiles.hpp"
+#include "SettingsProfileNvs.hpp"
 #include "ConfigUi.hpp"
 #include "NumericForm.hpp"
 #include "WifiScan.hpp"
@@ -98,8 +99,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.111";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-15 French civil protection MILAN callsigns";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.112";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-15 precise profile NVS diagnostics";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -607,6 +608,7 @@ String siteName;
 SiteProfiles &siteProfiles() { static SiteProfiles profiles; return profiles; }
 SettingsProfiles &settingsProfiles() { static SettingsProfiles profiles; return profiles; }
 bool settingsProfilesStorageError = false;
+SettingsProfileNvs::Diagnostic settingsProfileNvsDiagnostic;
 std::atomic<bool> bootShowIp{true};
 bool bootScreenVisible = false;
 #if FLIGHTWALL_HAS_MATRIX
@@ -4684,6 +4686,7 @@ PsramBuffer settingsProfilesJson() {
   d["profiles"] = settingsProfiles().profiles();
   SettingsProfiles::fieldNames(d["fields"].to<JsonArray>());
   d["storage_error"] = settingsProfilesStorageError;
+  SettingsProfileNvs::appendDiagnostic(d["nvs_diagnostic"].to<JsonObject>(), settingsProfileNvsDiagnostic);
   PsramBuffer out;
   if(d.overflowed()) out.reserve(PsramBuffer::maximumSize+1);
   else serializeJson(d,out);
@@ -4712,9 +4715,14 @@ void handleSettingsProfiles(bool write) {
   settingsWritePreparing=true;
   if(xSemaphoreTake(preferencesMutex,pdMS_TO_TICKS(1000))!=pdTRUE){settingsWritePreparing=false;webServer.send(503,"text/plain","Preferences busy");return;}
   settingsWritePreparing=false;settingsWriteInProgress=true;
-  const bool saved=preferences.putBytes("setProfiles",bytes.c_str(),bytes.length())==bytes.length();
+  settingsProfileNvsDiagnostic=SettingsProfileNvs::write(bytes.c_str(),bytes.length());
+  const bool saved=settingsProfileNvsDiagnostic.error==ESP_OK;
   xSemaphoreGive(preferencesMutex);settingsWriteInProgress=false;
-  if(!saved){webServer.send(503,"text/plain; charset=utf-8",uiText("Profilspeicher voll oder Schreibfehler; bisherige Profile bleiben erhalten.","Profile storage full or write failed; previous profiles retained."));return;}
+  if(!saved){
+    char error[600];
+    SettingsProfileNvs::failureText(settingsProfileNvsDiagnostic,uiEnglish,error,sizeof(error));
+    webServer.send(503,"text/plain; charset=utf-8",error);return;
+  }
   settingsProfiles().swap(staged);settingsProfilesStorageError=false;
   sendPsramResponse("application/json; charset=utf-8",settingsProfilesJson());
 }

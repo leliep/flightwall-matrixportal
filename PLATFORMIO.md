@@ -1,6 +1,6 @@
 # PlatformIO und VS Code
 
-Stand: **Firmware `3.6.1-dual-target.111` · 15. Dezember 2026**.
+Stand: **Firmware `3.6.1-dual-target.112` · 15. Dezember 2026**.
 Für Hardwareaufbau und erste Einrichtung siehe [Getting Started](GETTING_STARTED.md),
 für alle Optionen die [README](README.md#liste-der-konfigurationsoptionen).
 
@@ -376,3 +376,24 @@ Die Zuordnung hat Vorrang vor abweichenden ADS-B-/Routenbetreibern und
 pauschalen Military-Datenbankflags. `MIL`, `MILAN` ohne Kennung und längere
 andere Wörter wie `MILANO1` werden nicht erfasst. Der Routen-Cache verwendet
 für diese Einsatzrufzeichen dieselbe kurze Laufzeit wie für andere Specials.
+
+## NVS-Diagnose der Einstellungsprofile ab .112
+
+Die authentifizierte Schnittstelle `/api/settings-profiles` enthält neben
+Profilen und Feldliste ein Objekt `nvs_diagnostic`. `current` zeigt die aktuelle
+NVS-Belegung; `last_write` enthält seit dem letzten Start den letzten
+NVS-Profil-Schreibversuch: Schritt, originalen ESP-IDF-Fehlernamen und Fehlercode,
+bisherige und angeforderte Bytezahl sowie NVS-Statistiken vor/nach dem Versuch.
+`previous_read_attempted` und `previous_read_error_code` zeigen, ob die
+bisherige Größe tatsächlich gelesen werden konnte; unbekannte Größen werden
+nicht als null Bytes ausgegeben. Bei fehlgeschlagener Statistik werden keine Belegungszahlen
+vorgegeben, sondern deren Fehler zurückgegeben. Die Zahlen sind NVS-Einträge,
+keine Bytes; freie Einträge beweisen wegen der Seitenaufteilung nicht, dass
+ein bestimmter Blob geschrieben werden kann.
+
+Die originale Fehlerursache von `nvs_open`, `nvs_get_blob_size`, `nvs_set_blob`
+oder `nvs_commit` wird im HTTP-503-Text und im Profilbereich angezeigt.
+Ein Timeout am bestehenden Preferences-Mutex und PSRAM-Probleme behalten
+eigene Fehlermeldungen. Die Diagnose wird weder in NVS gespeichert noch durch
+GET-Abfragen zurückgesetzt. Namespace `flightwall`, Schlüssel `setProfiles`,
+Profildatenformat und Konfigurations-/Lookup-Daten bleiben unverändert.

@@ -61,12 +61,16 @@ unterschiedlichen Firmwareimages und WLAN-Rückfallmodus weiter unten.
 
 Der [Prüfbericht zu den Konfigurationsdialogen](docs/config-dialog-audit-2026-12-14.md)
 beschreibt die Korrekturen und die Grenzen der lokalen Prüfung ab `.106`.
+Fehler beim Speichern von Einstellungsprofilen zeigen ab `.112` die konkrete
+Serverantwort einschließlich NVS-Schritt und Fehlercode. Unter
+`/api/settings-profiles` ist nach Anmeldung auch die aktuelle NVS-Belegung
+und die letzte NVS-Schreibdiagnose seit dem Start abrufbar.
 
 ## Aktueller Stand
 
 | Merkmal | Stand |
 |---|---|
-| Firmware | `3.6.1-dual-target.111` |
+| Firmware | `3.6.1-dual-target.112` |
 | Controller | Adafruit MatrixPortal S3 oder ESP32-S3 DevKitC-1 N16R8 |
 | Anzeige Matrixcontroller | 2 × 64×32 HUB75 (128×32 Pixel) oder eigener 128×64-Build, optional 125 nutzbare Spalten, und Web-Display |
 | Anzeige Headless-Controller | responsives Web-Display |
@@ -1230,7 +1234,7 @@ Das Routentest-Feld wird beim Seitenaufruf mit dem aktuellen Callsign vorbelegt.
 
 ### Liste der Konfigurationsoptionen
 
-Stand: **`3.6.1-dual-target.111` · Dokumentation geprüft am 15. Dezember 2026**. Die Tabellen beschreiben
+Stand: **`3.6.1-dual-target.112` · Dokumentation geprüft am 15. Dezember 2026**. Die Tabellen beschreiben
 die Bedienung unter `/config`.
 **Beide** bedeutet Matrix- und Headless-Variante, **Matrix** nur den
 Matrixcontroller. Angegebene Grenzen und Schrittweiten entsprechen dem Formular.
@@ -1672,7 +1676,7 @@ bevorzugte Downloadweg. Der Release-Job veröffentlicht derzeit diese beiden
 Images. **Das 128×64-Image ist als eigenes Actions-Artefakt oder aus einem
 lokalen Build erhältlich; das 128×32-Release-Image ist dafür ungeeignet.**
 Ein Versionstag im Format `v<APP_VERSION>`, beispielsweise
-`v3.6.1-dual-target.111`, veröffentlicht nach erfolgreichem Build-Job
+`v3.6.1-dual-target.112`, veröffentlicht nach erfolgreichem Build-Job
 automatisch:
 
 - `flightwall-matrixportal-<VERSION>.bin`
