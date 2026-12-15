@@ -120,6 +120,26 @@
           }
         ]
       }
+    },
+    {
+      "entry": {
+        "code": "STE",
+        "name": "FLY FAMG T/A AGULHAS 360"
+      },
+      "source": {
+        "url": "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html",
+        "retrieved_at": "2026-12-15T20:52:17+01:00",
+        "sha256": "ff4ea1eae7f394e2d2bbd544a8df594263a90abb9d55d8e108dae6719e845b79",
+        "input": "live download",
+        "records": [
+          {
+            "code": "STE",
+            "company": "FLY FAMG T/A AGULHAS 360",
+            "country": "SOUTH AFRICA",
+            "telephony": "STEAMLINE"
+          }
+        ]
+      }
     }
   ],
   "unresolved": [

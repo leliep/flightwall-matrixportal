@@ -421,6 +421,7 @@ const AirlineName names[] = {
   {"SRN", "Sirair"},
   {"SRR", "Star Air"},
   {"SSG", "SLOVAK GOVERNMENT FLIGHT SERVICE"},
+  {"STE", "FLY FAMG T/A AGULHAS 360"},
   {"STL", "Stapleford Flight Centre"},
   {"STQ", "Starwings Dortmund"},
   {"SUA", "Silesia Air"},

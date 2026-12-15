@@ -4,6 +4,7 @@
 
 - Airport-Codes BNA (Nashville) und ESU (Essaouira-Mogador) einschließlich Koordinaten und Höhe in die Lookup-Quellen integriert
 - Airline-Codes CXB (Comlux Aruba) und OCO (Ostend Air College) ergänzt; tatsächliche zivile Rufzeichen mit FAA-Daten abgeglichen
+- Vor OTA erneut erfassten Airline-Code STE (Fly FAMG / Agulhas 360) anhand der FAA-Daten ergänzt
 - MIL aus MILAN7M als unbestätigten Betreiberpräfix dokumentiert; kein falscher ziviler Lookup für den als Military erfassten DH8D
 - Generierte C++-Tabellen und kompilierten Lookup-Regressionsprüfungen erweitert; bestehende Ergänzungen und Konfigurationsformate unverändert
 
