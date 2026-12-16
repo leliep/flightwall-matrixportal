@@ -15,6 +15,8 @@ for key,value in [('siteName','Original'),('siteLat','51.8'),('siteLon','6.1'),(
  fields+=f"<label>{key}<input name='{key}' value='{value}' type='{'text' if key=='siteName' else 'number'}' step='any'></label>"
 fields+="</div>"
 fixture="<!doctype html><html lang='de'><meta charset='utf-8'><style>*{box-sizing:border-box}body{margin:16px}input,select{max-width:100%}.buttonRow{display:flex;flex-wrap:wrap;gap:8px}label{display:block;margin-bottom:8px}</style><form id='config'><label>Height<input type='number' name='observerElevation' step='any' value='42'></label><input name='radius' value='30'><input type='number' name='maximumAltitude' value='15000' min='1000' max='100000' step='500'>"+controls+fields+"<button id='submit'>Save</button></form>"
+catalog = re.search(r'R"ZONS\((.*?)\)ZONS"', (root/'src/ZonsAirports.generated.inc').read_text(), re.S)[1]
+fixture += "<script type='application/json' id='siteZonsAirportsData'>" + catalog + "</script>"
 stub='<script>window.fetch=async()=>({ok:true,json:async()=>'+json.dumps(airports)+'''});window.confirm=()=>true;</script>'''
 check=r'''<script>
 setTimeout(async()=>{try{
@@ -36,6 +38,14 @@ field('viewHeading').value='290';field('observerElevation').value='42';field('ra
 
 assert(by('siteProfileFields').contains(field('observerElevation')),'height grouped with profile');
 change('a:NRN');await wait();assert(field('siteName').value==='Weeze (NRN)'&&Number(field('siteLat').value)===51.6&&Number(field('observerElevation').value)===32&&Number(field('viewHeading').value)===290,'airport values and retained heading');
+assert(choose.querySelectorAll('option[value="a:NRN"]').length===1&&!choose.querySelector('option[value="z:NRN"]'),'local airport must take precedence');
+assert(choose.querySelectorAll('option[value^="z:"]').length===118,'regional group missing airports');
+const regional=choose.querySelector('option[value="z:VIE"]');
+assert(regional.textContent.includes('VIE')&&regional.textContent.includes('776 km'),'regional airport distance');
+change('z:VIE');await wait();
+const vienna=JSON.parse(by('siteZonsAirportsData').textContent).find(a=>a.code==='VIE');
+assert(field('siteName').value==='Wien (VIE)'&&Number(field('siteLat').value)===vienna.latitude&&Number(field('siteLon').value)===vienna.longitude&&Number(field('observerElevation').value)===vienna.elevation_m,'regional airport cannot be selected as a profile');
+by('siteProfileDelete').click();await wait();change('p:1');await wait();
 by('siteProfileNew').click();field('siteName').value='<script> & Büro';field('siteLat').value='52.1';field('observerElevation').value='105';field('viewHeading').value='45';by('siteProfileApply').click();await wait();
 assert(model().profiles.length===3&&model().profiles[2].name==='<script> & Büro','custom site');
 change('p:0');await wait();assert(field('siteName').value==='Original'&&Number(field('observerElevation').value)===42,'switch back');

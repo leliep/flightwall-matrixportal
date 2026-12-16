@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.6.1-dual-target.115 – 2026-12-16
+
+- Standortmenü um 119 Großflughäfen innerhalb von 1.000 km Luftlinie ab Zons ergänzt, mit IATA-Code, Entfernung, Koordinaten und Platzhöhe. Lokale Vorlagen haben bei doppelten IATA-Codes Vorrang.
+
 ## 3.6.1-dual-target.114 – 2026-12-16
 
 - Abschaltbare kleine graue Suchradiusanzeige rechts unten im Radar beider Matrixgrößen; initial aktiviert, berücksichtigt 125-Pixel-Breite, geteilte Ansicht und Callsign-Fußzeile

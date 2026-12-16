@@ -101,8 +101,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.114";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-16 optional radar radius";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.115";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-16 Zons airport templates";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -6630,7 +6630,12 @@ wifiScanResults.addEventListener('change',()=>{
 #if FLIGHTWALL_HAS_MATRIX
   html += F("<p class='muted'>UP/DOWN: manuell; beide Tasten: Automatik.</p>");
 #endif
-  if (configurationPage) { html += siteProfilesEditorScript(); html += settingsProfilesEditorScript(); html += configUiScript(); }
+  if (configurationPage) {
+    html += zonsAirportTemplatesHtml();
+    html += siteProfilesEditorScript();
+    html += settingsProfilesEditorScript();
+    html += configUiScript();
+  }
   html += F("</body></html>");
   translateWebPageToEnglish(html);
   // Insert all user values in one pass; names resembling placeholders stay literal.

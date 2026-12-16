@@ -1,5 +1,13 @@
 #include "SiteProfiles.hpp"
 
+const char *zonsAirportTemplatesHtml() {
+  static const char html[] PROGMEM =
+      "<script type='application/json' id='siteZonsAirportsData'>"
+#include "ZonsAirports.generated.inc"
+      "</script>";
+  return html;
+}
+
 const char *siteProfilesEditorScript() {
   static const char script[] PROGMEM = R"HTML(<script>
 (()=>{
@@ -8,6 +16,7 @@ const form=hidden.form,choose=document.getElementById('siteProfileChoice'),hint=
 const english=document.documentElement.lang==='en',text=(de,en)=>english?en:de;
 const confirmChange=message=>window.flightwallConfirm?window.flightwallConfirm(message):Promise.resolve(confirm(message));
 let model=JSON.parse(hidden.value),airports=JSON.parse(document.getElementById('siteAirportsData').value),request=0;
+const zonsAirports=JSON.parse(document.getElementById('siteZonsAirportsData')?.textContent??'[]');
 const fields={name:form.elements.namedItem('siteName'),latitude:form.elements.namedItem('siteLat'),longitude:form.elements.namedItem('siteLon'),elevation_m:form.elements.namedItem('observerElevation'),view_heading:form.elements.namedItem('viewHeading')};
 // Keep the existing elevation input, but show all profile fields together.
 if(group&&fields.elevation_m)group.append(fields.elevation_m.closest('label'));
@@ -20,9 +29,20 @@ function sync(){hidden.value=JSON.stringify(model)}
 function options(){
  choose.replaceChildren();const own=document.createElement('optgroup');own.label=text('Eigene Standorte','Saved sites');
  model.profiles.forEach((p,i)=>own.append(new Option(p.name||text('Standort ','Site ')+(i+1),'p:'+i)));
- choose.append(own);const near=document.createElement('optgroup');near.label=text('Flughafen-Vorlagen · 150 km','Airport templates · 150 km');
- [...airports].sort((a,b)=>a.distance_km-b.distance_km).forEach(a=>near.append(new Option(a.name+' ('+a.code+') · '+a.distance_km.toFixed(0)+' km','a:'+a.code)));
- choose.append(near);choose.value='p:'+model.active;sync();
+ choose.append(own);
+ const localCodes=new Set(airports.map(airport=>airport.code));
+ airportOptions(text('Flughafen-Vorlagen · 150 km','Airport templates · 150 km'), airports, 'a:');
+ airportOptions(text('Großflughäfen · 1.000 km ab Zons','Large airports · 1,000 km from Zons'),
+   zonsAirports.filter(airport=>!localCodes.has(airport.code)), 'z:');
+ choose.value='p:'+model.active;sync();
+}
+function airportOptions(label, rows, prefix){
+ const group=document.createElement('optgroup');
+ group.label=label;
+ for(const airport of [...rows].sort((a,b)=>a.distance_km-b.distance_km)){
+  group.append(new Option(airport.name+' ('+airport.code+') · '+airport.distance_km.toFixed(0)+' km',prefix+airport.code));
+ }
+ if(group.children.length)choose.append(group);
 }
 function fill(){const p=model.profiles[model.active];for(const [k,input] of Object.entries(fields))input.value=p[k];options()}
 function remember(){
@@ -46,7 +66,8 @@ choose.addEventListener('change',()=>{
  if(selected.startsWith('p:'))model.active=Number(selected.slice(2));
  else {
   if(model.profiles.length>=16){hint.textContent=text('Maximal 16 Standorte.','Maximum 16 sites.');choose.value='p:'+model.active;return}
-  const a=airports.find(a=>'a:'+a.code===selected);if(!a)return;
+  const choices=selected.startsWith('z:')?zonsAirports:airports;
+  const a=choices.find(airport=>airport.code===selected.slice(2));if(!a)return;
   const previous=model.profiles[model.active];model.profiles.push({name:a.name+' ('+a.code+')',latitude:a.latitude,longitude:a.longitude,elevation_m:a.elevation_m??previous.elevation_m,view_heading:previous.view_heading});model.active=model.profiles.length-1;
  }
  fill();pending();nearby();

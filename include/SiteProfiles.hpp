@@ -26,3 +26,4 @@ class SiteProfiles {
 };
 PsramBuffer nearbyAirportTemplates(double latitude, double longitude);
 const char *siteProfilesEditorScript();
+const char *zonsAirportTemplatesHtml();

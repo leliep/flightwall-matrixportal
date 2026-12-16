@@ -5,7 +5,7 @@ Der ESP32-S3 übernimmt Auswahl, CPA-Berechnung, Routenauflösung, Radar,
 Wetterdaten und Webbedienung selbstständig. Ein zusätzlicher FlightWall-Server
 ist nicht erforderlich.
 
-**Firmware: `3.6.1-dual-target.114` · Dokumentation: 16. Dezember 2026**
+**Firmware: `3.6.1-dual-target.115` · Dokumentation: 16. Dezember 2026**
 
 Drei Builds werden gemeinsam gepflegt:
 
@@ -432,6 +432,11 @@ ausdrücklich ausgelöste Speicheraktionen.
 ### Standortprofile
 
 Bis zu **16 Standorte** enthalten Bezeichnung, Koordinaten, Höhe und Blickrichtung.
+Die Gruppe **Großflughäfen · 1.000 km ab Zons** ergänzt 119 Vorlagen mit
+IATA-Code und Luftlinienentfernung ab Zons. Flughäfen, die bereits in der
+lokalen Gruppe stehen, sind dort auswählbar. Die Zons-Vorlagen enthalten
+Koordinaten und Platzhöhe aus dem [OurAirports-Datensatz](https://ourairports.com/data/).
+
 Flughafen-Vorlagen aus den vorhandenen Lookups stehen innerhalb von **150 km**
 zur Verfügung und erzeugen eigene Profile. Sie sind kein vollständiges
 Flugplatzverzeichnis; Höhe und Blickrichtung für den tatsächlichen Aufstellort prüfen.
@@ -510,7 +515,7 @@ oder in zusammengefassten Auswahlen angeordnet.
 | Option | Auswahl / Eingabe | Variante |
 |---|---|---|
 | Standortprofil | Pulldown mit bis zu 16 eigenen Profilen | Alle |
-| Flughafen-Vorlage | Flughäfen aus verfügbaren Lookup-Daten innerhalb von 150 km, nach Entfernung sortiert; legt ein eigenes Profil an | Alle |
+| Flughafen-Vorlage | Lokale Flughäfen bis 150 km und Großflughäfen bis 1.000 km ab Zons, jeweils nach Entfernung sortiert. Die Auswahl legt ein Standortprofil an. | Alle |
 | Standort bearbeiten | Neuer Standort, Änderungen übernehmen, Standort löschen; mindestens ein Profil bleibt erhalten | Alle |
 | Standortbezeichnung | Optional, bis zu 48 Unicode-Zeichen | Alle |
 | Breitengrad | −90 bis +90°, Schritt 0,000001° | Alle |
