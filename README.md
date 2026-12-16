@@ -5,7 +5,7 @@ Der ESP32-S3 übernimmt Auswahl, CPA-Berechnung, Routenauflösung, Radar,
 Wetterdaten und Webbedienung selbstständig. Ein zusätzlicher FlightWall-Server
 ist nicht erforderlich.
 
-**Firmware: `3.6.1-dual-target.113` · Dokumentation: 16. Dezember 2026**
+**Firmware: `3.6.1-dual-target.114` · Dokumentation: 16. Dezember 2026**
 
 Drei Builds werden gemeinsam gepflegt:
 
@@ -285,6 +285,12 @@ seiner Spuren lässt sich nur für das Radar ausblenden; die reguläre Flugzeuga
 wird dadurch nicht verändert. Punktierte Spuren zeigen beobachtete Positionen
 der letzten **60 Sekunden**. Sie sind abschaltbar, flüchtig und verwenden PSRAM.
 
+**Radius im Radar anzeigen** blendet den eingestellten Suchradius klein und grau
+rechts unten auf der LED-Matrix ein, z. B. `10 km` oder `10.5 km`. Bei der
+128×64-Callsign-Fußzeile steht er darüber. Die Option ist zunächst aktiviert,
+abschaltbar und Bestandteil der Einstellungsprofile; sie verändert weder
+Radarmaßstab noch Auswahlradius. Notfallziele haben Vorrang.
+
 Der Umlauf ist als **Punkt oder Strich** wählbar. Das Intervall zwischen den
 Umlaufstarts beträgt 1–10 Sekunden; `0` schaltet den Umlauf aus. Ein Umlauf dauert
 0,8–4,0 Sekunden. Ist seine Dauer länger als das Intervall, folgt der nächste
@@ -533,6 +539,7 @@ oder in zusammengefassten Auswahlen angeordnet.
 
 | Option | Auswahl / Eingabe | Variante |
 |---|---|---|
+| Radius im Radar anzeigen | Kleine graue Suchradiusanzeige rechts unten; Standard ein | Beide Matrixgrößen |
 | Bodenverkehr im Radar ausblenden | Ein / aus, standardmäßig aus; verbirgt Bodenziele und ihre Spuren nur im Radar | Alle |
 | Radarspuren | Ein / aus; beobachtete Positionen der letzten 60 Sekunden | Alle |
 | Radar-Umlauf | Punkt oder Strich | Alle |

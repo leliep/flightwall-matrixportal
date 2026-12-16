@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.6.1-dual-target.114 – 2026-12-16
+
+- Abschaltbare kleine graue Suchradiusanzeige rechts unten im Radar beider Matrixgrößen; initial aktiviert, berücksichtigt 125-Pixel-Breite, geteilte Ansicht und Callsign-Fußzeile
+- Anzeige übernimmt den aktuellen Radius inklusive halber Kilometer; Notfallmarkierungen behalten Vorrang
+- Konfiguration, Status, Sicherung und Einstellungsprofile enthalten die neue Matrixoption; vorhandene Profile erhalten beim Laden den Standardwert ohne Verlust anderer Werte
+- Neue Airline-Codes AIA, ABY, EVE und AGI anhand aktueller Quellen in Lookup-Quelldaten und generierte Tabelle integriert
+
 ## 3.6.1-dual-target.113 – 2026-12-15
 
 - Einstellungsprofile aus dem knappen NVS in zwei eigene Dateien des vorhandenen FFat-/LittleFS-Dateisystems verlagert; Profildaten und aktiver Dateizeiger benötigen keine NVS-Schreibvorgänge mehr

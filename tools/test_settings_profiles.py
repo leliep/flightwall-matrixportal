@@ -93,6 +93,22 @@ int main(int argc,char**argv){
  assert(!p.change("rename",0," ",JsonVariantConst()));assert(!p.change("overwrite",0,"",JsonVariantConst()));
  auto compact=p.encodeStorage();assert(!compact.failed()&&compact.length()<8192);SettingsProfiles loaded;
  assert(loaded.decodeStorage(compact.c_str(),compact.length()));assert(std::string(loaded.encode().c_str())==baseline.c_str());
+ // Profiles from .113 lack only the new radius option: both public and compact forms load.
+#if FLIGHTWALL_HAS_MATRIX
+ JsonDocument legacy;assert(!deserializeJson(legacy,baseline.c_str()));
+ for(JsonObject profile:legacy.as<JsonArray>()) profile["values"].remove("radarShowRadius");
+ SettingsProfiles migrated;assert(migrated.assign(legacy.as<JsonVariantConst>()));
+ assert(migrated.profiles()[0]["values"]["radarShowRadius"].as<bool>());
+ JsonDocument oldCompact;assert(!deserializeJson(oldCompact,compact.c_str()));
+ auto keys=oldCompact["fields"].as<JsonArray>();size_t removed=0;
+ for(size_t i=0;i<keys.size();++i) if(!strcmp(keys[i].as<const char*>(),"radarShowRadius")){removed=i;break;}
+ keys.remove(removed);for(JsonArray row:oldCompact["rows"].as<JsonArray>())row.remove(removed+1);
+ std::string oldJson;serializeJson(oldCompact,oldJson);
+ assert(migrated.decodeStorage(oldJson.c_str(),oldJson.size()));
+ assert(std::string(migrated.encodeStorage().c_str())==compact.c_str());
+ legacy[0]["values"]["radarShowRadius"]="true";assert(!migrated.assign(legacy.as<JsonVariantConst>()));
+ legacy[0]["values"].remove("radarShowRadius");legacy[0]["values"].remove("radius");assert(!migrated.assign(legacy.as<JsonVariantConst>()));
+#endif
  assert(!loaded.decodeStorage("{}",2));assert(std::string(loaded.encode().c_str())==baseline.c_str());
  assert(!loaded.decode("[]",SettingsProfiles::MaxBytes+1));
  failAllocation=true;assert(!p.change("rename",0,"OOM",JsonVariantConst()));failAllocation=false;assert(std::string(p.encode().c_str())==baseline.c_str());

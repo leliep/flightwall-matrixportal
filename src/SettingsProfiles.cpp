@@ -22,7 +22,7 @@ const Field fields[] = {
  {"siteLon","#",-180,180,false}, {"observerElevation","#",-500,9000,false},
  {"viewHeading","#",0,359,false},
 #if FLIGHTWALL_HAS_MATRIX
- {"display","!",0,0,false}, {"environmentIdle","!",0,0,false},
+ {"radarShowRadius","!",0,0,false}, {"display","!",0,0,false}, {"environmentIdle","!",0,0,false},
  {"matrixRain","!",0,0,false}, {"christmasIdle","!",0,0,false},
  {"christmasPterosaur","!",0,0,false}, {"bootShowIp","!",0,0,false},
  {"matrixOrientation","auto|normal|180",0,0,false}, {"matrixAutoInvert","!",0,0,false},
@@ -110,9 +110,19 @@ bool SettingsProfiles::valid(JsonVariantConst value) {
  return true;
 }
 bool SettingsProfiles::assign(JsonVariantConst value) {
- if(!valid(value)||measureJson(value)>MaxBytes)return false;
+ if(measureJson(value)>MaxBytes)return false;
  JsonDocument stage(&temporaryJsonAllocator());stage.set(value);
- if(stage.overflowed())return false;
+#if FLIGHTWALL_HAS_MATRIX
+ // Older backups/compact files predate this optional display control.
+ // Only this known missing field gets a default; all other validation stays strict.
+ if(stage.is<JsonArray>()) for(JsonObject profile:stage.as<JsonArray>()) {
+   if(profile["values"].is<JsonObject>()) {
+     auto values=profile["values"].as<JsonObject>();
+     if(values["radarShowRadius"].isUnbound()) values["radarShowRadius"]=true;
+   }
+ }
+#endif
+ if(stage.overflowed()||measureJson(stage)>MaxBytes||!valid(stage.as<JsonVariantConst>()))return false;
  using std::swap;swap(data_,stage);return true;
 }
 bool SettingsProfiles::decode(const char *json,size_t bytes) {

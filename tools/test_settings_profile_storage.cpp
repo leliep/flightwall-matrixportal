@@ -23,8 +23,8 @@ int main(int argc,char**argv){
  if(argc==3){
   std::ifstream saved(argv[2]);std::string json((std::istreambuf_iterator<char>(saved)),{});JsonDocument source;assert(!deserializeJson(source,json));
   SettingsProfiles live,restored;assert(live.assign(source["profiles"]));clean();hardware.legacy=compact(live);
-  assert(load(restored)&&plain(restored)==plain(live)&&hardware.legacy.empty());
-  SettingsProfiles boot;assert(load(boot)&&plain(boot)==plain(live));intact();
+  assert(load(restored)&&compact(restored)==compact(live)&&hardware.legacy.empty());
+  SettingsProfiles boot;assert(load(boot)&&compact(boot)==compact(live));intact();
   std::cout<<"Actual saved profiles: exact migration and reload passed\n";return 0;
  }
  SettingsProfiles old,next;assert(old.change("new",0,"Original",values));assert(next.assign(old.profiles()));assert(next.change("rename",0,"Renamed",JsonVariantConst()));

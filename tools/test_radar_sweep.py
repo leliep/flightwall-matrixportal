@@ -69,6 +69,7 @@ struct Display{
 RadarTrailStorage storage;RadarTrailStorage *radarTrailStorage=&storage;
 '''+point+r'''
 RadarPoint radarPoints[64];size_t radarPointCount=0;
+void drawRadarRadius(bool = false){}
 '''+''.join(function(f) for f in ['bool radarGroundVisible(bool onGround)', 'bool radarCollectionPass(uint8_t pass, bool selected, bool relevant, bool addedRowsOnly)', 'int16_t radarDisplayX(int16_t x)', 'int16_t radarDisplayY(int16_t y)', 'void drawRadarPixel(int16_t x, int16_t y, uint16_t color)', 'uint16_t radarPointColor(const RadarPoint &point)','int16_t radarCenterX()', 'void drawRadarRing()','bool radarPointCoordinates(float distanceKm, float bearing,\n                           int16_t &x, int16_t &y, int16_t width = MATRIX_WIDTH, bool fullViewport = false)','void drawRadarPage()', 'void drawPersistentRadar()'])+r'''
 void setTransitionPercent(uint8_t percent){transitionPercent=percent;}
 struct Prefs{

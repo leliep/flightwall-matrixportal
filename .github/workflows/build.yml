@@ -67,6 +67,7 @@ jobs:
           python3 tools/test_config_roundtrip.py --matrix 1 --height 64
           python3 tools/test_config_roundtrip.py --matrix 0 --height 32
           python3 tools/test_temporary_psram.py
+          python3 tools/test_radar_radius.py
           python3 tools/test_radar_sweep.py
           python3 tools/test_route_test_responses.py
           python3 tools/test_route_retry.py

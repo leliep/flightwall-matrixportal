@@ -143,7 +143,7 @@ const displayPanel=panels.get('display'),pageCard=control('page0On')?.closest('f
 if(pageCard&&control('matrixLayout'))take(['matrixLayout'],grid(pageCard));
 if(idle&&control('matrixRadarLabels'))take(['matrixRadarLabels'],grid(idle));
 if(radarCard){
- const g=grid(radarCard);take(['radarTrails','radarHideGround','radarSweepStyle','radarSweepInterval','radarSweepDuration'],g);
+ const g=grid(radarCard);take(['radarTrails','radarShowRadius','radarHideGround','radarSweepStyle','radarSweepInterval','radarSweepDuration'],g);
  for(const name of ['radarSweepStyle','radarSweepInterval','radarSweepDuration'])control(name)?.closest('label').classList.add('third');
  const d=make('details');d.append(make('summary','',t('Hinweise zum Radar','Radar notes')));for(const p of [...radarCard.querySelectorAll('p')])d.append(p);radarCard.append(d);
 }

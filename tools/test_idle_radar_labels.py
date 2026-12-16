@@ -66,6 +66,7 @@ struct Display{
    if(font[uint8_t(*c)*5+col]&(1<<row))drawPixel(px+col,py+row,color);
  }
 }matrix;
+void drawRadarRadius(bool = false){}
 int shows=0;void showMatrix(){++shows;}
 '''+''.join(function(f) for f in ['bool radarGroundVisible(bool onGround)', 'int16_t radarDisplayX(int16_t x)','int16_t radarDisplayY(int16_t y)','void drawRadarPixel(int16_t x, int16_t y, uint16_t color)', 'bool radarPointCoordinates(float distanceKm, float bearing,\n                           int16_t &x, int16_t &y, int16_t width = MATRIX_WIDTH, bool fullViewport = false)'])+r'''
 void drawRadarPage(){

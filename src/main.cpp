@@ -53,6 +53,7 @@ static_assert(FLIGHTWALL_MATRIX_HEIGHT == 32 || FLIGHTWALL_MATRIX_HEIGHT == 64,
 #include "RadarTrailStorage.hpp"
 #include "RadarSweep.hpp"
 #include "RadarIdle.hpp"
+#include "RadarRadius.hpp"
 #if FLIGHTWALL_HAS_MATRIX
 #include "MatrixRain.hpp"
 #include "ChristmasIdle.hpp"
@@ -100,8 +101,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.113";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-15 filesystem settings profiles";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.114";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-16 optional radar radius";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -292,6 +293,9 @@ size_t networkRadarPointCount = 0;
 RadarTrailStorage *radarTrailStorage = nullptr;
 bool radarTrailsEnabled = true;
 std::atomic<bool> radarHideGround{false};
+#if FLIGHTWALL_HAS_MATRIX
+std::atomic<bool> radarShowRadius{true};
+#endif
 // A separate display-core copy avoids reading configuration during rendering.
 bool displayedRadarTrailsEnabled = true;
 
@@ -2308,6 +2312,23 @@ void drawRadarRing() {
 }
 
 
+void drawRadarRadius(bool footerLabels = false) {
+#if FLIGHTWALL_HAS_MATRIX
+  if (!radarShowRadius.load(std::memory_order_relaxed)) return;
+  const int16_t bottom = radarFullHeight ? (footerLabels ? 56 : 64) : radarDrawOffsetY + 32;
+  const auto label = RadarRadius::label(displayRadiusKm, matrixLayoutWidth(), bottom);
+  // Emergency targets, even during their blink-off phase, always take priority.
+  for (size_t i = 0; i < radarPointCount && i < RADAR_POINT_LIMIT; ++i) {
+    const RadarPoint &point = radarPoints[i];
+    if (!(point.flags & RADAR_POINT_EMERGENCY) || !radarGroundVisible(point.flags & RADAR_POINT_GROUND)) continue;
+    int16_t x = 0, y = 0;
+    if (radarPointCoordinates(point.distanceKm, point.bearing, x, y, matrixLayoutWidth(), radarFullHeight) &&
+        label.intersects(radarDisplayX(x), radarDisplayY(y), (point.flags & RADAR_POINT_SELECTED) ? 1 : 0)) return;
+  }
+  RadarRadius::draw(matrix, label, 0x7bef);
+#endif
+}
+
 void drawRadarPage() {
   const bool lineSweep = radarSweepLine.load(std::memory_order_relaxed);
   const uint16_t sweepDuration = radarSweepDurationMs.load(std::memory_order_relaxed);
@@ -2403,6 +2424,7 @@ void drawRadarPage() {
       }
     }
   }
+  drawRadarRadius();
 }
 
 
@@ -2484,6 +2506,7 @@ void drawIdleFullRadar() {
     idleRadarRotation.reset();
     if (radarTrailStorage) matrix.fillRect(0, IDLE_RADAR_LABEL_Y, matrixLayoutWidth(), 8, 0);
   }
+  drawRadarRadius(true);
   radarFullHeight = false;
   showMatrix();
 }
@@ -2519,6 +2542,7 @@ void drawIdleSidebarRadar() {
       matrix.setCursor(1,(i-first)*pitch);matrix.print(name);
     }
   }else idleRadarRotation.reset();
+  drawRadarRadius();
   radarSideLabels = false;
   showMatrix();
 }
@@ -4787,6 +4811,7 @@ PsramBuffer configurationJson() {
   settings["altitude_filter"] = altitudeFilterEnabled;
   settings["maximum_altitude_ft"] = maximumAltitudeFt;
 #if FLIGHTWALL_HAS_MATRIX
+  settings["radar_show_radius"] = radarShowRadius.load(std::memory_order_relaxed);
   settings["matrix_rain_enabled"] = matrixRainEnabled.load(std::memory_order_relaxed);
   settings["christmas_idle_enabled"] = christmasIdleEnabled.load(std::memory_order_relaxed);
   settings["christmas_pterosaur_enabled"] = christmasPterosaurEnabled.load(std::memory_order_relaxed);
@@ -4880,6 +4905,9 @@ void handleConfigurationRestore() {
     webServer.send(400, "text/plain", "Invalid radar ground filter setting"); return;
   }
 #if FLIGHTWALL_HAS_MATRIX
+  if (!s["radar_show_radius"].isUnbound() && !s["radar_show_radius"].is<bool>()) {
+    webServer.send(400, "text/plain", "Invalid radar radius label setting"); return;
+  }
   if (!s["christmas_pterosaur_enabled"].isUnbound() && !s["christmas_pterosaur_enabled"].is<bool>()) {
     webServer.send(400, "text/plain", "Invalid Christmas pterosaur setting"); return;
   }
@@ -5018,6 +5046,9 @@ void handleConfigurationRestore() {
   preferences.putFloat("heading", restoredSite["view_heading"].as<float>());
   putBool("radarTrails", "radar_trails_enabled");
   putBool("radarHideGnd", "radar_hide_ground");
+#if FLIGHTWALL_HAS_MATRIX
+  putBool("radarRadius", "radar_show_radius");
+#endif
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
   putBool("radarIdle", "radar_idle_enabled");
 #endif
@@ -5814,6 +5845,13 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += "> " + String(uiText("Bodenverkehr im Radar ausblenden", "Hide ground traffic in radar")) + "</label><p class='muted'>" +
       String(uiText("Blendet Bodenziele samt Spuren im Matrix- und Webradar aus, auch ausgewählte und besondere Ziele. Nur das Radar wird gefiltert; Flugzeugauswahl, Journale und Notfallanzeige bleiben unverändert.",
       "Hides ground targets and their trails in the matrix and web radar, including selected and special targets. Only radar is filtered; aircraft selection, journals and emergency display are unchanged.")) + "</p>";
+#if FLIGHTWALL_HAS_MATRIX
+  html += "<label class='check'><input type='checkbox' name='radarShowRadius' value='1'";
+  html += checked(radarShowRadius.load(std::memory_order_relaxed));
+  html += "> " + String(uiText("Radius im Radar anzeigen", "Show radius in radar")) + "</label><p class='muted'>" +
+      String(uiText("Zeigt den eingestellten Suchradius klein und grau rechts unten auf der LED-Matrix, z. B. 10 km. Bei Flugnummern in der Fußzeile steht der Radius darüber.",
+                    "Shows the configured search radius in small gray text at the bottom right of the LED matrix, e.g. 10 km. With callsigns in the footer, the radius sits above them.")) + "</p>";
+#endif
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
   html += "<label>" + String(uiText("128×64-Anordnung", "128×64 layout")) + "<select name='matrixLayout'>";
   for (uint8_t layout = 0; layout <= LargeMatrixLayout::Full; ++layout) {
@@ -6822,6 +6860,9 @@ bool applyWebSettings() {
     radarSweepLastDraw = 0;
     radarTrailsEnabled = webServer.hasArg("radarTrails");
     radarHideGround.store(webServer.hasArg("radarHideGround"), std::memory_order_relaxed);
+#if FLIGHTWALL_HAS_MATRIX
+    radarShowRadius.store(webServer.hasArg("radarShowRadius"), std::memory_order_relaxed);
+#endif
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
     radarIdleEnabled.store(webServer.hasArg("radarIdleEnabled"), std::memory_order_relaxed);
 #endif
@@ -6978,6 +7019,9 @@ bool applyWebSettings() {
 #endif
     preferences.putBool("radarTrails", radarTrailsEnabled);
     preferences.putBool("radarHideGnd", radarHideGround.load(std::memory_order_relaxed));
+#if FLIGHTWALL_HAS_MATRIX
+    preferences.putBool("radarRadius", radarShowRadius.load(std::memory_order_relaxed));
+#endif
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
     preferences.putBool("radarIdle", radarIdleEnabled.load(std::memory_order_relaxed));
 #endif
@@ -7917,6 +7961,10 @@ void handleStatusApi() {
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
   json += ",\"radar_idle_enabled\":";
   json += radarIdleEnabled.load(std::memory_order_relaxed) ? "true" : "false";
+#endif
+#if FLIGHTWALL_HAS_MATRIX
+  json += ",\"radar_show_radius\":";
+  json += radarShowRadius.load(std::memory_order_relaxed) ? "true" : "false";
 #endif
   json += ",\"radar_hide_ground\":";
   json += radarHideGround.load(std::memory_order_relaxed) ? "true" : "false";
@@ -9539,6 +9587,9 @@ void setup() {
   adsbDbFallbackEnabled = preferences.getBool("routeFallback", true);
   radarTrailsEnabled = preferences.getBool("radarTrails", true);
   radarHideGround.store(preferences.getBool("radarHideGnd", false), std::memory_order_relaxed);
+#if FLIGHTWALL_HAS_MATRIX
+  radarShowRadius.store(preferences.getBool("radarRadius", true), std::memory_order_relaxed);
+#endif
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
   radarIdleEnabled.store(preferences.getBool("radarIdle", true), std::memory_order_relaxed);
 #endif

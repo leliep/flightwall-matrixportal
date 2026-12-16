@@ -1,0 +1,82 @@
+{
+  "entries": [
+    {
+      "entry": {
+        "code": "AIA",
+        "name": "Amelia"
+      },
+      "source": {
+        "url": "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html",
+        "retrieved_at": "2026-12-16T20:01:56+01:00",
+        "sha256": "ff4ea1eae7f394e2d2bbd544a8df594263a90abb9d55d8e108dae6719e845b79",
+        "input": "live download",
+        "records": [
+          {
+            "code": "AIA",
+            "company": "AMELIA",
+            "country": "FRANCE",
+            "telephony": "AMELIA"
+          }
+        ]
+      }
+    },
+    {
+      "entry": {
+        "code": "ABY",
+        "name": "Air Arabia"
+      },
+      "source": {
+        "url": "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html",
+        "retrieved_at": "2026-12-16T20:01:56+01:00",
+        "sha256": "ff4ea1eae7f394e2d2bbd544a8df594263a90abb9d55d8e108dae6719e845b79",
+        "input": "live download",
+        "records": [
+          {
+            "code": "ABY",
+            "company": "AIR ARABIA",
+            "country": "UNITED ARAB EMIRATES",
+            "telephony": "ARABIA"
+          }
+        ]
+      }
+    },
+    {
+      "entry": {
+        "code": "EVE",
+        "name": "Evelop Airlines"
+      },
+      "source": {
+        "url": "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html",
+        "retrieved_at": "2026-12-16T20:01:56+01:00",
+        "sha256": "ff4ea1eae7f394e2d2bbd544a8df594263a90abb9d55d8e108dae6719e845b79",
+        "input": "live download",
+        "records": [
+          {
+            "code": "EVE",
+            "company": "EVELOP AIRLINE, S.L.",
+            "country": "SPAIN",
+            "telephony": "EVELOP"
+          }
+        ]
+      }
+    },
+    {
+      "entry": {
+        "code": "AGI",
+        "name": "AlexJet Aviation Services"
+      },
+      "source": {
+        "url": "https://www.faa.gov/documentLibrary/media/Notice/N7340.927_foreign_ICAO_3LTD_additions_mods_%2810_Aug_2026%29_signed.pdf",
+        "effective_date": "2026-08-01",
+        "retrieved_at": "2026-12-16",
+        "record": {
+          "code": "AGI",
+          "company": "AlexJet Aviation Services",
+          "telephony": "ALEX",
+          "state": "United Arab Emirates"
+        },
+        "note": "Current assignment supersedes obsolete Mexican operator. Observed AGI004, hex 896711, A6-AFE; Falcon Luxe brand under AlexJet AOC."
+      }
+    }
+  ]
+}
