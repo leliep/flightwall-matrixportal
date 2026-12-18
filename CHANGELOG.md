@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.6.1-dual-target.119 – 2026-12-18
+
+- Weihnachtswichtel auf einem Stern mit verblassenden goldenen Funken und Weihnachtseule mit Anflug, Landung im Baum, Blinzeln und Abflug. Beide Matrixgrößen nutzen die vorhandenen freien Zeitfenster.
+
 ## 3.6.1-dual-target.118 – 2026-12-18
 
 - Gelegentlicher Geschenkabwurf aus Santas Schlitten mit zwei abklingenden Hüpfern. Das Paket bleibt im Schnee, bis der Schneeräumer es aus dem Bild schiebt.

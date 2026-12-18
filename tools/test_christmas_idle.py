@@ -207,18 +207,45 @@ int main(int argc,char**argv){
   assert(!first.empty()&&!second.empty()&&first!=second);
 
   ChristmasIdle::Animation scene;
-  bool penguin=false,snowman=false;
-  for(uint32_t t=0;t<310000;t+=100){
-   bool penguinFrame=false,snowmanFrame=false;
+  unsigned seen=0;
+  for(uint32_t t=0;t<620000;t+=100){
+   unsigned guests=0;
    scene.draw(t,width,height,[&](int x,int y,uint16_t c){
     assert(x>=0&&x<width&&y>=0&&y<height);
-    if(y>=height-26){penguinFrame|=c==0x4255;snowmanFrame|=c==0x6a9c;}
-   });
-   if(penguinFrame||snowmanFrame)assert(t>=120000);
-   assert(!penguinFrame||!snowmanFrame);
-   penguin|=penguinFrame;snowman|=snowmanFrame;
+    if(c==0x4255)guests|=1;
+    if(c==0x6a9c)guests|=2;
+    if(c==0xff40)guests|=4;
+    if(c==0x9a66)guests|=8;
+   },true,0,true);
+   if(guests)assert(t>=120000);
+   assert((guests&(guests-1))==0);
+   seen|=guests;
   }
-  assert(penguin&&snowman);
+  assert(seen==15);
+
+ }
+ // The star moves away from its sparks, and the owl holds its perch while blinking.
+ for(int width:{125,128})for(int height:{32,64}){
+  const int scale=height==64?2:1, perchX=width*3/5, perchY=height==64?37:18;
+  std::set<uint16_t> sparks;
+  int starX=width, nearestSpark=0;
+  ChristmasIdle::drawStarRider(2300,width,height,[&](int x,int,uint16_t c){
+   if(c==0xff40)starX=std::min(starX,x);
+   if(x<ChristmasIdle::starRiderLeft(2300,width,scale)){sparks.insert(c);nearestSpark=std::max(nearestSpark,x);}
+  });
+  assert(starX<width&&nearestSpark<starX&&sparks.size()>2);
+  for(bool reverse:{false,true}){
+   auto eye=[&](uint32_t t){
+    std::set<int> xs;
+    ChristmasIdle::drawChristmasOwl(t,width,height,perchX,perchY,reverse,
+     [&](int x,int,uint16_t c){if(c==0xfec0)xs.insert(x);});
+    return xs;
+   };
+   const auto open=eye(1800);
+   assert(open.size()==size_t(2*scale)&&eye(2400).empty()&&eye(2900)==open);
+   assert(reverse? *eye(900).begin()>*open.begin() : *eye(900).begin()<*open.begin());
+   assert(reverse? *eye(4100).begin()<*open.begin() : *eye(4100).begin()>*open.begin());
+  }
  }
  // The gift inherits Santa's direction, bounces twice and is moved only by blade contact.
  for(int width:{125,128})for(int height:{32,64})for(bool reverse:{false,true}){

@@ -5,7 +5,7 @@ Der ESP32-S3 übernimmt Auswahl, CPA-Berechnung, Routenauflösung, Radar,
 Wetterdaten und Webbedienung selbstständig. Ein zusätzlicher FlightWall-Server
 ist nicht erforderlich.
 
-**Firmware: `3.6.1-dual-target.118` · Dokumentation: 18. Dezember 2026**
+**Firmware: `3.6.1-dual-target.119` · Dokumentation: 18. Dezember 2026**
 
 Drei Builds werden gemeinsam gepflegt:
 
@@ -321,7 +321,10 @@ von einer zufällig gewählten Seite hinausschiebt. Schlitten und Flugzeug flieg
 abwechselnd vorbei. Das größere Rentier galoppiert mit bewegten Beinen.
 Flugzeug, Schlitten, Flugsaurier und Einhorn wählen für jeden Vorbeiflug eine
 zufällige Richtung. In freien Lücken rutscht gelegentlich ein Pinguin über den
-Schnee oder ein Schneemann taucht auf, blinzelt und hebt seinen Hut. Flugsaurier
+Schnee oder ein Schneemann taucht auf, blinzelt und hebt seinen Hut. Ein
+Weihnachtswichtel fliegt auf einem Stern und hinterlässt goldene Funken.
+Die Weihnachtseule landet im Baum, blinzelt und fliegt weiter. Die Auftritte
+nutzen nacheinander die freien Zeitfenster. Flugsaurier
 und Einhorn sind separat zuschaltbar und standardmäßig aus. Gelegentlich fällt
 ein Geschenk aus dem Schlitten, hüpft zweimal und bleibt im Schnee liegen,
 bis das Räumschild es erreicht und aus dem Bild schiebt.

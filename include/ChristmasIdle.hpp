@@ -692,6 +692,106 @@ class ChristmasGift {
   bool pushed_ = false;
 };
 
+inline int starRiderLeft(uint32_t elapsed, int width, int scale) {
+  return int(elapsed * uint32_t(width + 56 * scale) / UnicornDurationMs) - 16 * scale;
+}
+
+template<class Pixel>
+void drawStarRider(uint32_t elapsed, int width, int height, Pixel pixel) {
+  const int scale = height >= 64 ? 2 : 1;
+  const int left = starRiderLeft(elapsed, width, scale);
+  // Sparks stay where they were shed. Their brightness decays with their age.
+  const uint32_t lastSpark = elapsed / 90U * 90U;
+  for (uint32_t t = lastSpark;; t -= 90U) {
+    const uint32_t age = elapsed - t;
+    if (age >= 1080U) break;
+    const uint32_t seed = snowHash(t / 90U + 1U);
+    const int x = starRiderLeft(t, width, scale) + 2 * scale;
+    const int y = (8 + int(seed % 5U)) * scale + int(age / 360U);
+    const uint16_t color = snowColor(seed & 8U ? 0xfe20 : 0xffc0, (1080U - age) * 1000U / 1080U);
+    if (color) {
+      pixel(x, y, color);
+      if (scale == 2 && age < 270U) pixel(x, y + 1, color);
+    }
+    if (!t) break;
+  }
+  static const char *const rider[] = {
+    ".......W.....", "......RR.....", ".....RRR.....",
+    ".....RRF.....", ".....FWW.....", "....GGG......",
+    "....GGGR.....", ".....K..Y....", "..YY.YYYYY...",
+    "....YYYYYYYY.", "...YYYYYYYYYY", ".....YY.YY...",
+    "....Y.....Y..",
+  };
+  for (int y = 0; y < 13; ++y) for (int x = 0; x < 13; ++x) {
+    uint16_t color;
+    switch (rider[y][x]) {
+      case 'W': color = 0xffff; break;
+      case 'R': color = 0xf800; break;
+      case 'F': color = 0xfdb0; break;
+      case 'G': color = 0x05a0; break;
+      case 'K': color = 0x4208; break;
+      case 'Y': color = 0xff40; break;
+      default: continue;
+    }
+    for (int dy = 0; dy < scale; ++dy) for (int dx = 0; dx < scale; ++dx)
+      pixel(left + x * scale + dx, scale + y * scale + dy, color);
+  }
+}
+
+template<class Pixel>
+void drawChristmasOwl(uint32_t elapsed, int width, int height, int perchX, int perchY,
+                      bool fromRight, Pixel pixel) {
+  constexpr uint32_t LandMs = 1550, LeaveMs = 3400;
+  const int scale = height >= 64 ? 2 : 1;
+  const int start = fromRight ? width + 10 * scale : -10 * scale;
+  const int finish = fromRight ? -10 * scale : width + 10 * scale;
+  const int flightY = 3 * scale;
+  const int restingY = perchY - 8 * scale;
+  const bool perched = elapsed >= LandMs && elapsed < LeaveMs;
+  int x = perchX, top = restingY;
+  if (elapsed < LandMs) {
+    x = start + (perchX - start) * int(elapsed) / int(LandMs);
+    top = flightY + (restingY - flightY) * int(elapsed) / int(LandMs);
+  } else if (elapsed >= LeaveMs) {
+    const int departure = int(elapsed - LeaveMs);
+    const int duration = int(UnicornDurationMs - LeaveMs);
+    x += (finish - perchX) * departure / duration;
+    top += (flightY - restingY) * departure / duration;
+  }
+  static const char *const body[] = {
+    "...B...B...", "...BBBBB...", "..BWKWKWB..", "..BWYWYWB..",
+    "...BBAAB...", "...BAAAB...", "....BAB....", "....T.T....",
+  };
+  static const char *const wings[][4] = {
+    {"BB.......BB", "BBB.....BBB", ".BBB...BBB.", "..BBB.BBB.."},
+    {"..BBB.BBB..", ".BBB...BBB.", "BBB.....BBB", "BB.......BB"},
+  };
+  const auto paint = [&](int col, int row, uint16_t color) {
+    for (int dy = 0; dy < scale; ++dy) for (int dx = 0; dx < scale; ++dx)
+      pixel(x + (col - 5) * scale + dx, top + row * scale + dy, color);
+  };
+  if (!perched) {
+    const bool wingsUp = (elapsed / 130U) % 2U == 0;
+    for (int row = 0; row < 4; ++row) for (int col = 0; col < 11; ++col)
+      if (wings[wingsUp ? 0 : 1][row][col] == 'B')
+        paint(col, row + (wingsUp ? 1 : 4), 0x9a66);
+  }
+  const bool blink = elapsed >= 2320U && elapsed < 2540U;
+  for (int row = 0; row < 8; ++row) for (int col = 0; col < 11; ++col) {
+    uint16_t color;
+    switch (body[row][col]) {
+      case 'B': color = 0x9a66; break;
+      case 'A': color = 0xcd32; break;
+      case 'W': color = 0xffd6; break;
+      case 'K': color = blink ? 0x9a66 : 0x2108; break;
+      case 'Y': color = blink ? 0x9a66 : 0xfec0; break;
+      case 'T': color = 0xfd20; break;
+      default: continue;
+    }
+    paint(col, row, color);
+  }
+}
+
 class Animation {
  public:
   void reset() { active_ = false; }
@@ -792,7 +892,7 @@ class Animation {
       fromRight_ = (entropy & 2U) != 0;
       giftDropPhase_ = visitor == Visitor::Santa && !gift_.present() && (entropy & 12U) == 4U
           ? uint16_t(2800U + (entropy >> 4) % 2501U) : NoGiftDrop;
-      if (visitor == Visitor::Surprise) snowman_ = !snowman_;
+      if (visitor == Visitor::Surprise) surpriseIndex_ = (surpriseIndex_ + 1) % 4;
       visitor_ = visitor;
     }
     if (visitor == Visitor::Santa && phase_ >= giftDropPhase_) {
@@ -810,8 +910,18 @@ class Animation {
       case Visitor::Pterosaur: drawPterosaur(phase_ - 30000U, width, height, movingDot); break;
       case Visitor::Unicorn: drawUnicorn(unicornElapsed, width, height, movingDot); break;
       case Visitor::Surprise:
-        if (snowman_) drawSnowman(surpriseElapsed, width, height, movingDot);
-        else drawPenguin(surpriseElapsed, width, height, movingDot);
+        switch (surpriseIndex_) {
+          case 0: drawPenguin(surpriseElapsed, width, height, movingDot); break;
+          case 1: drawSnowman(surpriseElapsed, width, height, movingDot); break;
+          case 2: drawStarRider(surpriseElapsed, width, height, movingDot); break;
+          case 3: {
+            const int branchOffset = height >= 64 ? 10 : 5;
+            const int perchX = cx + (fromRight_ ? branchOffset : -branchOffset);
+            drawChristmasOwl(surpriseElapsed, width, height, perchX,
+                             top + treeHeight / 2 + 1, fromRight_, dot);
+            break;
+          }
+        }
         break;
       case Visitor::None: break;
     }
@@ -824,7 +934,8 @@ class Animation {
   enum class Visitor : uint8_t { None, Santa, Airplane, Pterosaur, Unicorn, Surprise };
   TimedVisitor unicorn_, surprise_;
   Visitor visitor_ = Visitor::None;
-  bool fromRight_ = false, snowman_ = true;
+  uint8_t surpriseIndex_ = 3;
+  bool fromRight_ = false;
   uint64_t snowMs_ = 0;
   uint32_t last_ = 0, phase_ = 0;
   bool active_ = false, pterosaur_ = false;
