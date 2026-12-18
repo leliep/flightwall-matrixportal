@@ -5,7 +5,7 @@ Der ESP32-S3 übernimmt Auswahl, CPA-Berechnung, Routenauflösung, Radar,
 Wetterdaten und Webbedienung selbstständig. Ein zusätzlicher FlightWall-Server
 ist nicht erforderlich.
 
-**Firmware: `3.6.1-dual-target.116` · Dokumentation: 18. Dezember 2026**
+**Firmware: `3.6.1-dual-target.117` · Dokumentation: 18. Dezember 2026**
 
 Drei Builds werden gemeinsam gepflegt:
 
@@ -318,9 +318,11 @@ Matrix-Regen ist ein grüner Zeichenregen über die gesamte Fläche. Weihnachten
 zeigt einen seitlich angeordneten Baum, funkelnde Lichter und unregelmäßig
 fallenden Schnee. Der Schnee sammelt sich am Boden, bis ein Schneeräumer ihn
 von einer zufällig gewählten Seite hinausschiebt. Schlitten und Flugzeug fliegen
-abwechselnd vorbei; die optionale Flugsaurier-Checkbox ergänzt einen weiteren
-Besucher mit Flügelschlag. Beide Animationen sind standardmäßig deaktiviert
-und auf die physischen Matrixvarianten beschränkt.
+abwechselnd vorbei. Das größere Rentier galoppiert mit bewegten Beinen.
+Flugzeug, Schlitten, Flugsaurier und Einhorn wählen für jeden Vorbeiflug eine
+zufällige Richtung. In freien Lücken rutscht gelegentlich ein Pinguin über den
+Schnee oder ein Schneemann taucht auf, blinzelt und hebt seinen Hut. Flugsaurier
+und Einhorn sind separat zuschaltbar und standardmäßig aus.
 
 Nachtruhe und Display-Aus schalten die normale Matrixdarstellung ab.
 Eine sonst leere Matrix zeigt nur den Betriebspunkt unten links; während

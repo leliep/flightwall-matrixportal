@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.6.1-dual-target.117 – 2026-12-18
+
+- Zufällige Flugrichtung je Weihnachtsbesucher, größeres galoppierendes Rentier und sporadischer Pinguin oder Schneemann in freien Zeitfenstern beider Matrixgrößen.
+- Airline-Lookup um VCG (Catreus AOC) ergänzt.
+
 ## 3.6.1-dual-target.116 – 2026-12-18
 
 - Optionales fliegendes Einhorn mit Galopp und verblassender Regenbogenspur in der Weihnachts-Ruheanzeige beider Matrixgrößen. Standardmäßig aus, auch in vorhandenen Profilen.

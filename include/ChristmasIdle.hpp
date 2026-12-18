@@ -225,51 +225,54 @@ void drawPterosaur(uint32_t elapsed, int width, int height, Pixel pixel) {
 template<class Pixel>
 void drawSanta(uint32_t elapsed, int width, int height, Pixel pixel) {
   static const char small[][35] = {
-    "       RRW                        ",
-    "      RRR W                       ",
-    "      FFW                         ",
-    "     WWWW                         ",
-    "  GGG RRRR                        ",
-    " GGGGGRRRRFF             B B      ",
-    " GGGGGRRRR         B     BBB      ",
-    " RRRRRRRRRRRR      BBBBBBBBFR     ",
-    "  RRRRRRRRRRR       BBBBBBB       ",
-    "   RRRRRRRRR         B  B         ",
-    "    Y   Y           B    B        ",
-    "  YYYYYYYYYYYY                    ",
-    " Y            Y                   ",
+    "       RRW          ",
+    "      RRR W         ",
+    "      FFW           ",
+    "     WWWW           ",
+    "  GGG RRRR          ",
+    " GGGGGRRRRFF        ",
+    " GGGGGRRRR         B",
+    " RRRRRRRRRRRR      B",
+    "  RRRRRRRRRRR       ",
+    "   RRRRRRRRR        ",
+    "    Y   Y           ",
+    "  YYYYYYYYYYYY      ",
+    " Y            Y     ",
   };
   static const char large[][44] = {
-    "           RR                              ",
-    "          RRRR                             ",
-    "         RRRRRW                            ",
-    "         RRRR  W                           ",
-    "         WWFFW                             ",
-    "         FFFFW                             ",
-    "        WWWWWW                             ",
-    "        WWWWW                              ",
-    "    GGG  RRRRR                             ",
-    "   GGGGGRRRRRRR                            ",
-    "  GGGGGGRRRRRRRFF                B B       ",
-    "  GGGGGGRRRRRRRFF              B BBB       ",
-    "  GGGGGGRRRRRRR                B  BB       ",
-    " RRRRRRRRRRRRRRRRR          BBBBBBBBFFR    ",
-    " RRRRRRRRRRRRRRRRR         BBBBBBBBBB      ",
-    "  RRRRRRRRRRRRRRR           BBBBBBB        ",
-    "   RRRRRRRRRRRRR             B   B         ",
-    "     YY      YY              B   B         ",
-    "     YY      YY             B     B        ",
-    "  YYYYYYYYYYYYYYYYY                        ",
-    " YY               YY                       ",
-    " Y                 Y                       ",
+    "           RR       ",
+    "          RRRR      ",
+    "         RRRRRW     ",
+    "         RRRR  W    ",
+    "         WWFFW      ",
+    "         FFFFW      ",
+    "        WWWWWW      ",
+    "        WWWWW       ",
+    "    GGG  RRRRR      ",
+    "   GGGGGRRRRRRR     ",
+    "  GGGGGGRRRRRRRFF   ",
+    "  GGGGGGRRRRRRRFF   ",
+    "  GGGGGGRRRRRRR     ",
+    " RRRRRRRRRRRRRRRRR  ",
+    " RRRRRRRRRRRRRRRRR  ",
+    "  RRRRRRRRRRRRRRR   ",
+    "   RRRRRRRRRRRRR    ",
+    "     YY      YY     ",
+    "     YY      YY     ",
+    "  YYYYYYYYYYYYYYYYY ",
+    " YY               YY",
+    " Y                 Y",
   };
   const bool detailed = height >= 64;
-  const int spriteWidth = detailed ? 43 : 34;
+  const int scale = detailed ? 2 : 1;
+  const int deer = detailed ? 26 : 19;
+  const int spriteWidth = deer + 17 * scale;
+  const int sleighWidth = detailed ? 20 : 15;
   const int spriteHeight = detailed ? 22 : 13;
   const int sx = int(elapsed * uint32_t(width + 2 * spriteWidth) / 9000U) - spriteWidth;
   const int sy = detailed ? 1 : 0;
   for (int y = 0; y < spriteHeight; ++y) {
-    for (int x = 0; x < spriteWidth; ++x) {
+    for (int x = 0; x < sleighWidth; ++x) {
       const char cell = detailed ? large[y][x] : small[y][x];
       uint16_t color;
       switch (cell) {
@@ -278,17 +281,48 @@ void drawSanta(uint32_t elapsed, int width, int height, Pixel pixel) {
         case 'F': color = 0xfdb0; break;
         case 'G': color = 0x05a0; break;
         case 'Y': color = 0xffe0; break;
-        case 'B': color = 0xa300; break;
         default: continue;
       }
       pixel(sx + x, sy + y, color);
     }
   }
-  // Reins join Santa's hand to the deer without crossing the face.
   const int hand = detailed ? 18 : 13;
-  const int deer = detailed ? 27 : 20;
-  for (int x = hand; x < deer; ++x)
+  for (int x = hand; x < deer + 2 * scale; ++x)
     pixel(sx + x, sy + (detailed ? 12 : 7), 0x5280);
+
+  static const char *const body[] = {
+    "..........A.A....",
+    ".........AA.AA...",
+    "..........A.A....",
+    "..........BBBB...",
+    ".........BBKBBFR.",
+    "..B.....BBBBBB...",
+    ".BBBBBBBBBBB.....",
+    "..BBBBBBBBB......",
+  };
+  static const char *const legs[][3] = {
+    {"..BB....BB.......", "...BB..BB........", "....K..K........."},
+    {"..BB...B.B.......", ".B.B...B..B......", "KK.....K...K....."},
+  };
+  const auto paint = [&](const char *row, int y) {
+    for (int x = 0; row[x]; ++x) {
+      uint16_t color;
+      switch (row[x]) {
+        case 'A': color = 0xc52c; break;
+        case 'B': color = 0xa300; break;
+        case 'F': color = 0xfdb0; break;
+        case 'K': color = 0x4208; break;
+        case 'R': color = detailed && (elapsed / 240U) % 2U ? 0xf980 : 0xf800; break;
+        default: continue;
+      }
+      for (int dy = 0; dy < scale; ++dy)
+        for (int dx = 0; dx < scale; ++dx)
+          pixel(sx + deer + x * scale + dx, sy + (detailed ? 0 : 2) + y * scale + dy, color);
+    }
+  };
+  for (int y = 0; y < 8; ++y) paint(body[y], y);
+  const auto &pose = legs[(elapsed / 155U) % 2U];
+  for (int y = 0; y < 3; ++y) paint(pose[y], y + 8);
 }
 // Two crisp yellow double flashes per second, fully dark between pulses.
 inline bool snowplowBeaconsOn(uint32_t elapsed) {
@@ -472,9 +506,10 @@ void drawUnicorn(uint32_t elapsed, int width, int height, Pixel pixel) {
   paint(pose[1], 8);
 }
 
-class UnicornFlight {
+class TimedVisitor {
  public:
   static constexpr uint32_t Inactive = UnicornDurationMs;
+  bool active() const { return flight_ < Inactive; }
   uint32_t advance(bool enabled, bool continuous, bool freeSky, uint32_t elapsed, uint32_t entropy) {
     if (!enabled) {
       armed_ = false;
@@ -506,6 +541,65 @@ class UnicornFlight {
   uint32_t wait_ = 0, flight_ = Inactive;
   bool armed_ = false;
 };
+
+template<class Pixel>
+void drawPenguin(uint32_t elapsed, int width, int height, Pixel pixel) {
+  const int scale = height >= 64 ? 2 : 1;
+  const int left = int(elapsed * uint32_t(width + 28 * scale) / UnicornDurationMs) - 14 * scale;
+  const int top = height - 2 - 7 * scale;
+  static const char *const slide[] = {
+    ".........DDD..", "........DDKDO.", ".......DDWWW..",
+    "......DDWWWW..", "..DDDDDWWWWW..", ".DWWWWWWWWW...", "..OO......O...",
+  };
+  static const char *const tumble[] = {
+    "......DDD.....", ".....DDKDO....", "....DDWWWW....",
+    "...DDWWWWD....", "...DDWWDD.....", "....O.D.......", ".....OO.......",
+  };
+  const bool turning = elapsed >= 3500U && elapsed < 4000U;
+  for (int y = 0; y < 7; ++y) for (int x = 0; x < 14; ++x) {
+    const char cell = (turning ? tumble : slide)[y][x];
+    if (cell == '.') continue;
+    const uint16_t color = cell == 'D' ? 0x4255 : cell == 'W' ? 0xffff : cell == 'K' ? 0x2108 : 0xfd20;
+    const int column = turning && elapsed >= 3750U ? 13 - x : x;
+    for (int dy = 0; dy < scale; ++dy) for (int dx = 0; dx < scale; ++dx)
+      pixel(left + column * scale + dx, top + y * scale + dy, color);
+  }
+  for (int dx = 2; dx < 17; dx += 4)
+    pixel(left - dx * scale, height - 3 - int((elapsed / 85U + unsigned(dx)) % 3U), 0xad7b);
+}
+
+template<class Pixel>
+void drawSnowman(uint32_t elapsed, int width, int height, Pixel pixel) {
+  const int scale = height >= 64 ? 2 : 1;
+  const int left = width / 4 - 5 * scale;
+  const int ground = height - 2;
+  const int rise = elapsed < 750U ? int(elapsed * 12 * scale / 750U) :
+      elapsed > 4250U ? int((UnicornDurationMs - elapsed) * 12 * scale / 750U) : 12 * scale;
+  const bool hatLifted = elapsed >= 2350U && elapsed < 3050U;
+  const bool blink = elapsed >= 1650U && elapsed < 1880U;
+  static const char *const sprite[] = {
+    "...HHH....", "...HHH....", "..HHHHH...", "...WWWW...",
+    "...EWEW...", "...WWWO...", "..RRRRR...", ".WWWBWWW..",
+    ".WWWWWWW..", "WWWWBWWWW.", "WWWWWWWWW.", ".WWWWWWW..",
+  };
+  for (int y = 0; y < 12; ++y) for (int x = 0; x < 10; ++x) {
+    const char cell = sprite[y][x];
+    if (cell == '.') continue;
+    uint16_t color;
+    switch (cell) {
+      case 'H': color = 0x6a9c; break;
+      case 'R': color = 0xf800; break;
+      case 'B': color = 0x4208; break;
+      case 'O': color = 0xfd20; break;
+      case 'E': color = blink ? 0xbdf7 : 0x2108; break;
+      default: color = 0xffff; break;
+    }
+    const int yy = ground - rise + (y - (cell == 'H' && hatLifted ? 2 : 0)) * scale;
+    for (int dy = 0; dy < scale && yy + dy < ground; ++dy)
+      for (int dx = 0; dx < scale; ++dx)
+        pixel(left + x * scale + dx, yy + dy, color);
+  }
+}
 
 class Animation {
  public:
@@ -592,16 +686,43 @@ class Animation {
     const bool unicornWindow = (phase_ >= 9000U && phase_ <= 15000U - UnicornDurationMs) ||
         (phase_ >= 24000U && phase_ <= 30000U - UnicornDurationMs) ||
         (pterosaur && phase_ >= 39000U && phase_ <= 45000U - UnicornDurationMs);
-    const uint32_t unicornElapsed = unicorn_.advance(unicorn, continuous, unicornWindow, elapsed, entropy);
-    if (unicornElapsed < UnicornDurationMs) drawUnicorn(unicornElapsed, width, height, dot);
-    else if (santa) drawSanta(phase_, width, height, dot);
-    else if (airplane) drawAirplane(phase_ - 15000U, width, height, dot);
-    else if (flyingPterosaur) drawPterosaur(phase_ - 30000U, width, height, dot);
+    const uint32_t unicornElapsed = unicorn_.advance(unicorn, continuous,
+        unicornWindow && !surprise_.active(), elapsed, entropy);
+    // Reserve the first gap for the snowplow, and avoid overlapping sky visitors.
+    const bool surpriseWindow = unicornWindow && phase_ >= 24000U;
+    const uint32_t surpriseElapsed = surprise_.advance(true, continuous,
+        surpriseWindow && !unicorn_.active(), elapsed, snowHash(entropy));
+    const Visitor visitor = unicornElapsed < UnicornDurationMs ? Visitor::Unicorn :
+        surpriseElapsed < UnicornDurationMs ? Visitor::Surprise :
+        santa ? Visitor::Santa : airplane ? Visitor::Airplane :
+        flyingPterosaur ? Visitor::Pterosaur : Visitor::None;
+    if (!continuous || visitor != visitor_) {
+      fromRight_ = (entropy & 2U) != 0;
+      if (visitor == Visitor::Surprise) snowman_ = !snowman_;
+      visitor_ = visitor;
+    }
+    const auto movingDot = [&](int x, int y, uint16_t color) {
+      dot(fromRight_ ? width - 1 - x : x, y, color);
+    };
     snow_.draw(width, height, dot);
+    switch (visitor) {
+      case Visitor::Santa: drawSanta(phase_, width, height, movingDot); break;
+      case Visitor::Airplane: drawAirplane(phase_ - 15000U, width, height, movingDot); break;
+      case Visitor::Pterosaur: drawPterosaur(phase_ - 30000U, width, height, movingDot); break;
+      case Visitor::Unicorn: drawUnicorn(unicornElapsed, width, height, movingDot); break;
+      case Visitor::Surprise:
+        if (snowman_) drawSnowman(surpriseElapsed, width, height, movingDot);
+        else drawPenguin(surpriseElapsed, width, height, movingDot);
+        break;
+      case Visitor::None: break;
+    }
   }
  private:
   GroundSnow snow_;
-  UnicornFlight unicorn_;
+  enum class Visitor : uint8_t { None, Santa, Airplane, Pterosaur, Unicorn, Surprise };
+  TimedVisitor unicorn_, surprise_;
+  Visitor visitor_ = Visitor::None;
+  bool fromRight_ = false, snowman_ = true;
   uint64_t snowMs_ = 0;
   uint32_t last_ = 0, phase_ = 0;
   bool active_ = false, pterosaur_ = false;

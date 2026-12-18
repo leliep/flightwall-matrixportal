@@ -142,8 +142,8 @@ int main(int argc,char**argv){
  }
  // The random wait respects both endpoints and waits for an unoccupied window.
  {
-  ChristmasIdle::UnicornFlight flight;
-  constexpr auto idle = ChristmasIdle::UnicornFlight::Inactive;
+  ChristmasIdle::TimedVisitor flight;
+  constexpr auto idle = ChristmasIdle::TimedVisitor::Inactive;
   assert(flight.advance(true,false,true,0,180000)==idle);
   assert(flight.advance(true,true,true,299999,0)==idle);
   assert(flight.advance(true,true,false,1,0)==idle);
@@ -183,6 +183,42 @@ int main(int argc,char**argv){
    assert(left>previous);previous=left;
    assert(bottom-top+1==(height==64?22:13));
   }
+ }
+ // A pass holds its sampled direction, even as the incoming entropy changes.
+ for(int height:{32,64})for(int width:{125,128}){
+  ChristmasIdle::Animation left,right;
+  std::array<uint16_t,128*64> a{},b{};
+  for(uint32_t t=0;t<=4600;t+=100){
+   a.fill(0);b.fill(0);
+   left.draw(t,width,height,[&](int x,int y,uint16_t c){a[y*128+x]=c;},false,t?2:0);
+   right.draw(t,width,height,[&](int x,int y,uint16_t c){b[y*128+x]=c;},false,t?0:2);
+  }
+  for(int y=0;y<height;++y)for(int x=0;x<width;++x)
+   assert((a[y*128+x]==0xa300)==(b[y*128+width-1-x]==0xa300));
+
+  std::set<int> first,second;
+  for(unsigned t:{3000U,3155U}){
+   const int deer=height==64?26:19, scale=height==64?2:1, span=deer+17*scale;
+   const int start=int(t*unsigned(width+2*span)/9000U)-span;
+   ChristmasIdle::drawSanta(t,width,height,[&](int x,int y,uint16_t c){
+    if(c==0x4208 && y>=(height==64?17:10)) (t==3000U?first:second).insert((y*128)+(x-start));
+   });
+  }
+  assert(!first.empty()&&!second.empty()&&first!=second);
+
+  ChristmasIdle::Animation scene;
+  bool penguin=false,snowman=false;
+  for(uint32_t t=0;t<310000;t+=100){
+   bool penguinFrame=false,snowmanFrame=false;
+   scene.draw(t,width,height,[&](int x,int y,uint16_t c){
+    assert(x>=0&&x<width&&y>=0&&y<height);
+    if(y>=height-26){penguinFrame|=c==0x4255;snowmanFrame|=c==0x6a9c;}
+   });
+   if(penguinFrame||snowmanFrame)assert(t>=120000);
+   assert(!penguinFrame||!snowmanFrame);
+   penguin|=penguinFrame;snowman|=snowmanFrame;
+  }
+  assert(penguin&&snowman);
  }
  // Own pterosaur drawings: recognizable beak/body and distinct wing poses.
  for(int height:{32,64})for(int width:{125,128}){
