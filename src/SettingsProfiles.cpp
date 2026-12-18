@@ -24,7 +24,7 @@ const Field fields[] = {
 #if FLIGHTWALL_HAS_MATRIX
  {"radarShowRadius","!",0,0,false}, {"display","!",0,0,false}, {"environmentIdle","!",0,0,false},
  {"matrixRain","!",0,0,false}, {"christmasIdle","!",0,0,false},
- {"christmasPterosaur","!",0,0,false}, {"bootShowIp","!",0,0,false},
+ {"christmasPterosaur","!",0,0,false}, {"christmasUnicorn","!",0,0,false}, {"bootShowIp","!",0,0,false},
  {"matrixOrientation","auto|normal|180",0,0,false}, {"matrixAutoInvert","!",0,0,false},
  {"brightnessButtonsEnabled","!",0,0,false}, {"matrixReducedWidth","!",0,0,false},
  {"autoLight","!",0,0,false}, {"brightness","0|1|2|3|4|5|6",0,0,false},
@@ -114,11 +114,12 @@ bool SettingsProfiles::assign(JsonVariantConst value) {
  JsonDocument stage(&temporaryJsonAllocator());stage.set(value);
 #if FLIGHTWALL_HAS_MATRIX
  // Older backups/compact files predate this optional display control.
- // Only this known missing field gets a default; all other validation stays strict.
+ // Only these known missing fields get defaults; all other validation stays strict.
  if(stage.is<JsonArray>()) for(JsonObject profile:stage.as<JsonArray>()) {
    if(profile["values"].is<JsonObject>()) {
      auto values=profile["values"].as<JsonObject>();
      if(values["radarShowRadius"].isUnbound()) values["radarShowRadius"]=true;
+     if(values["christmasUnicorn"].isUnbound()) values["christmasUnicorn"]=false;
    }
  }
 #endif

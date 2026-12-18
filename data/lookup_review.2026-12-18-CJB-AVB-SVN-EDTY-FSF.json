@@ -1,0 +1,65 @@
+{
+  "entries": [
+    {
+      "entry": {
+        "code": "CJB",
+        "name": "Coimbatore",
+        "latitude": 11.03,
+        "longitude": 77.043404,
+        "elevation_ft": 1324
+      },
+      "source": {
+        "url": "https://ourairports.com/data/",
+        "ident": "VOCB"
+      }
+    },
+    {
+      "entry": {
+        "code": "AVB",
+        "name": "Aviano",
+        "latitude": 46.031898,
+        "longitude": 12.596503,
+        "elevation_ft": 410
+      },
+      "source": {
+        "url": "https://ourairports.com/data/",
+        "ident": "LIPA"
+      }
+    },
+    {
+      "entry": {
+        "code": "SVN",
+        "name": "Hunter Army Airfield",
+        "latitude": 32.009998,
+        "longitude": -81.145699,
+        "elevation_ft": 41
+      },
+      "source": {
+        "url": "https://ourairports.com/data/",
+        "ident": "KSVN"
+      }
+    },
+    {
+      "entry": {
+        "code": "EDTY",
+        "name": "Schwäbisch Hall",
+        "latitude": 49.118332,
+        "longitude": 9.783889,
+        "elevation_ft": 1299
+      },
+      "source": {
+        "url": "https://ourairports.com/data/",
+        "ident": "EDTY"
+      }
+    },
+    {
+      "entry": {
+        "code": "FSF",
+        "name": "Fly7 Finland"
+      },
+      "source": {
+        "url": "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_1.html"
+      }
+    }
+  ]
+}

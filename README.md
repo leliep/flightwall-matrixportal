@@ -5,7 +5,7 @@ Der ESP32-S3 übernimmt Auswahl, CPA-Berechnung, Routenauflösung, Radar,
 Wetterdaten und Webbedienung selbstständig. Ein zusätzlicher FlightWall-Server
 ist nicht erforderlich.
 
-**Firmware: `3.6.1-dual-target.115` · Dokumentation: 16. Dezember 2026**
+**Firmware: `3.6.1-dual-target.116` · Dokumentation: 18. Dezember 2026**
 
 Drei Builds werden gemeinsam gepflegt:
 
@@ -596,6 +596,7 @@ BME280 und BH1750 werden automatisch erkannt; ihre I²C-Adressen werden nicht
 | Display eingeschaltet | Matrixausgabe ein / aus | Matrix |
 | Ruheanzeige | Leer / Betriebspunkt, Wetter, Radar, Matrix-Regen oder Weihnachten; Animationen standardmäßig aus | Matrix |
 | Flugsaurier im Weihnachtsmotiv | Ein / aus, standardmäßig aus; zusätzlicher Besucher mit Flügelschlag bei aktiver Weihnachtsanzeige | Beide Matrixgrößen |
+| Fliegendes Einhorn | Standardmäßig aus. Galoppiert mit verblassender Regenbogenspur durch das Weihnachtsmotiv, sobald nach einer zufälligen Wartezeit von zwei bis fünf Minuten der Himmel frei ist. | Beide Matrixgrößen |
 | Status-LED | Aus, schwach oder normal | Alle |
 | Nachtruhe / Nachtabsenkung | Ein / aus; Anfang und Ende als Uhrzeit, auch über Mitternacht; gleiche Zeiten deaktivieren die Nachtruhe | Alle |
 | IP-Adresse beim Start anzeigen | Ein / aus; standardmäßig ein, Version, Standort und Blickrichtung bleiben Teil der Startanzeige | Matrix |

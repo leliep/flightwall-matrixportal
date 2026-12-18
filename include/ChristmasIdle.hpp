@@ -416,15 +416,107 @@ class GroundSnow {
   uint32_t age_ = 0, plow_ = Idle;
   bool fromRight_ = false;
 };
+constexpr uint32_t UnicornDurationMs = 5000U;
+constexpr uint32_t UnicornMinWaitMs = 120000U;
+constexpr uint32_t UnicornMaxWaitMs = 300000U;
+
+template<class Pixel>
+void drawUnicorn(uint32_t elapsed, int width, int height, Pixel pixel) {
+  if (elapsed >= UnicornDurationMs) return;
+  const int scale = height >= 64 ? 2 : 1;
+  const int left = int(elapsed * uint32_t(width + 56 * scale) / UnicornDurationMs) - 16 * scale;
+  const int top = int((elapsed / 240U) % 4U == 1U) * scale;
+  const uint16_t rainbow[] = {0xf800, 0xfd20, 0xffe0, 0x07e0, 0x07ff, 0xa41f};
+  for (int dx = 1; dx <= 38 * scale; ++dx) {
+    const unsigned fade = 1000U * unsigned(39 * scale - dx) / unsigned(39 * scale);
+    const int wave = int((elapsed / 130U + unsigned(dx / (3 * scale))) % 6U);
+    for (int band = 0; band < 6; ++band) {
+      const int y = top + scale * 2 + band - (wave >= 3);
+      pixel(left - dx, y, snowColor(rainbow[band], fade));
+    }
+  }
+
+  // White silhouette, golden horn, magenta mane and tail, dark eye and hooves.
+  static const char *const body[] = {
+    "..............H.",
+    "............WH..",
+    "..........MMWW..",
+    ".........MMWEWW.",
+    ".MMWWWWWWWMWWWW.",
+    "MMMWWWWWWWWW....",
+    "..MWWWWWWWW.....",
+  };
+  static const char *const legs[][2] = {
+    {"....WW...WW.....", "...KK.....KK...."},
+    {"..WW..W.W..WW...", "..K...K.K...K..."},
+  };
+  const auto paint = [&](const char *row, int y) {
+    for (int x = 0; row[x]; ++x) {
+      uint16_t color;
+      switch (row[x]) {
+        case 'W': color = 0xffff; break;
+        case 'H': color = 0xffe0; break;
+        case 'M': color = 0xf81f; break;
+        case 'E': color = 0x2108; break;
+        case 'K': color = 0x8410; break;
+        default: continue;
+      }
+      for (int dy = 0; dy < scale; ++dy)
+        for (int dx = 0; dx < scale; ++dx)
+          pixel(left + x * scale + dx, top + y * scale + dy, color);
+    }
+  };
+  for (int y = 0; y < 7; ++y) paint(body[y], y);
+  const auto &pose = legs[(elapsed / 140U) % 2U];
+  paint(pose[0], 7);
+  paint(pose[1], 8);
+}
+
+class UnicornFlight {
+ public:
+  static constexpr uint32_t Inactive = UnicornDurationMs;
+  uint32_t advance(bool enabled, bool continuous, bool freeSky, uint32_t elapsed, uint32_t entropy) {
+    if (!enabled) {
+      armed_ = false;
+      flight_ = Inactive;
+      return Inactive;
+    }
+    if (!armed_ || (!continuous && flight_ < Inactive)) {
+      arm(entropy);
+      flight_ = Inactive;
+      return Inactive;
+    }
+    if (flight_ < Inactive) {
+      flight_ += elapsed;
+      if (flight_ >= Inactive) {
+        flight_ = Inactive;
+        arm(entropy);
+      }
+      return flight_;
+    }
+    wait_ = elapsed >= wait_ ? 0 : wait_ - elapsed;
+    if (!wait_ && freeSky) flight_ = 0;
+    return flight_;
+  }
+ private:
+  void arm(uint32_t entropy) {
+    wait_ = UnicornMinWaitMs + entropy % (UnicornMaxWaitMs - UnicornMinWaitMs + 1U);
+    armed_ = true;
+  }
+  uint32_t wait_ = 0, flight_ = Inactive;
+  bool armed_ = false;
+};
+
 class Animation {
  public:
   void reset() { active_ = false; }
   template<class Pixel>
-  void draw(uint32_t now, int width, int height, Pixel pixel, bool pterosaur = false, uint32_t entropy = 0) {
+  void draw(uint32_t now, int width, int height, Pixel pixel, bool pterosaur = false, uint32_t entropy = 0, bool unicorn = false) {
     if (width < 32 || height < 16) return;
     const uint64_t previousSnowMs = snowMs_;
     uint32_t elapsed = 0;
-    if (!active_ || uint32_t(now - last_) > 500 || pterosaur != pterosaur_) {
+    const bool continuous = active_ && uint32_t(now - last_) <= 500 && pterosaur == pterosaur_;
+    if (!continuous) {
       phase_ = snow_.restartPhase();
     } else {
       elapsed = now - last_;
@@ -494,18 +586,22 @@ class Animation {
     dot(cx - 1, top - 2, star);
     dot(cx + 1, top - 2, star);
     dot(cx, top - 1, star);
-    // Optional third visitor; without it the original two-visitor cycle stays intact.
-    if (pterosaur && phase_ >= 30000U && phase_ < 39000U)
-      drawPterosaur(phase_ - 30000U, width, height, dot);
-    // Alternate sky visitors, fifteen seconds apart, without restarting snow.
-    if (phase_ >= 15000U && phase_ < 24000U)
-      drawAirplane(phase_ - 15000U, width, height, dot);
-    // Santa follows the same nine-second visitor window.
-    if (phase_ < 9000U) drawSanta(phase_, width, height, dot);
+    const bool santa = phase_ < 9000U;
+    const bool airplane = phase_ >= 15000U && phase_ < 24000U;
+    const bool flyingPterosaur = pterosaur && phase_ >= 30000U && phase_ < 39000U;
+    const bool unicornWindow = (phase_ >= 9000U && phase_ <= 15000U - UnicornDurationMs) ||
+        (phase_ >= 24000U && phase_ <= 30000U - UnicornDurationMs) ||
+        (pterosaur && phase_ >= 39000U && phase_ <= 45000U - UnicornDurationMs);
+    const uint32_t unicornElapsed = unicorn_.advance(unicorn, continuous, unicornWindow, elapsed, entropy);
+    if (unicornElapsed < UnicornDurationMs) drawUnicorn(unicornElapsed, width, height, dot);
+    else if (santa) drawSanta(phase_, width, height, dot);
+    else if (airplane) drawAirplane(phase_ - 15000U, width, height, dot);
+    else if (flyingPterosaur) drawPterosaur(phase_ - 30000U, width, height, dot);
     snow_.draw(width, height, dot);
   }
  private:
   GroundSnow snow_;
+  UnicornFlight unicorn_;
   uint64_t snowMs_ = 0;
   uint32_t last_ = 0, phase_ = 0;
   bool active_ = false, pterosaur_ = false;

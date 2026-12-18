@@ -57,6 +57,7 @@ JsonDocument fixture(){
   assert(found);
  }
 #if FLIGHTWALL_HAS_MATRIX
+ o["christmasUnicorn"]=false;
  o["lowLux"]="1";o["highLux"]="500";
  for(int i=0;i<8;++i){char k[16];std::snprintf(k,sizeof(k),"order%d",i);o[k]=std::to_string(i);}
 #endif
@@ -93,16 +94,22 @@ int main(int argc,char**argv){
  assert(!p.change("rename",0," ",JsonVariantConst()));assert(!p.change("overwrite",0,"",JsonVariantConst()));
  auto compact=p.encodeStorage();assert(!compact.failed()&&compact.length()<8192);SettingsProfiles loaded;
  assert(loaded.decodeStorage(compact.c_str(),compact.length()));assert(std::string(loaded.encode().c_str())==baseline.c_str());
- // Profiles from .113 lack only the new radius option: both public and compact forms load.
+ // Older public and compact profiles lack the radius and unicorn options.
 #if FLIGHTWALL_HAS_MATRIX
  JsonDocument legacy;assert(!deserializeJson(legacy,baseline.c_str()));
- for(JsonObject profile:legacy.as<JsonArray>()) profile["values"].remove("radarShowRadius");
+ for(JsonObject profile:legacy.as<JsonArray>()) {
+  profile["values"].remove("radarShowRadius");profile["values"].remove("christmasUnicorn");
+ }
  SettingsProfiles migrated;assert(migrated.assign(legacy.as<JsonVariantConst>()));
  assert(migrated.profiles()[0]["values"]["radarShowRadius"].as<bool>());
+ assert(migrated.profiles()[0]["values"]["christmasUnicorn"]==false);
  JsonDocument oldCompact;assert(!deserializeJson(oldCompact,compact.c_str()));
- auto keys=oldCompact["fields"].as<JsonArray>();size_t removed=0;
- for(size_t i=0;i<keys.size();++i) if(!strcmp(keys[i].as<const char*>(),"radarShowRadius")){removed=i;break;}
- keys.remove(removed);for(JsonArray row:oldCompact["rows"].as<JsonArray>())row.remove(removed+1);
+ auto keys=oldCompact["fields"].as<JsonArray>();
+ for(const char *field:{"radarShowRadius","christmasUnicorn"}){
+  for(size_t i=0;i<keys.size();++i) if(!strcmp(keys[i].as<const char*>(),field)){
+   keys.remove(i);for(JsonArray row:oldCompact["rows"].as<JsonArray>())row.remove(i+1);break;
+  }
+ }
  std::string oldJson;serializeJson(oldCompact,oldJson);
  assert(migrated.decodeStorage(oldJson.c_str(),oldJson.size()));
  assert(std::string(migrated.encodeStorage().c_str())==compact.c_str());

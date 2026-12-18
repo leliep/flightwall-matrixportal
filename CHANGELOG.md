@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.6.1-dual-target.116 – 2026-12-18
+
+- Optionales fliegendes Einhorn mit Galopp und verblassender Regenbogenspur in der Weihnachts-Ruheanzeige beider Matrixgrößen. Standardmäßig aus, auch in vorhandenen Profilen.
+- Lookup-Tabellen um CJB, AVB, SVN, EDTY und FSF ergänzt.
+
 ## 3.6.1-dual-target.115 – 2026-12-16
 
 - Standortmenü um 119 Großflughäfen innerhalb von 1.000 km Luftlinie ab Zons ergänzt, mit IATA-Code, Entfernung, Koordinaten und Platzhöhe. Lokale Vorlagen haben bei doppelten IATA-Codes Vorrang.

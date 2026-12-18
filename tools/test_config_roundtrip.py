@@ -49,7 +49,7 @@ uint8_t statusLedBrightnessMode=1,manualBrightnessIndex=1,activeAdsbSource=0,cur
 String adsbUrl1="http://receiver.example/data/aircraft.json",adsbUrl2,routeUrl="https://adsb.im/api/0/routeset",siteName="Demo",routedFlight,customPageText;double siteLatitude=51,siteLongitude=6;
 bool automaticAdsbFailover=false,routesEnabled=true,adsbDbFallbackEnabled=true,hideSportAircraft=false,altitudeFilterEnabled=false,radarTrailsEnabled=true,pollRequested=false,mqttConnected=false;int maximumAltitudeFt=15000,mqttConfigRevision=0;
 uint32_t adsbFailoverSince=0,radarSweepStarted=0,radarSweepLastDraw=0,lastMqttAttempt=0,manualRebootAt=0,pageIntervalMs=5000;
-std::atomic<bool>radarShowRadius{true},matrixRainEnabled{false},christmasIdleEnabled{false},christmasPterosaurEnabled{false},bootShowIp{true},matrixRotation180{false},matrixEffectiveRotation180{false},matrixAutoInvert{false},brightnessButtonsEnabled{true},matrixReducedWidth{false},radarHideGround{false},radarIdleEnabled{true},radarSweepLine{false};
+std::atomic<bool>radarShowRadius{true},matrixRainEnabled{false},christmasIdleEnabled{false},christmasPterosaurEnabled{false},christmasUnicornEnabled{false},bootShowIp{true},matrixRotation180{false},matrixEffectiveRotation180{false},matrixAutoInvert{false},brightnessButtonsEnabled{true},matrixReducedWidth{false},radarHideGround{false},radarIdleEnabled{true},radarSweepLine{false};
 std::atomic<uint8_t>matrixOrientationMode{0},matrixLargeLayout{1},matrixIdleRadar{2},matrixRadarLabels{0};std::atomic<uint16_t>radarSweepDurationMs{800};
 bool pageEnabled[8]={true,true,true,true,true,true,true,true};uint32_t pageDurationMs[8]={5000,5000,5000,5000,5000,5000,5000,5000};uint8_t pageOrder[8]={0,1,2,3,4,5,6,7};
 struct Manual{void clear(){}}manualAircraftSelection;struct Radar{Manual tracker;struct P{int trailCount=0;}network[64];}*radarTrailStorage=nullptr;
@@ -105,6 +105,7 @@ with tempfile.TemporaryDirectory(prefix='flightwall-config-roundtrip-')as tmp:
     for key in ['environmentIdle','matrixRain','christmasIdle','radarIdleEnabled']:v.pop(key,None)
     key={'weather':'environmentIdle','radar':'radarIdleEnabled','rain':'matrixRain','christmas':'christmasIdle'}.get(mode)
     if key:v[key]='1'
+    if mode=='christmas':v['christmasUnicorn']='1'
     v['matrixIdleRadar']='full' if mode=='radar' else 'lower' if mode=='weather' else 'off'
     cases.append((mode,v))
   data=''.join(json.dumps({'args':v})+'\n' for _,v in cases)
@@ -116,6 +117,7 @@ with tempfile.TemporaryDirectory(prefix='flightwall-config-roundtrip-')as tmp:
    before=out['before_reload']['settings'];after=out['after_reload']['settings']
    assert before==after,(name,{k:(before.get(k),after.get(k))for k in before if before.get(k)!=after.get(k)})
    if args.matrix:assert after['radar_show_radius']==('radarShowRadius' in _),(name,after)
+   if args.matrix:assert after['christmas_unicorn_enabled']==('christmasUnicorn' in _)
    expected=dict(display_radius_km=35,maximum_altitude_ft=20500,site_latitude=51.79594,site_longitude=6.14503,observer_elevation_m=40,view_heading=290,mqtt_host='broker.example',mqtt_port=1884,mqtt_weather_elevation_m=40,radar_sweep_duration_ms=4000,radar_sweep_interval_seconds=7,radar_sweep_style='line',quiet_start=1395,quiet_end=390,preferred_adsb_source=1)
    for k,v in expected.items():assert after[k]==v,(name,k,after[k],v)
    bools={'mqttWeather':'mqtt_enabled','quietHours':'quiet_hours','routesEnabled':'routes_enabled','adsbDbFallback':'adsbdb_fallback','hideSport':'hide_sport_aircraft','altitudeFilter':'altitude_filter','adsbFailover':'automatic_adsb_failover','radarTrails':'radar_trails_enabled','radarHideGround':'radar_hide_ground'}

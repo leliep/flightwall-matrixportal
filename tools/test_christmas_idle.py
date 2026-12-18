@@ -3,7 +3,7 @@
 from pathlib import Path
 import subprocess,tempfile,sys
 root=Path(__file__).resolve().parents[1];s=(root/'src/main.cpp').read_text()
-assert 'christmasPterosaurEnabled.load(std::memory_order_relaxed), esp_random())' in s
+assert 'christmasUnicornEnabled.load(std::memory_order_relaxed));' in s
 assert 'preferences.getBool("xmasIdle", false)' in s
 assert 'putBool("xmasIdle", "christmas_idle_enabled")' in s
 assert 'preferences.putBool("xmasIdle", christmasIdleEnabled.load' in s
@@ -139,6 +139,36 @@ int main(int argc,char**argv){
   for(int x=0;x<width;++x)if(landings[x]){++occupied;if(last>=0)gaps.insert(x-last);last=x;}
   assert(occupied>width*8/10); // No sparse, repeated lattice of landing columns.
   assert(gaps.size()>1); // Actual gaps are not a single regular spacing.
+ }
+ // The random wait respects both endpoints and waits for an unoccupied window.
+ {
+  ChristmasIdle::UnicornFlight flight;
+  constexpr auto idle = ChristmasIdle::UnicornFlight::Inactive;
+  assert(flight.advance(true,false,true,0,180000)==idle);
+  assert(flight.advance(true,true,true,299999,0)==idle);
+  assert(flight.advance(true,true,false,1,0)==idle);
+  assert(flight.advance(true,true,true,0,0)==0);
+  assert(flight.advance(true,true,false,4999,0)==4999);
+  assert(flight.advance(true,true,true,1,0)==idle);
+  assert(flight.advance(true,true,true,119999,0)==idle);
+  assert(flight.advance(true,true,true,1,0)==0);
+  assert(flight.advance(false,true,true,10,0)==idle);
+ }
+ for(int width:{125,128})for(int height:{32,64}){
+  std::set<uint16_t> colors;
+  ChristmasIdle::drawUnicorn(2500,width,height,[&](int x,int y,uint16_t c){
+   if(x>=0&&x<width&&y>=0&&y<height)colors.insert(c);
+  });
+  assert(colors.count(0xffff)&&colors.count(0xffe0)&&colors.count(0xf81f)&&colors.size()>10);
+  ChristmasIdle::Animation animation;
+  bool seen=false;
+  for(uint32_t now=0;now<140000;now+=100){
+   animation.draw(now,width,height,[&](int x,int y,uint16_t c){
+    assert(x>=0&&x<width&&y>=0&&y<height);
+    if(c==0xf81f&&y<(height==64?14:7)){assert(now>=120000);seen=true;}
+   },true,0,true);
+  }
+  assert(seen);
  }
  // Santa has separate face/beard/sack/runners and moves continuously in both sizes.
  for(int height:{32,64})for(int width:{125,128}){
