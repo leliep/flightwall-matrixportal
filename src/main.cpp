@@ -101,8 +101,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.121";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-18 clearer Christmas sprites";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.122";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-18 Christmas preview";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -552,7 +552,11 @@ MatrixRain::Animation matrixRainAnimation;
 std::atomic<bool> christmasIdleEnabled{false};
 std::atomic<bool> christmasPterosaurEnabled{false};
 std::atomic<bool> christmasUnicornEnabled{false};
-ChristmasIdle::Animation christmasIdleAnimation;
+ChristmasIdle::Animation christmasIdleAnimation, christmasPreviewAnimation;
+std::atomic<uint8_t> christmasPreviewRequest{0};
+ChristmasIdle::Figure christmasPreviewFigure = ChristmasIdle::Figure::None;
+uint32_t christmasPreviewStarted = 0;
+bool christmasPreviewFromRight = false;
 #endif
 bool mqttWeatherEnabled = true;
 String mqttHost = DEFAULT_MQTT_HOST;
@@ -2989,7 +2993,50 @@ bool quietHoursAreActive() {
 }
 
 
+#if FLIGHTWALL_HAS_MATRIX
+bool christmasPreviewAllowed() {
+  return displayEnabled && !quietHoursAreActive() && !flight.emergency &&
+      !otaPreparing && !otaInProgress && !wifiSetupAccessPointActive && !bootScreenVisible &&
+      !displayTestActive && !displayTestCommand &&
+      !settingsWritePreparing && !settingsWriteInProgress &&
+      !routeCacheWritePreparing && !routeCacheWriteInProgress;
+}
+
+bool serviceChristmasPreview() {
+  using ChristmasIdle::Figure;
+  const auto requested = static_cast<Figure>(christmasPreviewRequest.exchange(0));
+  if (requested == Figure::None && christmasPreviewFigure == Figure::None) return false;
+  if (!christmasPreviewAllowed()) {
+    christmasPreviewFigure = Figure::None;
+    return false;
+  }
+  const uint32_t now = millis();
+  if (requested != Figure::None) {
+    christmasPreviewFigure = requested;
+    christmasPreviewStarted = now;
+    christmasPreviewFromRight = (esp_random() & 1U) != 0;
+    christmasPreviewAnimation = ChristmasIdle::Animation{};
+  }
+  const uint32_t elapsed = now - christmasPreviewStarted;
+  if (elapsed >= ChristmasIdle::figureDuration(christmasPreviewFigure)) {
+    christmasPreviewFigure = Figure::None;
+    resetPageTransition();
+    return false;
+  }
+  resetPageTransition();
+  matrix.fillScreen(0);
+  christmasPreviewAnimation.draw(now, matrixLayoutWidth(), matrix.height(),
+      [](int x, int y, uint16_t color) { matrix.drawPixel(x, y, color); },
+      false, 0, false, christmasPreviewFigure, elapsed, christmasPreviewFromRight);
+  showMatrix();
+  return true;
+}
+#endif
+
 void drawDisplay() {
+#if FLIGHTWALL_HAS_MATRIX
+  if (serviceChristmasPreview()) return;
+#endif
   if (otaPreparing) {
     setTransitionPercent(100);
     drawStatus("OTA UPDATE", uiText("BITTE WARTEN", "PLEASE WAIT"));
@@ -8598,6 +8645,29 @@ void handleDisplayTest() {
 }
 
 
+#if FLIGHTWALL_HAS_MATRIX
+void handleChristmasPreview() {
+  if (webServer.header("X-FlightWall-Config") != "1") {
+    webServer.send(403, "text/plain", "Missing configuration request header");
+    return;
+  }
+  const String figure = webServer.arg("figure");
+  if (figure.length() != 1 || figure[0] < '1' ||
+      figure[0] >= '0' + uint8_t(ChristmasIdle::Figure::Elephant) + 1) {
+    webServer.send(400, "text/plain; charset=utf-8", uiText("Unbekannte Figur.", "Unknown figure."));
+    return;
+  }
+  if (!christmasPreviewAllowed()) {
+    webServer.send(409, "text/plain; charset=utf-8",
+        uiText("Matrix gerade gesperrt oder ausgeschaltet.", "Matrix is currently busy or switched off."));
+    return;
+  }
+  christmasPreviewRequest.store(uint8_t(figure[0] - '0'));
+  webServer.send(202, "text/plain; charset=utf-8",
+      uiText("Vorschau gestartet.", "Preview started."));
+}
+#endif
+
 bool otaAuthenticated() {
   if (otaPassword.length() < 8) {
     webServer.send(503, "text/plain; charset=utf-8", uiText("OTA ist nicht konfiguriert.", "OTA is not configured."));
@@ -9172,6 +9242,7 @@ void startWebServer() {
       pulseWebActivity(); handleStopEmergencyTest();
     });
 #if FLIGHTWALL_HAS_MATRIX
+    webServer.on("/christmas-preview", HTTP_POST, handleChristmasPreview);
     webServer.on("/display-test", HTTP_POST, []() { pulseWebActivity(); handleDisplayTest(); });
 #endif
     webServer.on("/restart", HTTP_POST, []() {
@@ -9729,6 +9800,9 @@ void serviceMatrixDiagnostics(uint32_t now) {
 
 
 uint32_t displayDrawIntervalMs() {
+#if FLIGHTWALL_HAS_MATRIX
+  if (christmasPreviewRequest.load() || christmasPreviewFigure != ChristmasIdle::Figure::None) return 50;
+#endif
   if (wifiSetupAccessPointActive || bootScreenVisible) return 50;
   if (otaPreparing || otaInProgress || routeCacheWritePreparing ||
       routeCacheWriteInProgress || settingsWritePreparing ||

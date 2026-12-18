@@ -273,6 +273,24 @@ int main(int argc,char**argv){
    assert(feet(3400).first>stopped.first);
   }
  }
+ // The preview bypasses the scheduler and plays only the requested figure.
+ for(int height:{32,64})for(int width:{125,128}){
+  constexpr uint16_t markers[]={0xa300,0xdedb,0xb01f,0xf81f,0x4255,0x6a9c,0xff40,0x9a66,0x24bf};
+  for(unsigned id=1;id<=9;++id){
+   ChristmasIdle::Animation preview;
+   const auto figure=static_cast<ChristmasIdle::Figure>(id);
+   bool seen=false;
+   for(uint32_t t=0;t<ChristmasIdle::figureDuration(figure);t+=100){
+    preview.draw(t,width,height,[&](int x,int y,uint16_t c){
+     assert(x>=0&&x<width&&y>=0&&y<height);
+     if(c==markers[id-1] && (id!=4 || y<height/4))seen=true;
+     if(id!=7)assert(c!=0xff40);
+     if(id!=9)assert(c!=0x24bf);
+    },false,0,false,figure,t,true);
+   }
+   assert(seen);
+  }
+ }
  // The gift inherits Santa's direction, bounces twice and is moved only by blade contact.
  for(int width:{125,128})for(int height:{32,64})for(bool reverse:{false,true}){
   constexpr uint16_t redGift=0xe820;

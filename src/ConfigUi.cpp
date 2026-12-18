@@ -113,6 +113,31 @@ if(idle){
  const big=!!control('matrixIdleRadar');
  for(const [v,de,english]of [['empty','Leer / nur Betriebspunkt','Blank / activity pixel only'],['weather',big?'Wetter oben, Radar unten':'Wetter','Weather'+(big?' above radar':'')],['radar','Radar','Radar'],['rain','Matrix-Regen','Matrix rain'],['christmas','Weihnachten','Christmas']])idleChoice.append(new Option(t(de,english),v));
  const extra=make('div');extra.id='configChristmasOptions';take(['christmasPterosaur','christmasUnicorn'],extra);idle.append(extra);
+ const previewLabel=make('label','',t('Figur zur Vorschau','Figure to preview'));
+ const preview=make('select');preview.id='christmasPreviewFigure';
+ const figures=[
+  ['Weihnachtsmann','Santa'],['Flugzeug','Airplane'],['Flugsaurier','Pterosaur'],
+  ['Einhorn','Unicorn'],['Pinguin','Penguin'],['Schneemann','Snowman'],
+  ['Wichtel auf dem Stern','Elf on a star'],['Weihnachtseule','Christmas owl'],
+  ['Laufender Elefant','Walking elephant']
+ ];
+ figures.forEach(([de,en],index)=>preview.append(new Option(t(de,en),String(index+1))));
+ preview.value='7';previewLabel.append(preview);
+ const play=make('button','',t('Auf der Matrix abspielen','Play on the matrix'));
+ play.type='button';play.id='playChristmasPreview';
+ const previewStatus=make('p','muted');previewStatus.setAttribute('role','status');
+ play.addEventListener('click',async()=>{
+  play.disabled=true;previewStatus.textContent='';
+  try{
+   const response=await fetch('/christmas-preview',{
+    method:'POST',headers:{'X-FlightWall-Config':'1'},body:new URLSearchParams({figure:preview.value})
+   });
+   previewStatus.textContent=await response.text();
+  }catch{
+   previewStatus.textContent=t('Vorschau konnte nicht gestartet werden.','Could not start preview.');
+  }finally{play.disabled=false}
+ });
+ idle.append(previewLabel,play,previewStatus);
  idle.append(make('p','muted',t('Nachtruhe und ausgeschaltetes Display haben Vorrang. Die Radarseite während der Flugzeuganzeige wird separat gewählt.','Quiet hours and display off take priority. The radar page during aircraft display is configured separately.')));
  function applyIdleChoice(){
   const v=idleChoice.value;for(const n of ['environmentIdle','matrixRain','christmasIdle','radarIdleEnabled']){const e=control(n);if(e)e.checked=n==='environmentIdle'?v==='weather':n==='matrixRain'?v==='rain':n==='christmasIdle'?v==='christmas':v==='radar'}

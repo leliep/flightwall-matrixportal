@@ -5,7 +5,7 @@ Der ESP32-S3 übernimmt Auswahl, CPA-Berechnung, Routenauflösung, Radar,
 Wetterdaten und Webbedienung selbstständig. Ein zusätzlicher FlightWall-Server
 ist nicht erforderlich.
 
-**Firmware: `3.6.1-dual-target.121` · Dokumentation: 18. Dezember 2026**
+**Firmware: `3.6.1-dual-target.122` · Dokumentation: 18. Dezember 2026**
 
 Drei Builds werden gemeinsam gepflegt:
 
@@ -329,6 +329,11 @@ nutzen nacheinander die freien Zeitfenster. Flugsaurier
 und Einhorn sind separat zuschaltbar und standardmäßig aus. Gelegentlich fällt
 ein Geschenk aus dem Schlitten, hüpft zweimal und bleibt im Schnee liegen,
 bis das Räumschild es erreicht und aus dem Bild schiebt.
+
+Unter **Anzeige & Radar → Figur zur Vorschau** lässt sich jede Weihnachtsfigur
+einzeln auf der Matrix abspielen, auch bei deaktiviertem Weihnachtsmotiv.
+Die Vorschau endet automatisch und speichert keine Einstellungen. Nachtruhe,
+Display-Aus und Notfallanzeige haben Vorrang.
 
 Nachtruhe und Display-Aus schalten die normale Matrixdarstellung ab.
 Eine sonst leere Matrix zeigt nur den Betriebspunkt unten links; während

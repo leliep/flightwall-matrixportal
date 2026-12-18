@@ -867,11 +867,21 @@ void drawBlueElephant(uint32_t elapsed, int width, int height, Pixel pixel, Surf
 
 }
 
+enum class Figure : uint8_t {
+  None, Santa, Airplane, Pterosaur, Unicorn, Penguin, Snowman, StarRider, Owl, Elephant
+};
+
+inline uint32_t figureDuration(Figure figure) {
+  return figure == Figure::Santa || figure == Figure::Airplane || figure == Figure::Pterosaur
+      ? 9000U : UnicornDurationMs;
+}
+
 class Animation {
  public:
   void reset() { active_ = false; }
   template<class Pixel>
-  void draw(uint32_t now, int width, int height, Pixel pixel, bool pterosaur = false, uint32_t entropy = 0, bool unicorn = false) {
+  void draw(uint32_t now, int width, int height, Pixel pixel, bool pterosaur = false, uint32_t entropy = 0, bool unicorn = false,
+            Figure preview = Figure::None, uint32_t previewElapsed = 0, bool previewFromRight = false) {
     if (width < 32 || height < 16) return;
     const uint64_t previousSnowMs = snowMs_;
     uint32_t elapsed = 0;
@@ -947,6 +957,12 @@ class Animation {
     dot(cx - 1, top - 2, star);
     dot(cx + 1, top - 2, star);
     dot(cx, top - 1, star);
+    if (preview != Figure::None) {
+      snow_.draw(width, height, dot);
+      if (previewElapsed < figureDuration(preview))
+        drawFigure(preview, previewElapsed, width, height, previewFromRight, dot);
+      return;
+    }
     const bool santa = phase_ < 9000U;
     const bool airplane = phase_ >= 15000U && phase_ < 24000U;
     const bool flyingPterosaur = pterosaur && phase_ >= 30000U && phase_ < 39000U;
@@ -974,39 +990,49 @@ class Animation {
       gift_.drop(phase_, width, height, fromRight_);
       giftDropPhase_ = NoGiftDrop;
     }
-    const auto movingDot = [&](int x, int y, uint16_t color) {
-      dot(fromRight_ ? width - 1 - x : x, y, color);
-    };
     snow_.draw(width, height, dot);
     gift_.draw(width, height, snow_, dot);
     switch (visitor) {
-      case Visitor::Santa: drawSanta(phase_, width, height, movingDot); break;
-      case Visitor::Airplane: drawAirplane(phase_ - 15000U, width, height, movingDot); break;
-      case Visitor::Pterosaur: drawPterosaur(phase_ - 30000U, width, height, movingDot); break;
-      case Visitor::Unicorn: drawUnicorn(unicornElapsed, width, height, movingDot); break;
+      case Visitor::Santa: drawFigure(Figure::Santa, phase_, width, height, fromRight_, dot); break;
+      case Visitor::Airplane: drawFigure(Figure::Airplane, phase_ - 15000U, width, height, fromRight_, dot); break;
+      case Visitor::Pterosaur: drawFigure(Figure::Pterosaur, phase_ - 30000U, width, height, fromRight_, dot); break;
+      case Visitor::Unicorn: drawFigure(Figure::Unicorn, unicornElapsed, width, height, fromRight_, dot); break;
       case Visitor::Surprise:
-        switch (surpriseIndex_) {
-          case 0: drawPenguin(surpriseElapsed, width, height, movingDot); break;
-          case 1: drawSnowman(surpriseElapsed, width, height, movingDot); break;
-          case 2: drawStarRider(surpriseElapsed, width, height, movingDot); break;
-          case 3: {
-            const int branchOffset = height >= 64 ? 10 : 5;
-            const int perchX = cx + (fromRight_ ? branchOffset : -branchOffset);
-            drawChristmasOwl(surpriseElapsed, width, height, perchX,
-                             top + treeHeight / 2 + 1, fromRight_, dot);
-            break;
-          }
-          case 4:
-            drawBlueElephant(surpriseElapsed, width, height, movingDot, [&](int x) {
-              return ground - snow_.depth(fromRight_ ? width - 1 - x : x);
-            });
-            break;
-        }
+        drawFigure(static_cast<Figure>(uint8_t(Figure::Penguin) + surpriseIndex_),
+                   surpriseElapsed, width, height, fromRight_, dot);
         break;
       case Visitor::None: break;
     }
   }
  private:
+  template<class Pixel>
+  void drawFigure(Figure figure, uint32_t elapsed, int width, int height, bool fromRight, Pixel dot) {
+    const auto movingDot = [&](int x, int y, uint16_t color) {
+      dot(fromRight ? width - 1 - x : x, y, color);
+    };
+    switch (figure) {
+      case Figure::Santa: drawSanta(elapsed, width, height, movingDot); break;
+      case Figure::Airplane: drawAirplane(elapsed, width, height, movingDot); break;
+      case Figure::Pterosaur: drawPterosaur(elapsed, width, height, movingDot); break;
+      case Figure::Unicorn: drawUnicorn(elapsed, width, height, movingDot); break;
+      case Figure::Penguin: drawPenguin(elapsed, width, height, movingDot); break;
+      case Figure::Snowman: drawSnowman(elapsed, width, height, movingDot); break;
+      case Figure::StarRider: drawStarRider(elapsed, width, height, movingDot); break;
+      case Figure::Owl: {
+        const int branchOffset = height >= 64 ? 10 : 5;
+        const int cx = (width * 618 + 500) / 1000;
+        const int perchX = cx + (fromRight ? branchOffset : -branchOffset);
+        drawChristmasOwl(elapsed, width, height, perchX, height >= 64 ? 37 : 18, fromRight, dot);
+        break;
+      }
+      case Figure::Elephant:
+        drawBlueElephant(elapsed, width, height, movingDot, [&](int x) {
+          return height - 2 - snow_.depth(fromRight ? width - 1 - x : x);
+        });
+        break;
+      case Figure::None: break;
+    }
+  }
   static constexpr uint16_t NoGiftDrop = 0xffffU;
   GroundSnow snow_;
   ChristmasGift gift_;

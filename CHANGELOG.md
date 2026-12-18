@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.6.1-dual-target.122 – 2026-12-18
+
+- Einzeln aufrufbare Vorschau der Weihnachtsfiguren auf beiden Matrixgrößen. Automatische Rückkehr zur Anzeige ohne Speichern der Konfiguration.
+
 ## 3.6.1-dual-target.121 – 2026-12-18
 
 - Deutlichere Weihnachtswichtel-Silhouette mit Zipfelmütze, Bart und Stiefeln auf einem gezackten Stern. Der blaue Elefant läuft auf beiden Matrixgrößen über die Schneedecke und hebt auf 128×64 bei einem kurzen Halt den Rüssel.
