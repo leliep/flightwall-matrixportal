@@ -30,6 +30,7 @@ stub=r'''
 #include <algorithm>
 #include <cstdint>
 #include <vector>
+#include "ChristmasIdle.hpp"
 using std::min;
 using std::max;
 constexpr int16_t MATRIX_WIDTH=128;
@@ -48,6 +49,8 @@ bool wifiSetupAccessPointActive=false,otaPreparing=false,otaInProgress=false;
 bool routeCacheWritePreparing=false,routeCacheWriteInProgress=false;
 bool settingsWritePreparing=false,settingsWriteInProgress=false,displayTestActive=false;
 std::atomic<bool>matrixRainEnabled{false},christmasIdleEnabled{false};
+std::atomic<uint8_t> christmasPreviewRequest{0};
+ChristmasIdle::Figure christmasPreviewFigure = ChristmasIdle::Figure::None;
 bool environmentIdleDisplayEnabled=false,pageEnabled[8]={true,true,true,true,true,true,true,true};
 enum class TransitionPhase { Normal }; TransitionPhase transitionPhase=TransitionPhase::Normal;
 uint32_t brightnessMessageUntil=0,now=1000;
@@ -136,6 +139,15 @@ int main() {
  pageOrder[0]=6;assert(displayDrawIntervalMs()==50);
  pageOrder[0]=4;customScrollSpeed=2;assert(displayDrawIntervalMs()==25);
  pageOrder[0]=0;assert(displayDrawIntervalMs()==250);
+#if FLIGHTWALL_HAS_MATRIX
+ christmasPreviewRequest.store(uint8_t(ChristmasIdle::Figure::Penguin));
+ assert(displayDrawIntervalMs()==50);
+ christmasPreviewRequest.store(0);
+ christmasPreviewFigure=ChristmasIdle::Figure::Penguin;
+ assert(displayDrawIntervalMs()==50);
+ christmasPreviewFigure=ChristmasIdle::Figure::None;
+ assert(displayDrawIntervalMs()==250);
+#endif
  pageOrder[0]=7;radarSweepDurationMs=4000;radarSweepIntervalSeconds=2;radarSweepStarted=1000;
  now=3000;assert(displayDrawIntervalMs()==25);now=4975;assert(displayDrawIntervalMs()==25);
  now=5000;assert(displayDrawIntervalMs()==25); // effective cycle 4 s, no reset after 2 s
