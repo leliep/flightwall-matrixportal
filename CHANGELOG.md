@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.6.1-dual-target.123 – 2026-12-18
+
+- Aufrechter Pinguin mit weißem Bauch, orangefarbenem Schnabel und watschelndem Gang auf beiden Matrixgrößen und in der Vorschau.
+
 ## 3.6.1-dual-target.122 – 2026-12-18
 
 - Einzeln aufrufbare Vorschau der Weihnachtsfiguren auf beiden Matrixgrößen. Automatische Rückkehr zur Anzeige ohne Speichern der Konfiguration.

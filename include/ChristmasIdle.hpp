@@ -551,30 +551,44 @@ class TimedVisitor {
   bool armed_ = false;
 };
 
-template<class Pixel>
-void drawPenguin(uint32_t elapsed, int width, int height, Pixel pixel) {
+template<class Pixel, class Surface>
+void drawPenguin(uint32_t elapsed, int width, int height, Pixel pixel, Surface surfaceAt) {
   const int scale = height >= 64 ? 2 : 1;
   const int left = int(elapsed * uint32_t(width + 28 * scale) / UnicornDurationMs) - 14 * scale;
-  const int top = height - 2 - 7 * scale;
-  static const char *const slide[] = {
-    ".........DDD..", "........DDKDO.", ".......DDWWW..",
-    "......DDWWWW..", "..DDDDDWWWWW..", ".DWWWWWWWWW...", "..OO......O...",
+  const int ground = surfaceAt(left + 5 * scale);
+  const int top = ground - 13 * scale;
+  const bool firstStep = (elapsed / 190U) % 2U == 0;
+  static const char body[][12] = {
+    "...DDDD....", "..DDDDDD...", "..DDDWKD...",
+    "..DDWWDDOO.", "..DDWWW....", ".DDDDWWD...",
+    ".DDDWWWWD..", ".DDFWWWWD..", ".DDFWWWWD..",
+    "..DDWWWWD..", "..DDWWWD...", "...DDDD....",
   };
-  static const char *const tumble[] = {
-    "......DDD.....", ".....DDKDO....", "....DDWWWW....",
-    "...DDWWWWD....", "...DDWWDD.....", "....O.D.......", ".....OO.......",
-  };
-  const bool turning = elapsed >= 3500U && elapsed < 4000U;
-  for (int y = 0; y < 7; ++y) for (int x = 0; x < 14; ++x) {
-    const char cell = (turning ? tumble : slide)[y][x];
-    if (cell == '.') continue;
-    const uint16_t color = cell == 'D' ? 0x4255 : cell == 'W' ? 0xffff : cell == 'K' ? 0x2108 : 0xfd20;
-    const int column = turning && elapsed >= 3750U ? 13 - x : x;
-    for (int dy = 0; dy < scale; ++dy) for (int dx = 0; dx < scale; ++dx)
-      pixel(left + column * scale + dx, top + y * scale + dy, color);
+  for (int y = 0; y < 12; ++y) {
+    // The upper body rocks over the supporting foot while hips stay centered.
+    const int lean = y < 6 ? (firstStep ? 1 : -1) : 0;
+    for (int x = 0; x < 11; ++x) {
+      uint16_t color;
+      switch (body[y][x]) {
+        case 'D': color = 0x4255; break;
+        case 'W': color = 0xffff; break;
+        case 'K': color = 0x2108; break;
+        case 'O': color = 0xfd20; break;
+        case 'F': color = scale == 2 ? 0x631a : 0x4255; break;
+        default: continue;
+      }
+      for (int dy = 0; dy < scale; ++dy) for (int dx = 0; dx < scale; ++dx)
+        pixel(left + (x + lean) * scale + dx, top + y * scale + dy, color);
+    }
   }
-  for (int dx = 2; dx < 17; dx += 4)
-    pixel(left - dx * scale, height - 3 - int((elapsed / 85U + unsigned(dx)) % 3U), 0xad7b);
+  for (int leg = 0; leg < 2; ++leg) {
+    const bool lifted = leg == (firstStep ? 1 : 0);
+    const int foot = left + (leg ? 6 : 3) * scale + (lifted ? scale : 0);
+    const int bottom = surfaceAt(foot) - (lifted ? scale : 0);
+    for (int y = top + 11 * scale; y < bottom; ++y)
+      for (int dx = 0; dx < (y >= bottom - scale ? 3 : 1) * scale; ++dx)
+        pixel(foot + dx, y, 0xfd20);
+  }
 }
 
 template<class Pixel>
@@ -1010,12 +1024,15 @@ class Animation {
     const auto movingDot = [&](int x, int y, uint16_t color) {
       dot(fromRight ? width - 1 - x : x, y, color);
     };
+    const auto surfaceAt = [&](int x) {
+      return height - 2 - snow_.depth(fromRight ? width - 1 - x : x);
+    };
     switch (figure) {
       case Figure::Santa: drawSanta(elapsed, width, height, movingDot); break;
       case Figure::Airplane: drawAirplane(elapsed, width, height, movingDot); break;
       case Figure::Pterosaur: drawPterosaur(elapsed, width, height, movingDot); break;
       case Figure::Unicorn: drawUnicorn(elapsed, width, height, movingDot); break;
-      case Figure::Penguin: drawPenguin(elapsed, width, height, movingDot); break;
+      case Figure::Penguin: drawPenguin(elapsed, width, height, movingDot, surfaceAt); break;
       case Figure::Snowman: drawSnowman(elapsed, width, height, movingDot); break;
       case Figure::StarRider: drawStarRider(elapsed, width, height, movingDot); break;
       case Figure::Owl: {
@@ -1026,9 +1043,7 @@ class Animation {
         break;
       }
       case Figure::Elephant:
-        drawBlueElephant(elapsed, width, height, movingDot, [&](int x) {
-          return height - 2 - snow_.depth(fromRight ? width - 1 - x : x);
-        });
+        drawBlueElephant(elapsed, width, height, movingDot, surfaceAt);
         break;
       case Figure::None: break;
     }

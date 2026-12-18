@@ -273,6 +273,24 @@ int main(int argc,char**argv){
    assert(feet(3400).first>stopped.first);
   }
  }
+ // The upright penguin swaps supporting feet and exposes its belly and beak.
+ for(int height:{32,64})for(int width:{125,128}){
+  const int scale=height==64?2:1, ground=height-4;
+  auto frame=[&](uint32_t t){
+   const int left=int(t*unsigned(width+28*scale)/ChristmasIdle::UnicornDurationMs)-14*scale;
+   std::set<int> feet;bool belly=false,beak=false,wing=false;
+   ChristmasIdle::drawPenguin(t,width,height,[&](int x,int y,uint16_t c){
+    assert(y<ground);
+    if(c==0xfd20&&y==ground-1)feet.insert(x-left);
+    if(c==0xfd20&&y<ground-8*scale)beak=true;
+    belly|=c==0xffff;wing|=c==0x631a;
+   },[&](int){return ground;});
+   assert(belly&&beak&&wing==(scale==2));
+   return feet;
+  };
+  const auto left=frame(1900),right=frame(2090);
+  assert(left.size()==size_t(3*scale)&&right.size()==size_t(3*scale)&&left!=right);
+ }
  // The preview bypasses the scheduler and plays only the requested figure.
  for(int height:{32,64})for(int width:{125,128}){
   constexpr uint16_t markers[]={0xa300,0xdedb,0xb01f,0xf81f,0x4255,0x6a9c,0xff40,0x9a66,0x24bf};
