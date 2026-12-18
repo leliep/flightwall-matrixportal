@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.6.1-dual-target.118 – 2026-12-18
+
+- Gelegentlicher Geschenkabwurf aus Santas Schlitten mit zwei abklingenden Hüpfern. Das Paket bleibt im Schnee, bis der Schneeräumer es aus dem Bild schiebt.
+
 ## 3.6.1-dual-target.117 – 2026-12-18
 
 - Zufällige Flugrichtung je Weihnachtsbesucher, größeres galoppierendes Rentier und sporadischer Pinguin oder Schneemann in freien Zeitfenstern beider Matrixgrößen.

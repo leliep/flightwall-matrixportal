@@ -21,7 +21,7 @@ code=r'''
 #include <string>
 #include <cstdint>
 int main(int argc,char**argv){
- static_assert(sizeof(ChristmasIdle::Animation)<=192,"Bounded column heights and fixed state; no extra canvas");
+ static_assert(sizeof(ChristmasIdle::Animation)<=200,"Bounded column heights and fixed state; no extra canvas");
  // Native truck silhouettes and two bright roof beacons: 120ms on, 100ms off,
  // 120ms on, 660ms off. Verify actual rendered roof pixels, not just timing.
  for(unsigned t:{0U,119U,220U,339U,1000U})assert(ChristmasIdle::snowplowBeaconsOn(t));
@@ -219,6 +219,61 @@ int main(int argc,char**argv){
    penguin|=penguinFrame;snowman|=snowmanFrame;
   }
   assert(penguin&&snowman);
+ }
+ // The gift inherits Santa's direction, bounces twice and is moved only by blade contact.
+ for(int width:{125,128})for(int height:{32,64})for(bool reverse:{false,true}){
+  constexpr uint16_t redGift=0xe820;
+  using Gift=ChristmasIdle::ChristmasGift;
+  ChristmasIdle::GroundSnow snow;
+  Gift gift;
+  gift.drop(3500,width,height,reverse);
+  const int release=gift.center(),scale=height==64?2:1;
+  assert(gift.lift(20,scale)==20);
+  gift.advance(Gift::FallMs,width,height,snow);assert(gift.lift(20,scale)==0);
+  gift.advance(Gift::FirstBounceMs/2,width,height,snow);assert(gift.lift(20,scale)==5*scale);
+  gift.advance(Gift::FirstBounceMs/2,width,height,snow);assert(gift.lift(20,scale)==0);
+  gift.advance(Gift::SecondBounceMs/2,width,height,snow);assert(gift.lift(20,scale)==2*scale);
+  gift.advance(Gift::SecondBounceMs/2,width,height,snow);assert(gift.lift(20,scale)==0);
+  const int landed=gift.center();
+  assert(landed-release==(reverse?-14:14));
+  gift.drop(4500,width,height,!reverse);
+  assert(gift.center()==landed);
+  snow.land(landed,height);
+  auto drawnCenter=[&]{
+   int lo=width+100,hi=-100;
+   gift.draw(width,height,snow,[&](int x,int,uint16_t c){if(c==redGift){lo=std::min(lo,x);hi=std::max(hi,x);}});
+   return (lo+hi)/2;
+  };
+  gift.advance(180000,width,height,snow);assert(gift.present()&&drawnCenter()==landed);
+  snow.advance(180000,9000,width,height,reverse?1:0);
+  bool pushed=false;
+  for(uint32_t t=0;t<6000;t+=50){
+   if(t) snow.advance(50,9000+t,width,height);
+   gift.advance(t?50:0,width,height,snow);
+   const int blade=snow.bladeX(width,height),direction=reverse?-1:1;
+   if((blade-landed)*direction < -2*scale) assert(gift.present()&&drawnCenter()==landed);
+   else if(blade>=0&&blade<width){
+    assert(gift.present()&&drawnCenter()==blade+direction*(2*scale+1));
+    pushed=true;
+   }
+  }
+  assert(pushed&&!gift.present());
+ }
+ // The real scene rolls once at entry, and keeps the landed gift across a pause.
+ for(int height:{32,64}){
+  ChristmasIdle::Animation scene;
+  int gifts=0;
+  auto frame=[&](uint32_t t,uint32_t entropy){
+   gifts=0;scene.draw(t,128,height,[&](int x,int y,uint16_t c){
+    assert(x>=0&&x<128&&y>=0&&y<height);gifts+=c==0xe820;
+   },false,entropy);
+  };
+  for(uint32_t t=0;t<=10000;t+=100){
+   frame(t,t?0:4);
+   if(t<2800)assert(!gifts);
+  }
+  assert(gifts>0);
+  scene.reset();frame(20000,0);assert(gifts>0);
  }
  // Own pterosaur drawings: recognizable beak/body and distinct wing poses.
  for(int height:{32,64})for(int width:{125,128}){

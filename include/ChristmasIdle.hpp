@@ -221,6 +221,10 @@ void drawPterosaur(uint32_t elapsed, int width, int height, Pixel pixel) {
     }
   }
 }
+inline int santaLeft(uint32_t elapsed, int width, int height) {
+  const int spriteWidth = height >= 64 ? 60 : 36;
+  return int(elapsed * uint32_t(width + 2 * spriteWidth) / 9000U) - spriteWidth;
+}
 // Dedicated side views with white beard, red hat, gift sack and curved gold runners.
 template<class Pixel>
 void drawSanta(uint32_t elapsed, int width, int height, Pixel pixel) {
@@ -266,10 +270,9 @@ void drawSanta(uint32_t elapsed, int width, int height, Pixel pixel) {
   const bool detailed = height >= 64;
   const int scale = detailed ? 2 : 1;
   const int deer = detailed ? 26 : 19;
-  const int spriteWidth = deer + 17 * scale;
   const int sleighWidth = detailed ? 20 : 15;
   const int spriteHeight = detailed ? 22 : 13;
-  const int sx = int(elapsed * uint32_t(width + 2 * spriteWidth) / 9000U) - spriteWidth;
+  const int sx = santaLeft(elapsed, width, height);
   const int sy = detailed ? 1 : 0;
   for (int y = 0; y < spriteHeight; ++y) {
     for (int x = 0; x < sleighWidth; ++x) {
@@ -401,6 +404,12 @@ void drawSnowplow(uint32_t elapsed, int width, int height, Pixel pixel, bool fro
 class GroundSnow {
  public:
   uint32_t restartPhase() const { return plow_ == Idle ? 0 : 9000U + plow_; }
+  bool plowing() const { return plow_ != Idle; }
+  int plowDirection() const { return fromRight_ ? -1 : 1; }
+  int bladeX(int width, int height) const {
+    const int front = snowplowFront(plow_, width, height);
+    return fromRight_ ? width - 1 - front : front;
+  }
   uint8_t depth(int x) const { return x >= 0 && x < 128 ? depth_[x] : 0; }
   void land(int x, int height) {
     if (x >= 0 && x < 128 && depth_[x] < (height >= 64 ? 8 : 4)) ++depth_[x];
@@ -601,6 +610,88 @@ void drawSnowman(uint32_t elapsed, int width, int height, Pixel pixel) {
   }
 }
 
+// Keep one package in the scene. The clock advances only while the scene is visible.
+class ChristmasGift {
+ public:
+  static constexpr uint16_t FallMs = 700, FirstBounceMs = 450, SecondBounceMs = 300;
+  static constexpr uint16_t SettledMs = FallMs + FirstBounceMs + SecondBounceMs;
+  bool present() const { return age_ != Empty; }
+
+  void drop(uint32_t phase, int width, int height, bool fromRight) {
+    if (present()) return;
+    const int sack = santaLeft(phase, width, height) + (height >= 64 ? 6 : 4);
+    origin_ = fromRight ? width - 1 - sack : sack;
+    direction_ = fromRight ? -1 : 1;
+    age_ = 0;
+  }
+
+  void advance(uint32_t elapsed, int width, int height, const GroundSnow &snow) {
+    if (!present()) return;
+    if (age_ < SettledMs) {
+      const uint32_t next = age_ + elapsed;
+      age_ = next < SettledMs ? uint16_t(next) : SettledMs;
+    }
+    if (!snow.plowing()) {
+      if (pushed_) clear();
+      return;
+    }
+    if (age_ < SettledMs) return;
+
+    const int scale = height >= 64 ? 2 : 1;
+    const int blade = snow.bladeX(width, height);
+    const int direction = snow.plowDirection();
+    if ((blade - center()) * direction >= -2 * scale) pushed_ = true;
+    if (pushed_ && (direction > 0 ? blade >= width : blade < 0)) clear();
+  }
+
+  int center() const { return origin_ + direction_ * (14 * int(age_) / SettledMs); }
+
+  int lift(int fallHeight, int scale) const {
+    if (age_ < FallMs)
+      return fallHeight - int(uint32_t(fallHeight) * age_ * age_ / (uint32_t(FallMs) * FallMs));
+    if (age_ < FallMs + FirstBounceMs)
+      return arc(age_ - FallMs, FirstBounceMs, 5 * scale);
+    if (age_ < SettledMs)
+      return arc(age_ - FallMs - FirstBounceMs, SecondBounceMs, 2 * scale);
+    return 0;
+  }
+
+  template<class Pixel>
+  void draw(int width, int height, const GroundSnow &snow, Pixel pixel) const {
+    if (!present()) return;
+    const int scale = height >= 64 ? 2 : 1;
+    const int x = pushed_ ? snow.bladeX(width, height) + snow.plowDirection() * (2 * scale + 1) : center();
+    const int surface = height - 2 - snow.depth(x);
+    const int fallHeight = surface - (height >= 64 ? 16 : 9);
+    const int bottom = surface - lift(fallHeight > 0 ? fallHeight : 0, scale);
+    for (int dy = 0; dy < 3 * scale; ++dy)
+      for (int dx = -2 * scale; dx <= 2 * scale; ++dx)
+        pixel(x + dx, bottom - 1 - dy, (dx == 0 || dy == 2 * scale) ? 0xffe0 : 0xe820);
+    if (scale == 2) {
+      pixel(x - 1, bottom - 1 - 3 * scale, 0xffe0);
+      pixel(x + 1, bottom - 1 - 3 * scale, 0xffe0);
+      pixel(x, bottom - 3 * scale, 0xffe0);
+    }
+    if ((age_ >= FallMs && age_ < FallMs + 110U) ||
+        (age_ >= FallMs + FirstBounceMs && age_ < FallMs + FirstBounceMs + 90U)) {
+      pixel(x - 3 * scale, surface - 2, 0xffff);
+      pixel(x + 3 * scale, surface - 1, 0xc618);
+    }
+  }
+
+ private:
+  static constexpr uint16_t Empty = 0xffffU;
+  static int arc(uint32_t time, uint32_t duration, int peak) {
+    return int(4U * uint32_t(peak) * time * (duration - time) / (duration * duration));
+  }
+  void clear() { age_ = Empty; pushed_ = false; }
+
+  uint16_t age_ = Empty;
+  int16_t origin_ = 0;
+  int8_t direction_ = 1;
+  bool pushed_ = false;
+};
+
 class Animation {
  public:
   void reset() { active_ = false; }
@@ -643,6 +734,7 @@ class Animation {
       if (flake.y + 1 < surface) dot(flake.x, flake.y + 1, snowColor(color, flake.fraction));
     }
     snow_.advance(elapsed, phase_, width, height, entropy);
+    gift_.advance(elapsed, width, height, snow_);
     if (snow_.restartPhase()) phase_ = snow_.restartPhase();
     const int ground = height - 2;
     for (int x = 0; x < width; ++x) {
@@ -698,13 +790,20 @@ class Animation {
         flyingPterosaur ? Visitor::Pterosaur : Visitor::None;
     if (!continuous || visitor != visitor_) {
       fromRight_ = (entropy & 2U) != 0;
+      giftDropPhase_ = visitor == Visitor::Santa && !gift_.present() && (entropy & 12U) == 4U
+          ? uint16_t(2800U + (entropy >> 4) % 2501U) : NoGiftDrop;
       if (visitor == Visitor::Surprise) snowman_ = !snowman_;
       visitor_ = visitor;
+    }
+    if (visitor == Visitor::Santa && phase_ >= giftDropPhase_) {
+      gift_.drop(phase_, width, height, fromRight_);
+      giftDropPhase_ = NoGiftDrop;
     }
     const auto movingDot = [&](int x, int y, uint16_t color) {
       dot(fromRight_ ? width - 1 - x : x, y, color);
     };
     snow_.draw(width, height, dot);
+    gift_.draw(width, height, snow_, dot);
     switch (visitor) {
       case Visitor::Santa: drawSanta(phase_, width, height, movingDot); break;
       case Visitor::Airplane: drawAirplane(phase_ - 15000U, width, height, movingDot); break;
@@ -718,7 +817,10 @@ class Animation {
     }
   }
  private:
+  static constexpr uint16_t NoGiftDrop = 0xffffU;
   GroundSnow snow_;
+  ChristmasGift gift_;
+  uint16_t giftDropPhase_ = NoGiftDrop;
   enum class Visitor : uint8_t { None, Santa, Airplane, Pterosaur, Unicorn, Surprise };
   TimedVisitor unicorn_, surprise_;
   Visitor visitor_ = Visitor::None;
