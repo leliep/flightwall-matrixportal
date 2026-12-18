@@ -248,16 +248,30 @@ int main(int argc,char**argv){
    assert(reverse? *eye(4100).begin()<*open.begin() : *eye(4100).begin()>*open.begin());
   }
  }
- // The original blue elephant drawing uses distinct ear poses on both panels.
+ // Walking feet alternate yet touch the snow, and the large elephant pauses.
  for(int height:{32,64}){
-  auto ears=[&](uint32_t t){
-   int top=height;
-   ChristmasIdle::drawBlueElephant(t,128,height,[&](int,int y,uint16_t c){
-    if(c==0x559f)top=std::min(top,y);
-   });
-   return top;
+  const int ground=height-4, scale=height==64?2:1;
+  auto feet=[&](uint32_t t){
+   std::set<int> planted;
+   int left=128;
+   ChristmasIdle::drawBlueElephant(t,128,height,[&](int x,int y,uint16_t c){
+    assert(y<ground);
+    if(c==0x24bf)left=std::min(left,x);
+    if(c==0x19b7&&y==ground-1)planted.insert(x);
+   },[&](int){return ground;});
+   return std::make_pair(left,planted);
   };
-  assert(ears(2160)<ears(2340)&&ears(2340)<height);
+  auto a=feet(1800),b=feet(1980);
+  assert(a.first<b.first&&a.second.size()==size_t(2*scale)&&b.second.size()==size_t(2*scale));
+  std::set<int> poseA,poseB;
+  for(int x:a.second)poseA.insert(x-a.first);
+  for(int x:b.second)poseB.insert(x-b.first);
+  assert(poseA!=poseB);
+  if(height==64){
+   auto stopped=feet(2300);
+   assert(stopped==feet(2700)&&stopped.second.size()==size_t(4*scale));
+   assert(feet(3400).first>stopped.first);
+  }
  }
  // The gift inherits Santa's direction, bounces twice and is moved only by blade contact.
  for(int width:{125,128})for(int height:{32,64})for(bool reverse:{false,true}){

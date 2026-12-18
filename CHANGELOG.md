@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.6.1-dual-target.121 – 2026-12-18
+
+- Deutlichere Weihnachtswichtel-Silhouette mit Zipfelmütze, Bart und Stiefeln auf einem gezackten Stern. Der blaue Elefant läuft auf beiden Matrixgrößen über die Schneedecke und hebt auf 128×64 bei einem kurzen Halt den Rüssel.
+
 ## 3.6.1-dual-target.120 – 2026-12-18
 
 - Blauer fliegender Elefant als weiterer Weihnachtsbesucher auf beiden Matrixgrößen. Er wippt mit den Ohren, auf 128×64 winkt er mit dem Rüssel.

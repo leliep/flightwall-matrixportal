@@ -706,7 +706,7 @@ void drawStarRider(uint32_t elapsed, int width, int height, Pixel pixel) {
     const uint32_t age = elapsed - t;
     if (age >= 1080U) break;
     const uint32_t seed = snowHash(t / 90U + 1U);
-    const int x = starRiderLeft(t, width, scale) + 2 * scale;
+    const int x = starRiderLeft(t, width, scale) - 2 * scale;
     const int y = (8 + int(seed % 5U)) * scale + int(age / 360U);
     const uint16_t color = snowColor(seed & 8U ? 0xfe20 : 0xffc0, (1080U - age) * 1000U / 1080U);
     if (color) {
@@ -715,14 +715,28 @@ void drawStarRider(uint32_t elapsed, int width, int height, Pixel pixel) {
     }
     if (!t) break;
   }
-  static const char *const rider[] = {
-    ".......W.....", "......RR.....", ".....RRR.....",
-    ".....RRF.....", ".....FWW.....", "....GGG......",
-    "....GGGR.....", ".....K..Y....", "..YY.YYYYY...",
-    "....YYYYYYYY.", "...YYYYYYYYYY", ".....YY.YY...",
-    "....Y.....Y..",
+  // Keep the white beard and dark boots visually separate from the gold star.
+  static const char rider[][20] = {
+    "          WW       ",
+    "         RRR       ",
+    "        RRRR       ",
+    "       RRRRR       ",
+    "      RRRRRR       ",
+    "     WWWWWWWW      ",
+    "     FFKFFWF       ",
+    "     WWFFWWW       ",
+    "      WWWWW        ",
+    "     GGGGWW        ",
+    "    GGGGGGF        ",
+    "     KKK KKK       ",
+    "        YYY        ",
+    "   YYYYYYYYYYYYY   ",
+    "     YYYYHYYYY     ",
+    "      YYYYYYY      ",
+    "     YYY   YYY     ",
+    "    YYY     YYY    ",
   };
-  for (int y = 0; y < 13; ++y) for (int x = 0; x < 13; ++x) {
+  for (int y = 0; y < 18; ++y) for (int x = 0; x < 19; ++x) {
     uint16_t color;
     switch (rider[y][x]) {
       case 'W': color = 0xffff; break;
@@ -731,6 +745,7 @@ void drawStarRider(uint32_t elapsed, int width, int height, Pixel pixel) {
       case 'G': color = 0x05a0; break;
       case 'K': color = 0x4208; break;
       case 'Y': color = 0xff40; break;
+      case 'H': color = 0xffff; break;
       default: continue;
     }
     for (int dy = 0; dy < scale; ++dy) for (int dx = 0; dx < scale; ++dx)
@@ -792,12 +807,18 @@ void drawChristmasOwl(uint32_t elapsed, int width, int height, int perchX, int p
   }
 }
 
-template<class Pixel>
-void drawBlueElephant(uint32_t elapsed, int width, int height, Pixel pixel) {
+template<class Pixel, class Surface>
+void drawBlueElephant(uint32_t elapsed, int width, int height, Pixel pixel, Surface surfaceAt) {
   const int scale = height >= 64 ? 2 : 1;
-  const int left = int(elapsed * uint32_t(width + 40 * scale) / UnicornDurationMs) - 20 * scale;
-  const bool earsUp = (elapsed / 180U) % 2U == 0;
-  const int top = (2 + (earsUp ? 0 : 1)) * scale;
+  constexpr uint32_t PauseAt = 2200U, PauseDuration = 650U;
+  const bool pause = scale == 2 && elapsed >= PauseAt && elapsed < PauseAt + PauseDuration;
+  uint32_t walk = elapsed;
+  if (scale == 2 && elapsed >= PauseAt)
+    walk = pause ? PauseAt : elapsed - PauseDuration;
+  const uint32_t travel = UnicornDurationMs - (scale == 2 ? PauseDuration : 0U);
+  const int left = int(walk * uint32_t(width + 40 * scale) / travel) - 20 * scale;
+  const bool firstStep = (walk / 180U) % 2U == 0;
+  const int top = surfaceAt(left + 8 * scale) - 10 * scale;
   static const char *const body[] = {
     ".........BBB.......",
     "........BBBBB.....B",
@@ -806,8 +827,6 @@ void drawBlueElephant(uint32_t elapsed, int width, int height, Pixel pixel) {
     ".BBBBBBBBBBBBBBBBB.",
     "VBBBBBBBBBBBBB.....",
     "..BBBBBBBBBBB......",
-    "...BB...BB.........",
-    "...D.....D.........",
   };
   static const char *const ears[][4] = {
     {"EEE.", "EEEL", ".EEL", "..L."},
@@ -817,24 +836,35 @@ void drawBlueElephant(uint32_t elapsed, int width, int height, Pixel pixel) {
     for (int dy = 0; dy < scale; ++dy) for (int dx = 0; dx < scale; ++dx)
       pixel(left + x * scale + dx, top + y * scale + dy, color);
   };
-  const bool wave = scale == 2 && elapsed >= 3500U && earsUp;
-  for (int y = 0; y < 9; ++y) for (int x = 0; body[y][x]; ++x) {
+  const bool wave = pause;
+  for (int y = 0; y < 7; ++y) for (int x = 0; body[y][x]; ++x) {
     uint16_t color;
     switch (body[y][x]) {
       case 'B': color = 0x24bf; break;
       case 'W': color = 0xffff; break;
       case 'X': color = 0x2108; break;
       case 'V': color = 0xe9bf; break;
-      case 'D': color = 0x19b7; break;
       default: continue;
     }
     const int trunkLift = wave && x > 14 ? (x >= 17 ? 2 : 1) : 0;
     paint(x, y - trunkLift, color);
   }
   for (int y = 0; y < 4; ++y) for (int x = 0; x < 4; ++x) {
-    const char cell = ears[earsUp ? 0 : 1][y][x];
-    if (cell != '.') paint(6 + x, y + (earsUp ? 1 : 3), cell == 'E' ? 0x559f : 0x9dff);
+    const char cell = ears[firstStep ? 0 : 1][y][x];
+    if (cell != '.') paint(6 + x, y + (firstStep ? 1 : 2), cell == 'E' ? 0x559f : 0x9dff);
   }
+  // Both near feet touch the local snow surface. The other pair swings forward.
+  static const int feet[][4] = {{2, 6, 9, 12}, {4, 7, 8, 10}};
+  const auto &pose = feet[firstStep ? 0 : 1];
+  for (int leg = 0; leg < 4; ++leg) {
+    const bool lifted = !pause && (leg % 2 == (firstStep ? 1 : 0));
+    const int foot = left + pose[leg] * scale;
+    const int bottom = surfaceAt(foot) - (lifted ? scale : 0);
+    for (int y = top + 6 * scale; y < bottom; ++y)
+      for (int dx = 0; dx < scale; ++dx)
+        pixel(foot + dx, y, y >= bottom - scale ? 0x19b7 : 0x24bf);
+  }
+
 }
 
 class Animation {
@@ -966,7 +996,11 @@ class Animation {
                              top + treeHeight / 2 + 1, fromRight_, dot);
             break;
           }
-          case 4: drawBlueElephant(surpriseElapsed, width, height, movingDot); break;
+          case 4:
+            drawBlueElephant(surpriseElapsed, width, height, movingDot, [&](int x) {
+              return ground - snow_.depth(fromRight_ ? width - 1 - x : x);
+            });
+            break;
         }
         break;
       case Visitor::None: break;
