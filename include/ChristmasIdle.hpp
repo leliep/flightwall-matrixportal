@@ -792,6 +792,51 @@ void drawChristmasOwl(uint32_t elapsed, int width, int height, int perchX, int p
   }
 }
 
+template<class Pixel>
+void drawBlueElephant(uint32_t elapsed, int width, int height, Pixel pixel) {
+  const int scale = height >= 64 ? 2 : 1;
+  const int left = int(elapsed * uint32_t(width + 40 * scale) / UnicornDurationMs) - 20 * scale;
+  const bool earsUp = (elapsed / 180U) % 2U == 0;
+  const int top = (2 + (earsUp ? 0 : 1)) * scale;
+  static const char *const body[] = {
+    ".........BBB.......",
+    "........BBBBB.....B",
+    "...BBBBBBBBBBB....B",
+    "..BBBBBBBBBWBX...BB",
+    ".BBBBBBBBBBBBBBBBB.",
+    "VBBBBBBBBBBBBB.....",
+    "..BBBBBBBBBBB......",
+    "...BB...BB.........",
+    "...D.....D.........",
+  };
+  static const char *const ears[][4] = {
+    {"EEE.", "EEEL", ".EEL", "..L."},
+    {"..L.", ".EEL", "EEEL", "EEE."},
+  };
+  const auto paint = [&](int x, int y, uint16_t color) {
+    for (int dy = 0; dy < scale; ++dy) for (int dx = 0; dx < scale; ++dx)
+      pixel(left + x * scale + dx, top + y * scale + dy, color);
+  };
+  const bool wave = scale == 2 && elapsed >= 3500U && earsUp;
+  for (int y = 0; y < 9; ++y) for (int x = 0; body[y][x]; ++x) {
+    uint16_t color;
+    switch (body[y][x]) {
+      case 'B': color = 0x24bf; break;
+      case 'W': color = 0xffff; break;
+      case 'X': color = 0x2108; break;
+      case 'V': color = 0xe9bf; break;
+      case 'D': color = 0x19b7; break;
+      default: continue;
+    }
+    const int trunkLift = wave && x > 14 ? (x >= 17 ? 2 : 1) : 0;
+    paint(x, y - trunkLift, color);
+  }
+  for (int y = 0; y < 4; ++y) for (int x = 0; x < 4; ++x) {
+    const char cell = ears[earsUp ? 0 : 1][y][x];
+    if (cell != '.') paint(6 + x, y + (earsUp ? 1 : 3), cell == 'E' ? 0x559f : 0x9dff);
+  }
+}
+
 class Animation {
  public:
   void reset() { active_ = false; }
@@ -892,7 +937,7 @@ class Animation {
       fromRight_ = (entropy & 2U) != 0;
       giftDropPhase_ = visitor == Visitor::Santa && !gift_.present() && (entropy & 12U) == 4U
           ? uint16_t(2800U + (entropy >> 4) % 2501U) : NoGiftDrop;
-      if (visitor == Visitor::Surprise) surpriseIndex_ = (surpriseIndex_ + 1) % 4;
+      if (visitor == Visitor::Surprise) surpriseIndex_ = (surpriseIndex_ + 1) % 5;
       visitor_ = visitor;
     }
     if (visitor == Visitor::Santa && phase_ >= giftDropPhase_) {
@@ -921,6 +966,7 @@ class Animation {
                              top + treeHeight / 2 + 1, fromRight_, dot);
             break;
           }
+          case 4: drawBlueElephant(surpriseElapsed, width, height, movingDot); break;
         }
         break;
       case Visitor::None: break;
@@ -934,7 +980,7 @@ class Animation {
   enum class Visitor : uint8_t { None, Santa, Airplane, Pterosaur, Unicorn, Surprise };
   TimedVisitor unicorn_, surprise_;
   Visitor visitor_ = Visitor::None;
-  uint8_t surpriseIndex_ = 3;
+  uint8_t surpriseIndex_ = 4;
   bool fromRight_ = false;
   uint64_t snowMs_ = 0;
   uint32_t last_ = 0, phase_ = 0;

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "entry": {
+        "code": "WET",
+        "name": "Nordic Sky"
+      },
+      "source": {
+        "url": "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html",
+        "company": "NORDIC SKY LIMITED",
+        "telephony": "BAREFOOT"
+      }
+    }
+  ]
+}

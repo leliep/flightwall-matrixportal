@@ -208,7 +208,7 @@ int main(int argc,char**argv){
 
   ChristmasIdle::Animation scene;
   unsigned seen=0;
-  for(uint32_t t=0;t<620000;t+=100){
+  for(uint32_t t=0;t<850000;t+=100){
    unsigned guests=0;
    scene.draw(t,width,height,[&](int x,int y,uint16_t c){
     assert(x>=0&&x<width&&y>=0&&y<height);
@@ -216,12 +216,13 @@ int main(int argc,char**argv){
     if(c==0x6a9c)guests|=2;
     if(c==0xff40)guests|=4;
     if(c==0x9a66)guests|=8;
+    if(c==0x24bf)guests|=16;
    },true,0,true);
    if(guests)assert(t>=120000);
    assert((guests&(guests-1))==0);
    seen|=guests;
   }
-  assert(seen==15);
+  assert(seen==31);
 
  }
  // The star moves away from its sparks, and the owl holds its perch while blinking.
@@ -246,6 +247,17 @@ int main(int argc,char**argv){
    assert(reverse? *eye(900).begin()>*open.begin() : *eye(900).begin()<*open.begin());
    assert(reverse? *eye(4100).begin()<*open.begin() : *eye(4100).begin()>*open.begin());
   }
+ }
+ // The original blue elephant drawing uses distinct ear poses on both panels.
+ for(int height:{32,64}){
+  auto ears=[&](uint32_t t){
+   int top=height;
+   ChristmasIdle::drawBlueElephant(t,128,height,[&](int,int y,uint16_t c){
+    if(c==0x559f)top=std::min(top,y);
+   });
+   return top;
+  };
+  assert(ears(2160)<ears(2340)&&ears(2340)<height);
  }
  // The gift inherits Santa's direction, bounces twice and is moved only by blade contact.
  for(int width:{125,128})for(int height:{32,64})for(bool reverse:{false,true}){
