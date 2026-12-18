@@ -460,6 +460,9 @@ class GroundSnow {
   bool fromRight_ = false;
 };
 constexpr uint32_t UnicornDurationMs = 5000U;
+constexpr uint32_t PenguinWaveAtMs = 2500U;
+constexpr uint32_t PenguinWaveMs = 900U;
+constexpr uint32_t PenguinDurationMs = UnicornDurationMs + PenguinWaveMs;
 constexpr uint32_t UnicornMinWaitMs = 120000U;
 constexpr uint32_t UnicornMaxWaitMs = 300000U;
 
@@ -517,22 +520,23 @@ void drawUnicorn(uint32_t elapsed, int width, int height, Pixel pixel) {
 
 class TimedVisitor {
  public:
-  static constexpr uint32_t Inactive = UnicornDurationMs;
-  bool active() const { return flight_ < Inactive; }
-  uint32_t advance(bool enabled, bool continuous, bool freeSky, uint32_t elapsed, uint32_t entropy) {
+  static constexpr uint32_t Inactive = UINT32_MAX;
+  bool active() const { return flight_ != Inactive; }
+  uint32_t advance(bool enabled, bool continuous, bool freeSky, uint32_t elapsed, uint32_t entropy,
+                   uint32_t duration = UnicornDurationMs) {
     if (!enabled) {
       armed_ = false;
       flight_ = Inactive;
       return Inactive;
     }
-    if (!armed_ || (!continuous && flight_ < Inactive)) {
+    if (!armed_ || (!continuous && active())) {
       arm(entropy);
       flight_ = Inactive;
       return Inactive;
     }
-    if (flight_ < Inactive) {
+    if (active()) {
       flight_ += elapsed;
-      if (flight_ >= Inactive) {
+      if (flight_ >= duration) {
         flight_ = Inactive;
         arm(entropy);
       }
@@ -554,10 +558,14 @@ class TimedVisitor {
 template<class Pixel, class Surface>
 void drawPenguin(uint32_t elapsed, int width, int height, Pixel pixel, Surface surfaceAt) {
   const int scale = height >= 64 ? 2 : 1;
-  const int left = int(elapsed * uint32_t(width + 28 * scale) / UnicornDurationMs) - 14 * scale;
+  const bool waving = elapsed >= PenguinWaveAtMs && elapsed < PenguinWaveAtMs + PenguinWaveMs;
+  uint32_t walking = elapsed;
+  if (elapsed >= PenguinWaveAtMs)
+    walking = waving ? PenguinWaveAtMs : elapsed - PenguinWaveMs;
+  const int left = int(walking * uint32_t(width + 28 * scale) / UnicornDurationMs) - 14 * scale;
   const int ground = surfaceAt(left + 5 * scale);
   const int top = ground - 13 * scale;
-  const bool firstStep = (elapsed / 190U) % 2U == 0;
+  const bool firstStep = (walking / 190U) % 2U == 0;
   static const char body[][12] = {
     "...DDDD....", "..DDDDDD...", "..DDDWKD...",
     "..DDWWDDOO.", "..DDWWW....", ".DDDDWWD...",
@@ -566,7 +574,7 @@ void drawPenguin(uint32_t elapsed, int width, int height, Pixel pixel, Surface s
   };
   for (int y = 0; y < 12; ++y) {
     // The upper body rocks over the supporting foot while hips stay centered.
-    const int lean = y < 6 ? (firstStep ? 1 : -1) : 0;
+    const int lean = !waving && y < 6 ? (firstStep ? 1 : -1) : 0;
     for (int x = 0; x < 11; ++x) {
       uint16_t color;
       switch (body[y][x]) {
@@ -581,8 +589,18 @@ void drawPenguin(uint32_t elapsed, int width, int height, Pixel pixel, Surface s
         pixel(left + (x + lean) * scale + dx, top + y * scale + dy, color);
     }
   }
+  if (waving) {
+    // Two up/down strokes, with the wing attached at the shoulder.
+    const bool wingRaised = ((elapsed - PenguinWaveAtMs) / (PenguinWaveMs / 4U)) % 2U == 0;
+    for (int step = 0; step < 5; ++step) {
+      const int x = 3 - step;
+      const int y = 6 + (wingRaised ? -step : step / 2);
+      for (int dy = 0; dy < scale; ++dy) for (int dx = 0; dx < scale; ++dx)
+        pixel(left + x * scale + dx, top + y * scale + dy, 0x631a);
+    }
+  }
   for (int leg = 0; leg < 2; ++leg) {
-    const bool lifted = leg == (firstStep ? 1 : 0);
+    const bool lifted = !waving && leg == (firstStep ? 1 : 0);
     const int foot = left + (leg ? 6 : 3) * scale + (lifted ? scale : 0);
     const int bottom = surfaceAt(foot) - (lifted ? scale : 0);
     for (int y = top + 11 * scale; y < bottom; ++y)
@@ -886,6 +904,7 @@ enum class Figure : uint8_t {
 };
 
 inline uint32_t figureDuration(Figure figure) {
+  if (figure == Figure::Penguin) return PenguinDurationMs;
   return figure == Figure::Santa || figure == Figure::Airplane || figure == Figure::Pterosaur
       ? 9000U : UnicornDurationMs;
 }
@@ -986,11 +1005,15 @@ class Animation {
     const uint32_t unicornElapsed = unicorn_.advance(unicorn, continuous,
         unicornWindow && !surprise_.active(), elapsed, entropy);
     // Reserve the first gap for the snowplow, and avoid overlapping sky visitors.
-    const bool surpriseWindow = unicornWindow && phase_ >= 24000U;
+    const uint8_t surpriseSlot = surprise_.active() ? surpriseIndex_ : (surpriseIndex_ + 1) % 5;
+    const auto surpriseFigure = static_cast<Figure>(uint8_t(Figure::Penguin) + surpriseSlot);
+    const uint32_t surpriseDuration = figureDuration(surpriseFigure);
+    const bool surpriseWindow = (phase_ >= 24000U && phase_ <= 30000U - surpriseDuration) ||
+        (pterosaur && phase_ >= 39000U && phase_ <= 45000U - surpriseDuration);
     const uint32_t surpriseElapsed = surprise_.advance(true, continuous,
-        surpriseWindow && !unicorn_.active(), elapsed, snowHash(entropy));
-    const Visitor visitor = unicornElapsed < UnicornDurationMs ? Visitor::Unicorn :
-        surpriseElapsed < UnicornDurationMs ? Visitor::Surprise :
+        surpriseWindow && !unicorn_.active(), elapsed, snowHash(entropy), surpriseDuration);
+    const Visitor visitor = unicorn_.active() ? Visitor::Unicorn :
+        surprise_.active() ? Visitor::Surprise :
         santa ? Visitor::Santa : airplane ? Visitor::Airplane :
         flyingPterosaur ? Visitor::Pterosaur : Visitor::None;
     if (!continuous || visitor != visitor_) {

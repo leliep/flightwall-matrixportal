@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.6.1-dual-target.124 – 2026-12-18
+
+- Der Pinguin hält in der Bildmitte an, winkt zweimal mit dem Flügel und watschelt im bisherigen Tempo weiter. Die Weihnachtsszene und die Vorschau verwenden dieselbe verlängerte Animation.
+
 ## 3.6.1-dual-target.123 – 2026-12-18
 
 - Aufrechter Pinguin mit weißem Bauch, orangefarbenem Schnabel und watschelndem Gang auf beiden Matrixgrößen und in der Vorschau.

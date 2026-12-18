@@ -291,6 +291,23 @@ int main(int argc,char**argv){
   const auto left=frame(1900),right=frame(2090);
   assert(left.size()==size_t(3*scale)&&right.size()==size_t(3*scale)&&left!=right);
  }
+ // The pause keeps both feet fixed while the wing rises twice.
+ for(int height:{32,64})for(int width:{125,128}){
+  const int ground=height-4, scale=height==64?2:1;
+  auto waveFrame=[&](uint32_t t){
+   std::set<int> feet;int wingTop=height;
+   ChristmasIdle::drawPenguin(t,width,height,[&](int x,int y,uint16_t c){
+    if(c==0xfd20&&y==ground-1)feet.insert(x);
+    if(c==0x631a)wingTop=std::min(wingTop,y);
+   },[&](int){return ground;});
+   return std::make_pair(feet,wingTop);
+  };
+  const auto up=waveFrame(2500),down=waveFrame(2725);
+  assert(up.first.size()==size_t(6*scale)&&up.first==down.first&&up.second<down.second);
+  assert(waveFrame(2950)==up&&waveFrame(3175)==down);
+  assert(*waveFrame(4000).first.begin()>*up.first.begin());
+  assert(ChristmasIdle::figureDuration(ChristmasIdle::Figure::Penguin)==5900);
+ }
  // The preview bypasses the scheduler and plays only the requested figure.
  for(int height:{32,64})for(int width:{125,128}){
   constexpr uint16_t markers[]={0xa300,0xdedb,0xb01f,0xf81f,0x4255,0x6a9c,0xff40,0x9a66,0x24bf};
