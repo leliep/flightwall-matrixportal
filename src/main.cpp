@@ -104,7 +104,7 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.129";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.130";
 constexpr char BUILD_TIMESTAMP[] = "2026-12-19 taller Christmas giraffe";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
@@ -2739,9 +2739,10 @@ void drawAirportBoard(uint32_t setting) {
     const auto &line = current[i];
     const int32_t age = min(now - flipStarted, AirportBoard::FlipMs + 2 * AirportBoard::RowDelayMs);
     const int32_t elapsedMs = age - static_cast<int32_t>(i * AirportBoard::RowDelayMs);
-    const int y = large ? 16 + i * 16 : 21;
+    constexpr int compactCallsignY = 15;
+    const int y = large ? 16 + i * 16 : compactCallsignY + 4;
     drawAirportBoardField(2, y, old.clock, line.clock, white, white, elapsedMs);
-    drawAirportBoardField(large ? 36 : 34, large ? y : 15,
+    drawAirportBoardField(large ? 36 : 34, large ? y : compactCallsignY,
                           old.callsign, line.callsign, white, white, elapsedMs, !large);
     drawAirportBoardField(width - 32, y, old.direction, line.direction,
                           old.arrival ? cyan : yellow, line.arrival ? cyan : yellow, elapsedMs);

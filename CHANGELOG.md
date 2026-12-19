@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.6.1-dual-target.130 – 2026-12-19
+
+- Uhrzeit und Richtung auf der 128×32-Flughafentafel vertikal am Rufzeichen ausgerichtet.
+
 ## 3.6.1-dual-target.129 – 2026-12-19
 
 - Fallblatt-Animation der Flughafentafel auf 520 ms pro Zeichen verlangsamt. Der Seitenwechsel erfolgt weiterhin alle fünf Sekunden.
