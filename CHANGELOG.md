@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.6.1-dual-target.129 – 2026-12-19
+
+- Fallblatt-Animation der Flughafentafel auf 520 ms pro Zeichen verlangsamt. Der Seitenwechsel erfolgt weiterhin alle fünf Sekunden.
+
 ## 3.6.1-dual-target.128 – 2026-12-19
 
 - Geänderte Zeichen der Flughafentafel klappen auf beiden Matrixgrößen einzeln um eine horizontale Achse. Unveränderte Zeichen bleiben stehen.

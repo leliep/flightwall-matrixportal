@@ -37,7 +37,7 @@ inline void unpackCode(uint32_t code, char (&text)[5]) {
 }
 
 // A leaf turns around the horizontal hinge. The other half stays readable.
-constexpr uint32_t HalfFlipMs = 180;
+constexpr uint32_t HalfFlipMs = 260;
 constexpr uint32_t RowDelayMs = 75;
 constexpr uint32_t CellDelayMs = 12;
 constexpr uint32_t FlipMs = 2 * HalfFlipMs + 2 * RowDelayMs + 8 * CellDelayMs;
