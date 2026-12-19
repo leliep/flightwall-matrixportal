@@ -5,7 +5,7 @@ Der ESP32-S3 übernimmt Auswahl, CPA-Berechnung, Routenauflösung, Radar,
 Wetterdaten und Webbedienung selbstständig. Ein zusätzlicher FlightWall-Server
 ist nicht erforderlich.
 
-**Firmware: `3.6.1-dual-target.126` · Dokumentation: 19. Dezember 2026**
+**Firmware: `3.6.1-dual-target.127` · Dokumentation: 19. Dezember 2026**
 
 Drei Builds werden gemeinsam gepflegt:
 
@@ -330,6 +330,14 @@ den Ohren. Die Auftritte nutzen nacheinander die freien Zeitfenster. Flugsaurier
 und Einhorn sind separat zuschaltbar und standardmäßig aus. Gelegentlich fällt
 ein Geschenk aus dem Schlitten, hüpft zweimal und bleibt im Schnee liegen,
 bis das Räumschild es erreicht und aus dem Bild schiebt.
+
+Unter **Anzeige & Radar → Ruheanzeige → Flughafentafel** lässt sich ein
+Flughafen für die Anzeige auswählen. Die Tafel verwendet passende, bereits
+beobachtete Flüge aus dem Tagesjournal. Sie zeigt die letzte Beobachtungszeit,
+das Rufzeichen und die Richtung zum Ziel bzw. vom Herkunftsflughafen.
+128×32 wechselt zwischen einzelnen Flügen, 128×64 zeigt bis zu drei pro Seite.
+Ohne passenden Eintrag erscheint eine Warteanzeige. Die Tafel ist
+standardmäßig aus und gibt der regulären Flugzeuganzeige Vorrang.
 
 Unter **Anzeige & Radar → Figur zur Vorschau** lässt sich jede Weihnachtsfigur
 einzeln auf der Matrix abspielen, auch bei deaktiviertem Weihnachtsmotiv.

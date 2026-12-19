@@ -89,6 +89,11 @@
     "longitude": 8.29077,
     "elevation_ft": 87
   },
+  "AJA": {
+    "latitude": 41.923599,
+    "longitude": 8.80292,
+    "elevation_ft": 18
+  },
   "AJR": {
     "latitude": 65.590302,
     "longitude": 19.2819,
@@ -248,6 +253,11 @@
     "latitude": 44.818401,
     "longitude": 20.309099,
     "elevation_ft": 335
+  },
+  "BEL": {
+    "latitude": -1.379279,
+    "longitude": -48.476207,
+    "elevation_ft": 54
   },
   "BEN": {
     "latitude": 32.096802,
@@ -1953,6 +1963,11 @@
     "latitude": 53.706944,
     "longitude": 7.23,
     "elevation_ft": 7
+  },
+  "NRK": {
+    "latitude": 58.5863,
+    "longitude": 16.250601,
+    "elevation_ft": 32
   },
   "NRN": {
     "latitude": 51.601362,

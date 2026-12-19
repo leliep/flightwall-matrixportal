@@ -4,6 +4,8 @@
 #include "PsramTable.hpp"
 #include "ManualAircraftSelection.hpp"
 #include "SiteProfiles.hpp"
+#include "AirportBoard.hpp"
+#include "AirportNames.hpp"
 #include "SettingsProfiles.hpp"
 #include "SettingsProfileNvs.hpp"
 #include "SettingsProfileStorage.hpp"
@@ -101,7 +103,7 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.126";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.127";
 constexpr char BUILD_TIMESTAMP[] = "2026-12-19 taller Christmas giraffe";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
@@ -549,6 +551,7 @@ bool environmentIdleDisplayEnabled = true;
 #if FLIGHTWALL_HAS_MATRIX
 std::atomic<bool> matrixRainEnabled{false};
 MatrixRain::Animation matrixRainAnimation;
+std::atomic<uint32_t> airportBoardSetting{AirportBoard::DefaultCode};
 std::atomic<bool> christmasIdleEnabled{false};
 std::atomic<bool> christmasPterosaurEnabled{false};
 std::atomic<bool> christmasUnicornEnabled{false};
@@ -2591,9 +2594,99 @@ void drawIdleIndicator() {
 }
 
 
+#if FLIGHTWALL_HAS_MATRIX
+String airportBoardCode(uint32_t setting) {
+  char code[5];
+  AirportBoard::unpackCode(setting, code);
+  return String(code);
+}
+
+void drawAirportBoard(uint32_t setting) {
+  static uint32_t cachedAirport = 0;
+  static uint32_t lastRefresh = 0;
+  static uint32_t pageStarted = 0;
+  static AirportBoard::Rows rows;
+  static String airportName;
+  const uint32_t airport = setting & ~AirportBoard::Enabled;
+  const uint32_t now = millis();
+  if (airport != cachedAirport) {
+    rows = {};
+    airportName = "";
+    pageStarted = now;
+  }
+  if ((airport != cachedAirport || now - lastRefresh >= 1000) &&
+      xSemaphoreTake(applicationMutex, 0) == pdTRUE) {
+    if (airport != cachedAirport) {
+      airportName = displayAscii(airportDisplayName(airportBoardCode(airport)));
+      cachedAirport = airport;
+    }
+    const bool wasEmpty = rows.count == 0;
+    rows = {};
+    for (size_t i = 0; i < dailyJournalCount; ++i) {
+      const auto &entry = dailyJournal[i];
+      rows.observe(airport, entry.lastSeen, entry.flight.c_str(), entry.routeCodes.c_str());
+    }
+    if (wasEmpty && rows.count) pageStarted = now;
+    lastRefresh = now;
+    xSemaphoreGive(applicationMutex);
+  }
+
+  const String code = airportBoardCode(airport);
+  const int width = matrixLayoutWidth();
+  const bool large = matrix.height() == 64;
+  drawLine(2, 1, code + (uiEnglish ? "  FLIGHT LOG" : "  FLUGTAFEL"), yellow);
+  matrix.drawFastHLine(2, 10, width - 4, cyan);
+  if (!rows.count) {
+    if (airportName.length() && airportName != code)
+      drawLine(2, large ? 20 : 13, airportName.substring(0, (width - 4) / 6), white);
+    drawLine(2, large ? 41 : 23, uiEnglish ? "AWAITING TRAFFIC" : "WARTE AUF VERKEHR", yellow);
+    return;
+  }
+
+  constexpr uint32_t pageMs = 5000;
+  const size_t pageSize = large ? 3 : 1;
+  const size_t pages = (rows.count + pageSize - 1) / pageSize;
+  const uint32_t elapsed = now - pageStarted;
+  const size_t first = ((elapsed / pageMs) % pages) * pageSize;
+  if (large && pages > 1 && elapsed >= pageMs && elapsed % pageMs < 120) {
+    for (int y : {20, 36, 52}) matrix.drawFastHLine(2, y, width - 4, yellow);
+    return;
+  }
+  for (size_t i = 0; i < pageSize && first + i < rows.count; ++i) {
+    const auto &row = rows.entries[first + i];
+    char clock[6] = "--:--";
+    if (row.seen > 1600000000) {
+      struct tm local{};
+      if (localtime_r(&row.seen, &local)) strftime(clock, sizeof(clock), "%H:%M", &local);
+    }
+    // The arrow points from origin to destination relative to the header airport.
+    const String direction = row.arrival ? String("<") + row.remote : String(">") + row.remote;
+    const uint16_t color = row.arrival ? cyan : yellow;
+    if (large) {
+      const int y = 16 + i * 16;
+      drawLine(2, y, clock, white);
+      drawLine(36, y, row.callsign, white);
+      drawLine(width - 32, y, direction, color);
+    } else {
+      drawLine(2, 21, clock, white);
+      drawLine(34, 15, row.callsign, white, strlen(row.callsign) <= 5 ? 2 : 1);
+      drawLine(width - 32, 21, direction, color);
+    }
+  }
+}
+#endif
+
 void drawIdleDisplay() {
   matrix.fillScreen(0);
 #if FLIGHTWALL_HAS_MATRIX
+  const uint32_t board = airportBoardSetting.load(std::memory_order_relaxed);
+  if (board & AirportBoard::Enabled) {
+    christmasIdleAnimation.reset();
+    matrixRainAnimation.reset();
+    drawAirportBoard(board);
+    showMatrix();
+    return;
+  }
   if (christmasIdleEnabled.load(std::memory_order_relaxed)) {
     matrixRainAnimation.reset();
     christmasIdleAnimation.draw(millis(), matrixLayoutWidth(), matrix.height(),
@@ -4864,6 +4957,9 @@ PsramBuffer configurationJson() {
   settings["matrix_rain_enabled"] = matrixRainEnabled.load(std::memory_order_relaxed);
   settings["christmas_idle_enabled"] = christmasIdleEnabled.load(std::memory_order_relaxed);
   settings["christmas_pterosaur_enabled"] = christmasPterosaurEnabled.load(std::memory_order_relaxed);
+  const uint32_t board = airportBoardSetting.load(std::memory_order_relaxed);
+  settings["airport_board_enabled"] = (board & AirportBoard::Enabled) != 0;
+  settings["airport_board_code"] = airportBoardCode(board);
   settings["christmas_unicorn_enabled"] = christmasUnicornEnabled.load(std::memory_order_relaxed);
   settings["boot_show_ip"] = bootShowIp.load(std::memory_order_relaxed);
   settings["matrix_rotation_180"] = matrixRotation180.load(std::memory_order_relaxed);
@@ -4957,6 +5053,14 @@ void handleConfigurationRestore() {
 #if FLIGHTWALL_HAS_MATRIX
   if (!s["radar_show_radius"].isUnbound() && !s["radar_show_radius"].is<bool>()) {
     webServer.send(400, "text/plain", "Invalid radar radius label setting"); return;
+  }
+  const bool hasBoardCode = !s["airport_board_code"].isUnbound();
+  const bool hasBoardMode = !s["airport_board_enabled"].isUnbound();
+  const uint32_t restoredBoardCode = hasBoardCode
+      ? AirportBoard::packCode(s["airport_board_code"].as<const char*>()) : 0;
+  if ((hasBoardMode && !s["airport_board_enabled"].is<bool>()) ||
+      (hasBoardCode && !restoredBoardCode)) {
+    webServer.send(400, "text/plain", "Invalid airport board setting"); return;
   }
   if (!s["christmas_unicorn_enabled"].isUnbound() && !s["christmas_unicorn_enabled"].is<bool>()) {
     webServer.send(400, "text/plain", "Invalid Christmas unicorn setting"); return;
@@ -5066,6 +5170,13 @@ void handleConfigurationRestore() {
   putBool("matrixRain", "matrix_rain_enabled");
   putBool("xmasIdle", "christmas_idle_enabled");
   putBool("xmasPtero", "christmas_pterosaur_enabled");
+  if (hasBoardCode || hasBoardMode) {
+    const uint32_t oldBoard = airportBoardSetting.load(std::memory_order_relaxed);
+    const uint32_t code = hasBoardCode ? restoredBoardCode : oldBoard & ~AirportBoard::Enabled;
+    const bool enabled = hasBoardMode ? s["airport_board_enabled"].as<bool>()
+                                    : (oldBoard & AirportBoard::Enabled) != 0;
+    preferences.putUInt("airportBoard", code | (enabled ? AirportBoard::Enabled : 0));
+  }
   putBool("xmasUnicorn", "christmas_unicorn_enabled");
 #endif
   putBool("displayOn", "display_enabled"); putBool("envIdle", "environment_idle");
@@ -5763,6 +5874,13 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += "<p class='muted fieldWide'>" + String(uiText(
       "Ersetzt ohne angezeigtes Flugzeug Wetter und Radar durch grünen Zeichenregen. Nachtruhe und Display-Aus haben Vorrang.",
       "Replaces idle weather and radar with green digital rain. Quiet hours and display off take priority.")) + "</p>";
+  const uint32_t board = airportBoardSetting.load(std::memory_order_relaxed);
+  html += "<label class='check fieldWide'><input type='checkbox' name='airportBoard' value='1'" +
+      String(checked(board & AirportBoard::Enabled)) + "> " +
+      uiText("Flughafentafel als Ruheanzeige", "Airport board idle display") + "</label>";
+  html += "<label>" + String(uiText("Flughafen für die Tafel", "Airport for the board")) +
+      "<input name='airportBoardCode' list='airportBoardAirports' minlength='3' maxlength='4' "
+      "pattern='[A-Za-z0-9]{3,4}' value='" + airportBoardCode(board) + "'></label>";
   html += "<label class='check fieldWide'><input type='checkbox' name='christmasIdle' value='1'" +
       String(checked(christmasIdleEnabled.load(std::memory_order_relaxed))) + "> " +
       uiText("Weihnachts-Ruheanzeige", "Christmas idle display") + "</label>";
@@ -6747,6 +6865,20 @@ bool validFlightWallHost(const String &host) {
 
 bool applyWebSettings() {
 #if FLIGHTWALL_HAS_MATRIX
+  const bool hasBoard = webServer.hasArg("airportBoardCode");
+  uint32_t board = airportBoardSetting.load(std::memory_order_relaxed);
+  if (hasBoard) {
+    const String code = webServer.arg("airportBoardCode");
+    board = AirportBoard::packCode(code.c_str(), code.length());
+    if (!board) {
+      webServer.send(400, "text/plain; charset=utf-8",
+          uiText("Flughafencode: 3 oder 4 Buchstaben/Ziffern.", "Airport code: 3 or 4 letters/digits."));
+      return false;
+    }
+    if (webServer.hasArg("airportBoard")) board |= AirportBoard::Enabled;
+  }
+#endif
+#if FLIGHTWALL_HAS_MATRIX
   uint8_t requestedOrientation = webServer.hasArg("matrixRotation180") ? AutoMatrixOrientation::Rotated : AutoMatrixOrientation::Normal;
   if (webServer.hasArg("matrixOrientation") &&
       !AutoMatrixOrientation::parse(webServer.arg("matrixOrientation").c_str(), requestedOrientation)) {
@@ -6865,6 +6997,15 @@ bool applyWebSettings() {
     displayEnabled = webServer.hasArg("display");
     environmentIdleDisplayEnabled = webServer.hasArg("environmentIdle");
     matrixRainEnabled.store(webServer.hasArg("matrixRain"), std::memory_order_relaxed);
+    if (hasBoard && board != airportBoardSetting.load(std::memory_order_relaxed)) {
+      if (!preferences.putUInt("airportBoard", board)) {
+        xSemaphoreGive(preferencesMutex);
+        settingsWriteInProgress = false;
+        webServer.send(503, "text/plain; charset=utf-8", "Airport board settings could not be stored");
+        return false;
+      }
+      airportBoardSetting.store(board, std::memory_order_relaxed);
+    }
     christmasIdleEnabled.store(webServer.hasArg("christmasIdle"), std::memory_order_relaxed);
     christmasPterosaurEnabled.store(webServer.hasArg("christmasPterosaur"), std::memory_order_relaxed);
     christmasUnicornEnabled.store(webServer.hasArg("christmasUnicorn"), std::memory_order_relaxed);
@@ -7797,6 +7938,10 @@ void handleStatusApi() {
   json += matrixRotation180.load(std::memory_order_relaxed) ? "true" : "false";
   json += ",\"christmas_pterosaur_enabled\":";
   json += christmasPterosaurEnabled.load(std::memory_order_relaxed) ? "true" : "false";
+  const uint32_t board = airportBoardSetting.load(std::memory_order_relaxed);
+  json += ",\"airport_board_enabled\":";
+  json += (board & AirportBoard::Enabled) ? "true" : "false";
+  json += ",\"airport_board_code\":\"" + airportBoardCode(board) + "\"";
   json += ",\"christmas_unicorn_enabled\":";
   json += christmasUnicornEnabled.load(std::memory_order_relaxed) ? "true" : "false";
   json += ",\"christmas_idle_enabled\":";
@@ -9614,6 +9759,8 @@ void setup() {
 #if FLIGHTWALL_HAS_MATRIX
   environmentIdleDisplayEnabled = preferences.getBool("envIdle", true);
   matrixRainEnabled.store(preferences.getBool("matrixRain", false), std::memory_order_relaxed);
+  airportBoardSetting.store(preferences.getUInt("airportBoard", AirportBoard::DefaultCode),
+                            std::memory_order_relaxed);
   christmasIdleEnabled.store(preferences.getBool("xmasIdle", false), std::memory_order_relaxed);
   christmasPterosaurEnabled.store(preferences.getBool("xmasPtero", false), std::memory_order_relaxed);
   christmasUnicornEnabled.store(preferences.getBool("xmasUnicorn", false), std::memory_order_relaxed);

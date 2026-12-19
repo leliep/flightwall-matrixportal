@@ -8,9 +8,10 @@ def function(sig):
  a=s.index(sig);return s[a:s.index('\n}\n',a)+3]
 a=s.index('  bootShowIp.store(preferences.getBool("bootIp"',s.index('void setup()'));a=s.rfind('#if FLIGHTWALL_HAS_MATRIX',0,a);b=s.index('  updateColors();',a)
 reload=s[a:b]
-helpers='\n'.join(function(x)for x in ['bool applyActiveSiteProfile(', 'bool siteProfilesError(', 'bool prepareSiteProfilesSubmission(', 'bool validMqttClimateTopic(', 'bool validFlightWallHost(', 'bool applyWebSettings()', 'PsramBuffer configurationJson()'])
+helpers='\n'.join(function(x)for x in ['bool applyActiveSiteProfile(', 'bool siteProfilesError(', 'bool prepareSiteProfilesSubmission(', 'bool validMqttClimateTopic(', 'bool validFlightWallHost(', 'bool applyWebSettings()', *(['String airportBoardCode('] if args.matrix else []), 'PsramBuffer configurationJson()'])
 code=r'''
 #include "SiteProfiles.hpp"
+#include "AirportBoard.hpp"
 #include "SettingsProfiles.hpp"
 #include "SettingsProfileStorage.hpp"
 #include "RadarSweep.hpp"
@@ -33,7 +34,7 @@ struct Prefs {
  std::map<std::string,std::string> texts,blobs;std::map<std::string,double> numbers;
  size_t putBytes(const char*k,const void*p,size_t n){blobs[k].assign(static_cast<const char*>(p),n);return n;}
  size_t getBytesLength(const char*k){return blobs[k].size();}size_t getBytes(const char*k,void*p,size_t n){if(n!=blobs[k].size())return 0;memcpy(p,blobs[k].data(),n);return n;}
- void putString(const char*k,const String&v){texts[k]=v.c_str();}void putBool(const char*k,bool v){numbers[k]=v;}void putUChar(const char*k,int v){numbers[k]=v;}void putUShort(const char*k,int v){numbers[k]=v;}void putUInt(const char*k,unsigned v){numbers[k]=v;}void putInt(const char*k,int v){numbers[k]=v;}void putFloat(const char*k,float v){numbers[k]=v;}void putDouble(const char*k,double v){numbers[k]=v;}
+ void putString(const char*k,const String&v){texts[k]=v.c_str();}void putBool(const char*k,bool v){numbers[k]=v;}void putUChar(const char*k,int v){numbers[k]=v;}void putUShort(const char*k,int v){numbers[k]=v;}size_t putUInt(const char*k,unsigned v){numbers[k]=v;return sizeof(v);}void putInt(const char*k,int v){numbers[k]=v;}void putFloat(const char*k,float v){numbers[k]=v;}void putDouble(const char*k,double v){numbers[k]=v;}
  String getString(const char*k,const String&v){return texts.count(k)?texts[k].c_str():v;}
  double getDouble(const char*k,double v){return numbers.count(k)?numbers[k]:v;}float getFloat(const char*k,float v){return getDouble(k,v);}bool getBool(const char*k,bool v){return getDouble(k,v)!=0;}uint8_t getUChar(const char*k,int v){return getDouble(k,v);}uint16_t getUShort(const char*k,int v){return getDouble(k,v);}uint32_t getUInt(const char*k,unsigned v){return getDouble(k,v);}int getInt(const char*k,int v){return getDouble(k,v);}
 }preferences;
@@ -49,6 +50,7 @@ uint8_t statusLedBrightnessMode=1,manualBrightnessIndex=1,activeAdsbSource=0,cur
 String adsbUrl1="http://receiver.example/data/aircraft.json",adsbUrl2,routeUrl="https://adsb.im/api/0/routeset",siteName="Demo",routedFlight,customPageText;double siteLatitude=51,siteLongitude=6;
 bool automaticAdsbFailover=false,routesEnabled=true,adsbDbFallbackEnabled=true,hideSportAircraft=false,altitudeFilterEnabled=false,radarTrailsEnabled=true,pollRequested=false,mqttConnected=false;int maximumAltitudeFt=15000,mqttConfigRevision=0;
 uint32_t adsbFailoverSince=0,radarSweepStarted=0,radarSweepLastDraw=0,lastMqttAttempt=0,manualRebootAt=0,pageIntervalMs=5000;
+std::atomic<uint32_t> airportBoardSetting{AirportBoard::DefaultCode};
 std::atomic<bool>radarShowRadius{true},matrixRainEnabled{false},christmasIdleEnabled{false},christmasPterosaurEnabled{false},christmasUnicornEnabled{false},bootShowIp{true},matrixRotation180{false},matrixEffectiveRotation180{false},matrixAutoInvert{false},brightnessButtonsEnabled{true},matrixReducedWidth{false},radarHideGround{false},radarIdleEnabled{true},radarSweepLine{false};
 std::atomic<uint8_t>matrixOrientationMode{0},matrixLargeLayout{1},matrixIdleRadar{2},matrixRadarLabels{0};std::atomic<uint16_t>radarSweepDurationMs{800};
 bool pageEnabled[8]={true,true,true,true,true,true,true,true};uint32_t pageDurationMs[8]={5000,5000,5000,5000,5000,5000,5000,5000};uint8_t pageOrder[8]={0,1,2,3,4,5,6,7};
@@ -108,6 +110,9 @@ with tempfile.TemporaryDirectory(prefix='flightwall-config-roundtrip-')as tmp:
     if mode=='christmas':v['christmasUnicorn']='1'
     v['matrixIdleRadar']='full' if mode=='radar' else 'lower' if mode=='weather' else 'off'
     cases.append((mode,v))
+  if args.matrix:
+   v=base.copy();v.update(airportBoard='1',airportBoardCode='eddl',matrixIdleRadar='off');cases.append(('airport-board',v))
+   v=base.copy();v.update(airportBoardCode='CGN',matrixIdleRadar='off');cases.append(('airport-board-off',v))
   data=''.join(json.dumps({'args':v})+'\n' for _,v in cases)
   result=subprocess.run([str(binary)],input=data,text=True,capture_output=True,check=True)
   outputs=[json.loads(line)for line in result.stdout.splitlines()]
@@ -118,6 +123,11 @@ with tempfile.TemporaryDirectory(prefix='flightwall-config-roundtrip-')as tmp:
    assert before==after,(name,{k:(before.get(k),after.get(k))for k in before if before.get(k)!=after.get(k)})
    if args.matrix:assert after['radar_show_radius']==('radarShowRadius' in _),(name,after)
    if args.matrix:assert after['christmas_unicorn_enabled']==('christmasUnicorn' in _)
+   if args.matrix:
+    assert after['airport_board_enabled']==('airportBoard' in _)
+    assert after['airport_board_code']==_.get('airportBoardCode','DUS').upper()
+   else:
+    assert 'airport_board_enabled' not in after
    expected=dict(display_radius_km=35,maximum_altitude_ft=20500,site_latitude=51.79594,site_longitude=6.14503,observer_elevation_m=40,view_heading=290,mqtt_host='broker.example',mqtt_port=1884,mqtt_weather_elevation_m=40,radar_sweep_duration_ms=4000,radar_sweep_interval_seconds=7,radar_sweep_style='line',quiet_start=1395,quiet_end=390,preferred_adsb_source=1)
    for k,v in expected.items():assert after[k]==v,(name,k,after[k],v)
    bools={'mqttWeather':'mqtt_enabled','quietHours':'quiet_hours','routesEnabled':'routes_enabled','adsbDbFallback':'adsbdb_fallback','hideSport':'hide_sport_aircraft','altitudeFilter':'altitude_filter','adsbFailover':'automatic_adsb_failover','radarTrails':'radar_trails_enabled','radarHideGround':'radar_hide_ground'}

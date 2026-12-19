@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.6.1-dual-target.127 – 2026-12-19
+
+- Wählbare Flughafentafel als Ruheanzeige für 128×32 und 128×64. Zeigt letzte Beobachtungen aus dem Tagesjournal mit Uhrzeit, Rufzeichen und Richtung. Standardmäßig aus.
+- Flughafen-Lookups um AJA, BEL und NRK ergänzt.
+
 ## 3.6.1-dual-target.126 – 2026-12-19
 
 - Weihnachtsgiraffe mit längerem Hals und größeren, kontrastreicheren braunen Flecken. Gilt auch für die Vorschau.

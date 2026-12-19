@@ -1,0 +1,43 @@
+{
+  "entries": [
+    {
+      "entry": {
+        "code": "AJA",
+        "name": "Ajaccio",
+        "latitude": 41.923599,
+        "longitude": 8.80292,
+        "elevation_ft": 18
+      },
+      "source": {
+        "url": "https://ourairports.com/airports/LFKJ/",
+        "ident": "LFKJ"
+      }
+    },
+    {
+      "entry": {
+        "code": "BEL",
+        "name": "Belém",
+        "latitude": -1.379279,
+        "longitude": -48.476207,
+        "elevation_ft": 54
+      },
+      "source": {
+        "url": "https://ourairports.com/airports/SBBE/",
+        "ident": "SBBE"
+      }
+    },
+    {
+      "entry": {
+        "code": "NRK",
+        "name": "Norrköping",
+        "latitude": 58.5863,
+        "longitude": 16.250601,
+        "elevation_ft": 32
+      },
+      "source": {
+        "url": "https://ourairports.com/airports/ESSP/",
+        "ident": "ESSP"
+      }
+    }
+  ]
+}

@@ -7,6 +7,7 @@ a=s.index('void drawIdleDisplay() {');f=s[a:s.index('\n}\n',a)+3]
 code=r'''
 #include <Arduino.h>
 #include "RadarIdle.hpp"
+#include "AirportBoard.hpp"
 #include "MatrixRain.hpp"
 #include "ChristmasIdle.hpp"
 #include <atomic>
@@ -14,6 +15,9 @@ code=r'''
 #include <cmath>
 using std::isfinite;
 std::atomic<bool>matrixRainEnabled{false},radarIdleEnabled{true},christmasIdleEnabled{false},christmasPterosaurEnabled{false},christmasUnicornEnabled{false};
+std::atomic<uint32_t> airportBoardSetting{AirportBoard::DefaultCode};
+int boardDraws=0;
+void drawAirportBoard(uint32_t setting){assert(setting & AirportBoard::Enabled);++boardDraws;}
 MatrixRain::Animation matrixRainAnimation;
 ChristmasIdle::Animation christmasIdleAnimation;
 uint32_t millis(){return 100;}
@@ -45,6 +49,22 @@ void drawIdleSmallRadar(){drawRadarPage();showMatrix();}
 '''+f+r'''
 int main(){
 #if FLIGHTWALL_HAS_MATRIX
+ AirportBoard::Rows rows;
+ rows.observe(AirportBoard::DefaultCode,10,"DLH123","DUS-MUC");
+ rows.observe(AirportBoard::DefaultCode,20,"EW200","PMI-DUS");
+ rows.observe(AirportBoard::DefaultCode,30,"EW300","BER-DUS-LHR");
+ rows.observe(AirportBoard::DefaultCode,40,"WRONG","XDUS-DUSX");
+ assert(rows.count==4&&rows.entries[0].arrival&&!rows.entries[1].arrival);
+ assert(!std::strcmp(rows.entries[0].remote,"BER")&&!std::strcmp(rows.entries[1].remote,"LHR"));
+ assert(!std::strcmp(rows.entries[2].callsign,"EW200")&&rows.entries[2].arrival);
+ assert(!std::strcmp(rows.entries[3].remote,"MUC")&&!rows.entries[3].arrival);
+ for(int i=50;i<80;++i)rows.observe(AirportBoard::DefaultCode,i,"EW40","CGN-DUS");
+ assert(rows.count==AirportBoard::Rows::Capacity&&rows.entries[0].seen==79&&rows.entries[5].seen==74);
+ airportBoardSetting=AirportBoard::Enabled|AirportBoard::DefaultCode;
+ christmasIdleEnabled=true;
+ matrixRainEnabled=true;
+ drawIdleDisplay();assert(boardDraws==1&&shown==1&&!matrix.rain&&!climate&&!radar&&!lower&&!pixel);
+ airportBoardSetting=AirportBoard::DefaultCode;
  christmasIdleEnabled=true;
  for(bool weather:{false,true})for(bool rain:{false,true})for(uint8_t m=0;m<3;++m){
   environmentIdleDisplayEnabled=weather;matrixRainEnabled=rain;matrixIdleRadar=m;matrix.rain=0;

@@ -8,6 +8,7 @@ def function(signature):
 helpers='\n'.join(function(x) for x in ['bool validMqttClimateTopic(', 'bool prepareSiteProfilesRestore(', 'bool prepareSiteProfilesSubmission(', 'bool applyActiveSiteProfile(', 'bool validSiteNameSetting(', 'bool siteProfilesError(', 'void handleConfigurationRestore()', 'PsramBuffer escapedProfileAttribute(', 'void fillSitePageValues('])
 code=r'''
 #include "SiteProfiles.hpp"
+#include "AirportBoard.hpp"
 #include "SettingsProfiles.hpp"
 #include "SettingsProfileStorage.hpp"
 #include "AirportCoordinates.hpp"
@@ -20,6 +21,7 @@ code=r'''
 #include "LargeMatrixLayout.hpp"
 #include <esp_heap_caps.h>
 #include <cassert>
+#include <atomic>
 #include <cstdlib>
 #include <cmath>
 #include <map>
@@ -36,6 +38,7 @@ template<class T,class L,class H>T constrain(T n,L lo,H hi){return n<lo?lo:n>hi?
 uint32_t millis(){return 1000;}
 const char *uiText(const char*de,const char*){return de;}
 bool settingsWritePreparing=false,settingsWriteInProgress=false;
+std::atomic<uint32_t> airportBoardSetting{AirportBoard::DefaultCode};
 int preferencesMutex=2;uint32_t manualRebootAt=0;
 constexpr int BRIGHTNESS_LEVEL_COUNT=7,PAGE_COUNT=8;
 struct Prefs {
@@ -218,6 +221,16 @@ int main(){
 #else
  request["settings"]["matrix_radar_labels"]="sidebar";post();assert(webServer.status==200&&!preferences.numbers.count("radarLabels"));
  request["settings"].remove("matrix_radar_labels");
+#endif
+#if FLIGHTWALL_HAS_MATRIX
+ request["settings"]["airport_board_enabled"]=true;
+ request["settings"]["airport_board_code"]="eddl";
+ post();assert(webServer.status==200&&preferences.numbers["airportBoard"]==
+               (AirportBoard::Enabled|AirportBoard::packCode("EDDL")));
+ const int boardWrites=preferences.writes;request["settings"]["airport_board_code"]="ED-L";
+ post();assert(webServer.status==400&&preferences.writes==boardWrites);
+ request["settings"].remove("airport_board_enabled");
+ request["settings"].remove("airport_board_code");
 #endif
  // Shared radar filter is restored on matrix and headless, preserving old backups.
  request["settings"]["radar_hide_ground"]=true;post();assert(webServer.status==200&&preferences.numbers["radarHideGnd"]==1);

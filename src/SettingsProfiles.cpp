@@ -1,5 +1,6 @@
 #include "SettingsProfiles.hpp"
 #include "SiteName.hpp"
+#include "AirportBoard.hpp"
 #include <cstdio>
 #include <cmath>
 #include <cstdlib>
@@ -23,6 +24,7 @@ const Field fields[] = {
  {"viewHeading","#",0,359,false},
 #if FLIGHTWALL_HAS_MATRIX
  {"radarShowRadius","!",0,0,false}, {"display","!",0,0,false}, {"environmentIdle","!",0,0,false},
+ {"airportBoard","!",0,0,false}, {"airportBoardCode","*",0,4,false},
  {"matrixRain","!",0,0,false}, {"christmasIdle","!",0,0,false},
  {"christmasPterosaur","!",0,0,false}, {"christmasUnicorn","!",0,0,false}, {"bootShowIp","!",0,0,false},
  {"matrixOrientation","auto|normal|180",0,0,false}, {"matrixAutoInvert","!",0,0,false},
@@ -74,6 +76,12 @@ bool nameValid(const char *name) {
 }
 }
 bool SettingsProfiles::fieldValue(const char *name, JsonVariantConst v) {
+#if FLIGHTWALL_HAS_MATRIX
+ if (!std::strcmp(name,"airportBoardCode")) {
+  const auto code = v.as<JsonString>();
+  return AirportBoard::packCode(code.c_str(), code.size()) != 0;
+ }
+#endif
  for (const auto &f:fields)if(!std::strcmp(f.name,name))return valueFor(f,v);
 #if FLIGHTWALL_HAS_MATRIX
  for(int i=0;i<8;++i){
@@ -120,6 +128,8 @@ bool SettingsProfiles::assign(JsonVariantConst value) {
      auto values=profile["values"].as<JsonObject>();
      if(values["radarShowRadius"].isUnbound()) values["radarShowRadius"]=true;
      if(values["christmasUnicorn"].isUnbound()) values["christmasUnicorn"]=false;
+     if(values["airportBoard"].isUnbound()) values["airportBoard"]=false;
+     if(values["airportBoardCode"].isUnbound()) values["airportBoardCode"]="DUS";
    }
  }
 #endif

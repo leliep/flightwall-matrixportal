@@ -108,10 +108,23 @@ if(displayOriginal){for(const p of [...displayOriginal.querySelectorAll('p')])p.
 const idle=control('matrixRain')?card('display',t('Ohne angezeigtes Flugzeug','Without a displayed aircraft')):null;
 let idleChoice=null;
 if(idle){
- const flags=make('div');flags.hidden=true;idle.append(flags);take(['environmentIdle','matrixRain','christmasIdle','radarIdleEnabled','matrixIdleRadar'],flags);
+ const flags=make('div');flags.hidden=true;idle.append(flags);take(['environmentIdle','matrixRain','christmasIdle','airportBoard','radarIdleEnabled','matrixIdleRadar'],flags);
  const label=make('label','',t('Ruheanzeige','Idle display'));idleChoice=make('select');idleChoice.id='configIdleChoice';label.append(idleChoice);idle.append(label);
  const big=!!control('matrixIdleRadar');
  for(const [v,de,english]of [['empty','Leer / nur Betriebspunkt','Blank / activity pixel only'],['weather',big?'Wetter oben, Radar unten':'Wetter','Weather'+(big?' above radar':'')],['radar','Radar','Radar'],['rain','Matrix-Regen','Matrix rain'],['christmas','Weihnachten','Christmas']])idleChoice.append(new Option(t(de,english),v));
+ if(control('airportBoard')){
+  idleChoice.append(new Option(t('Flughafentafel','Airport board'),'airport-board'));
+  const airport=make('div');airport.id='configAirportBoardOptions';take(['airportBoardCode'],airport);
+  const list=make('datalist');list.id='airportBoardAirports';const seen=new Set();
+  for(const rows of [by('siteAirportsData')?.value,by('siteZonsAirportsData')?.textContent]){
+   for(const item of JSON.parse(rows||'[]')){
+    if(seen.has(item.code))continue;
+    seen.add(item.code);const option=make('option');option.value=item.code;option.label=item.name;list.append(option);
+   }
+  }
+  airport.append(list,make('p','muted',t('Flughafencode wählen oder eingeben. Die Tafel zeigt passende Beobachtungen aus dem Tagesjournal.','Choose or enter an airport code. The board shows matching observations from the daily journal.')));
+  idle.append(airport);
+ }
  const extra=make('div');extra.id='configChristmasOptions';take(['christmasPterosaur','christmasUnicorn'],extra);idle.append(extra);
  const previewLabel=make('label','',t('Figur zur Vorschau','Figure to preview'));
  const preview=make('select');preview.id='christmasPreviewFigure';
@@ -140,7 +153,7 @@ if(idle){
  idle.append(previewLabel,play,previewStatus);
  idle.append(make('p','muted',t('Nachtruhe und ausgeschaltetes Display haben Vorrang. Die Radarseite während der Flugzeuganzeige wird separat gewählt.','Quiet hours and display off take priority. The radar page during aircraft display is configured separately.')));
  function applyIdleChoice(){
-  const v=idleChoice.value;for(const n of ['environmentIdle','matrixRain','christmasIdle','radarIdleEnabled']){const e=control(n);if(e)e.checked=n==='environmentIdle'?v==='weather':n==='matrixRain'?v==='rain':n==='christmasIdle'?v==='christmas':v==='radar'}
+  const v=idleChoice.value;for(const n of ['environmentIdle','matrixRain','christmasIdle','airportBoard','radarIdleEnabled']){const e=control(n);if(e)e.checked=n==='environmentIdle'?v==='weather':n==='matrixRain'?v==='rain':n==='christmasIdle'?v==='christmas':n==='airportBoard'?v==='airport-board':v==='radar'}
   if(big)control('matrixIdleRadar').value=v==='radar'?'full':v==='weather'?'lower':'off';refresh();
  }
  // Native selects emit input before change; update stored fields before the form's refresh.
@@ -193,7 +206,7 @@ function reveal(e){const panel=e.closest('.configPanel');if(panel)show(panel.id.
 function refresh(){
  if(!ready)return;
  summaries[0].textContent=control('siteName').value||t('Ohne Bezeichnung','Unnamed');summaries[1].textContent=control('radius').value+' km'+(control('altitudeFilter').checked?' · ≤ '+control('maximumAltitude').value+' ft':'');summaries[2].textContent=control('display')?(control('display').checked?t('Matrix eingeschaltet','Matrix on'):t('Matrix ausgeschaltet','Matrix off')):t('Webdisplay / Headless','Web display / headless');
- if(idleChoice){const v=control('christmasIdle').checked?'christmas':control('matrixRain').checked?'rain':control('matrixIdleRadar')?(control('matrixIdleRadar').value==='off'?'empty':control('matrixIdleRadar').value==='full'||!control('environmentIdle').checked?'radar':'weather'):control('environmentIdle').checked?'weather':control('radarIdleEnabled')?.checked?'radar':'empty';idleChoice.value=v;by('configChristmasOptions').hidden=v!=='christmas'}
+ if(idleChoice){const v=control('airportBoard')?.checked?'airport-board':control('christmasIdle').checked?'christmas':control('matrixRain').checked?'rain':control('matrixIdleRadar')?(control('matrixIdleRadar').value==='off'?'empty':control('matrixIdleRadar').value==='full'||!control('environmentIdle').checked?'radar':'weather'):control('environmentIdle').checked?'weather':control('radarIdleEnabled')?.checked?'radar':'empty';idleChoice.value=v;by('configChristmasOptions').hidden=v!=='christmas';const airport=by('configAirportBoardOptions');if(airport)airport.hidden=v!=='airport-board'}
  control('maximumAltitude').closest('label').hidden=!control('altitudeFilter').checked;
  for(const n of ['radarSweepStyle','radarSweepDuration'])if(control(n))control(n).closest('label').hidden=control('radarSweepInterval').value==='0';
  if(pageList){for(let i=0;i<8;i++){const row=pageList._rows.get(Number(control('order'+i).value));if(row)pageList.append(row)}[...pageList.children].forEach((li,i)=>{const bs=li.querySelectorAll('button');bs[0].disabled=i===0;bs[1].disabled=i===7})}

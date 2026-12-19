@@ -52,12 +52,13 @@ JsonDocument fixture(){
  JsonDocument d;auto o=d.to<JsonObject>();JsonDocument names;SettingsProfiles::fieldNames(names.to<JsonArray>());
  for(const char*k:names.as<JsonArray>()){
   JsonDocument v;v.set(true);if(SettingsProfiles::fieldValue(k,v.as<JsonVariantConst>())){o[k]=true;continue;}
-  bool found=false;for(const char*s:{"0","1","2","10","50","1000","0.8","normal","dot","full","off","footer","de","00:00",""}){
+  bool found=false;for(const char*s:{"0","1","2","10","50","1000","DUS","0.8","normal","dot","full","off","footer","de","00:00",""}){
    v.set(s);if(SettingsProfiles::fieldValue(k,v.as<JsonVariantConst>())){o[k]=s;found=true;break;}}
   assert(found);
  }
 #if FLIGHTWALL_HAS_MATRIX
  o["christmasUnicorn"]=false;
+ o["airportBoard"]=false;o["airportBoardCode"]="DUS";
  o["lowLux"]="1";o["highLux"]="500";
  for(int i=0;i<8;++i){char k[16];std::snprintf(k,sizeof(k),"order%d",i);o[k]=std::to_string(i);}
 #endif
@@ -99,13 +100,14 @@ int main(int argc,char**argv){
  JsonDocument legacy;assert(!deserializeJson(legacy,baseline.c_str()));
  for(JsonObject profile:legacy.as<JsonArray>()) {
   profile["values"].remove("radarShowRadius");profile["values"].remove("christmasUnicorn");
+  profile["values"].remove("airportBoard");profile["values"].remove("airportBoardCode");
  }
  SettingsProfiles migrated;assert(migrated.assign(legacy.as<JsonVariantConst>()));
  assert(migrated.profiles()[0]["values"]["radarShowRadius"].as<bool>());
  assert(migrated.profiles()[0]["values"]["christmasUnicorn"]==false);
  JsonDocument oldCompact;assert(!deserializeJson(oldCompact,compact.c_str()));
  auto keys=oldCompact["fields"].as<JsonArray>();
- for(const char *field:{"radarShowRadius","christmasUnicorn"}){
+ for(const char *field:{"radarShowRadius","christmasUnicorn","airportBoard","airportBoardCode"}){
   for(size_t i=0;i<keys.size();++i) if(!strcmp(keys[i].as<const char*>(),field)){
    keys.remove(i);for(JsonArray row:oldCompact["rows"].as<JsonArray>())row.remove(i+1);break;
   }
