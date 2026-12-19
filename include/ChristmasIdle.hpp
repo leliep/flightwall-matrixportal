@@ -909,21 +909,28 @@ void drawGiraffe(uint32_t elapsed, int width, int height, Pixel pixel, Surface s
   uint32_t gait = elapsed;
   if (elapsed >= GiraffePauseAtMs) gait = paused ? GiraffePauseAtMs : elapsed - GiraffePauseMs;
   const int left = int(gait * uint32_t(width + 44 * scale) / UnicornDurationMs) - 22 * scale;
-  const int top = surfaceAt(left + 8 * scale) - 19 * scale;
+  const int top = surfaceAt(left + 8 * scale) - 22 * scale;
   const bool step = (gait / 240U) % 2U == 0;
-  constexpr uint16_t coat = 0xff25, spots = 0x9a80, hoof = 0x4208, eye = 0x2108;
+  constexpr uint16_t coat = 0xff25, spots = 0x8a40, hoof = 0x4208, eye = 0x2108;
   const auto paint = [&](int x, int y, uint16_t color) {
     for (int dy = 0; dy < scale; ++dy) for (int dx = 0; dx < scale; ++dx)
       pixel(left + x * scale + dx, top + y * scale + dy, color);
   };
   static const char trunk[][18] = {
-    "..........YY.....", "..........YB.....", "..........YY.....",
-    ".........YYB.....", ".........YYY.....", "........YYB......",
-    "...YYYYYYYY......", "..YYBBYYYBY......", "..YYYYBBYYY......", "...YYYYYYY.......",
+    "..........YYY....", "..........YYY....", "..........YBB....",
+    "..........YBB....", "..........YYY....", ".........YYY.....",
+    ".........YYB.....", ".........YYY.....", "........YYYY.....",
+    "...YYYYYYYY......", "..YBBYYBBYY......", "..YBBYYYBBY......", "...YYYYYYY.......",
   };
-  for (int y = 0; y < 10; ++y) for (int x = 0; x < 17; ++x) {
+  for (int y = 0; y < 13; ++y) for (int x = 0; x < 17; ++x) {
     if (trunk[y][x] == 'Y') paint(x, y + 4, coat);
     if (trunk[y][x] == 'B') paint(x, y + 4, spots);
+  }
+  if (scale == 2) {
+    // Offset a few edges at native pixel resolution on the larger matrix.
+    pixel(left + 8 * scale - 1, top + 14 * scale, spots);
+    pixel(left + 5 * scale, top + 15 * scale + 1, spots);
+    pixel(left + 11 * scale - 1, top + 7 * scale, spots);
   }
   static const char profile[][8] = {".H.H...", "EYYYY..", ".YYKYYY", "..YYYYY"};
   static const char front[][8] = {".H...H.", "EYYYYYE", ".YKYKY.", "..YYY.."};
@@ -939,15 +946,15 @@ void drawGiraffe(uint32_t elapsed, int width, int height, Pixel pixel, Surface s
     }
   }
   if (scale == 2) {
-    paint(1, step ? 11 : 12, spots);
-    paint(0, step ? 12 : 13, hoof);
+    paint(1, step ? 14 : 15, spots);
+    paint(0, step ? 15 : 16, hoof);
   }
   static const int hips[] = {3, 5, 8, 10};
   for (int leg = 0; leg < 4; ++leg) {
     const bool lifted = !paused && (leg % 2 == (step ? 1 : 0));
     const int foot = hips[leg] + (lifted ? (leg < 2 ? -1 : 1) : 0);
     const int bottom = surfaceAt(left + foot * scale) - (lifted ? scale : 0);
-    const int start = top + 13 * scale;
+    const int start = top + 16 * scale;
     for (int y = start; y < bottom; ++y) for (int dx = 0; dx < scale; ++dx) {
       const int x = y < start + scale ? hips[leg] : foot;
       pixel(left + x * scale + dx, y, y >= bottom - scale ? hoof : coat);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.6.1-dual-target.126 – 2026-12-19
+
+- Weihnachtsgiraffe mit längerem Hals und größeren, kontrastreicheren braunen Flecken. Gilt auch für die Vorschau.
+
 ## 3.6.1-dual-target.125 – 2026-12-19
 
 - Giraffe als Weihnachtsbesucher auf beiden Matrixgrößen und in der Vorschau. Sie schreitet durch den Schnee, dreht bei einem kurzen Halt den Kopf und wackelt mit den Ohren.

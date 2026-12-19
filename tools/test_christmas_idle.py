@@ -314,13 +314,16 @@ int main(int argc,char**argv){
  for(int height:{32,64})for(int width:{125,128}){
   const int scale=height==64?2:1, ground=height-4;
   auto frame=[&](uint32_t t){
-   std::set<int> feet,eyes;std::set<int> ears;
+   std::set<int> feet,eyes;std::set<int> ears;int neckSpots=0,bodySpots=0;
    ChristmasIdle::drawGiraffe(t,width,height,[&](int x,int y,uint16_t c){
     assert(y<ground);
     if(c==0x4208&&y==ground-1)feet.insert(x);
     if(c==0x2108)eyes.insert(x);
-    if(c==0xff25&&y==ground-19*scale)ears.insert(x);
+    if(c==0xff25&&y==ground-22*scale)ears.insert(x);
+    if(c==0x8a40 && y>=ground-18*scale && y<ground-9*scale)++neckSpots;
+    if(c==0x8a40 && y>=ground-9*scale && y<ground-5*scale)++bodySpots;
    },[&](int){return ground;});
+   assert(neckSpots>=4*scale*scale && bodySpots>=8*scale*scale);
    return std::make_tuple(feet,eyes,ears);
   };
   const auto stride=frame(2000),still=frame(2500),earsDown=frame(2670),resumed=frame(4000);
