@@ -934,6 +934,11 @@
     "longitude": 7.441667,
     "elevation_ft": 3
   },
+  "EEEI": {
+    "latitude": 59.262222,
+    "longitude": 24.218611,
+    "elevation_ft": 66
+  },
   "EFL": {
     "latitude": 38.120098,
     "longitude": 20.5005,
@@ -1848,6 +1853,11 @@
     "latitude": 50.911087,
     "longitude": 5.769401,
     "elevation_ft": 375
+  },
+  "MTN": {
+    "latitude": 39.325699,
+    "longitude": -76.413803,
+    "elevation_ft": 21
   },
   "MUC": {
     "latitude": 48.353802,

@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.6.1-dual-target.125 – 2026-12-19
+
+- Giraffe als Weihnachtsbesucher auf beiden Matrixgrößen und in der Vorschau. Sie schreitet durch den Schnee, dreht bei einem kurzen Halt den Kopf und wackelt mit den Ohren.
+- Flughafen-Lookups um MTN und EEEI ergänzt.
+
 ## 3.6.1-dual-target.124 – 2026-12-18
 
 - Der Pinguin hält in der Bildmitte an, winkt zweimal mit dem Flügel und watschelt im bisherigen Tempo weiter. Die Weihnachtsszene und die Vorschau verwenden dieselbe verlängerte Animation.

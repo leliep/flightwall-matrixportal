@@ -101,8 +101,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.124";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-18 waving Christmas penguin";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.125";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-19 Christmas giraffe";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -8652,8 +8652,14 @@ void handleChristmasPreview() {
     return;
   }
   const String figure = webServer.arg("figure");
-  if (figure.length() != 1 || figure[0] < '1' ||
-      figure[0] >= '0' + uint8_t(ChristmasIdle::Figure::Elephant) + 1) {
+  uint8_t id = 0;
+  if (figure.length() >= 1 && figure.length() <= 2 && figure[0] != '0') {
+    for (size_t i = 0; i < figure.length(); ++i) {
+      if (figure[i] < '0' || figure[i] > '9') { id = 0; break; }
+      id = id * 10 + uint8_t(figure[i] - '0');
+    }
+  }
+  if (!id || id >= uint8_t(ChristmasIdle::Figure::Count)) {
     webServer.send(400, "text/plain; charset=utf-8", uiText("Unbekannte Figur.", "Unknown figure."));
     return;
   }
@@ -8662,7 +8668,7 @@ void handleChristmasPreview() {
         uiText("Matrix gerade gesperrt oder ausgeschaltet.", "Matrix is currently busy or switched off."));
     return;
   }
-  christmasPreviewRequest.store(uint8_t(figure[0] - '0'));
+  christmasPreviewRequest.store(id);
   webServer.send(202, "text/plain; charset=utf-8",
       uiText("Vorschau gestartet.", "Preview started."));
 }

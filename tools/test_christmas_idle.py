@@ -15,6 +15,7 @@ code=r'''
 #include "ChristmasIdle.hpp"
 #include <cassert>
 #include <array>
+#include <tuple>
 #include <algorithm>
 #include <set>
 #include <fstream>
@@ -208,7 +209,7 @@ int main(int argc,char**argv){
 
   ChristmasIdle::Animation scene;
   unsigned seen=0;
-  for(uint32_t t=0;t<850000;t+=100){
+  for(uint32_t t=0;t<1000000;t+=100){
    unsigned guests=0;
    scene.draw(t,width,height,[&](int x,int y,uint16_t c){
     assert(x>=0&&x<width&&y>=0&&y<height);
@@ -217,12 +218,13 @@ int main(int argc,char**argv){
     if(c==0xff40)guests|=4;
     if(c==0x9a66)guests|=8;
     if(c==0x24bf)guests|=16;
+    if(c==0xff25)guests|=32;
    },true,0,true);
    if(guests)assert(t>=120000);
    assert((guests&(guests-1))==0);
    seen|=guests;
   }
-  assert(seen==31);
+  assert(seen==63);
 
  }
  // The star moves away from its sparks, and the owl holds its perch while blinking.
@@ -308,10 +310,29 @@ int main(int argc,char**argv){
   assert(*waveFrame(4000).first.begin()>*up.first.begin());
   assert(ChristmasIdle::figureDuration(ChristmasIdle::Figure::Penguin)==5900);
  }
+ // The giraffe turns toward the viewer during its pause and keeps all four feet planted.
+ for(int height:{32,64})for(int width:{125,128}){
+  const int scale=height==64?2:1, ground=height-4;
+  auto frame=[&](uint32_t t){
+   std::set<int> feet,eyes;std::set<int> ears;
+   ChristmasIdle::drawGiraffe(t,width,height,[&](int x,int y,uint16_t c){
+    assert(y<ground);
+    if(c==0x4208&&y==ground-1)feet.insert(x);
+    if(c==0x2108)eyes.insert(x);
+    if(c==0xff25&&y==ground-19*scale)ears.insert(x);
+   },[&](int){return ground;});
+   return std::make_tuple(feet,eyes,ears);
+  };
+  const auto stride=frame(2000),still=frame(2500),earsDown=frame(2670),resumed=frame(4000);
+  assert(std::get<1>(stride).size()==size_t(scale)&&std::get<1>(still).size()==size_t(2*scale));
+  assert(std::get<0>(still).size()==size_t(4*scale)&&std::get<0>(still)==std::get<0>(earsDown));
+  assert(std::get<2>(still)!=std::get<2>(earsDown));
+  assert(*std::get<0>(resumed).begin()>*std::get<0>(still).begin());
+ }
  // The preview bypasses the scheduler and plays only the requested figure.
  for(int height:{32,64})for(int width:{125,128}){
-  constexpr uint16_t markers[]={0xa300,0xdedb,0xb01f,0xf81f,0x4255,0x6a9c,0xff40,0x9a66,0x24bf};
-  for(unsigned id=1;id<=9;++id){
+  constexpr uint16_t markers[]={0xa300,0xdedb,0xb01f,0xf81f,0x4255,0x6a9c,0xff40,0x9a66,0x24bf,0xff25};
+  for(unsigned id=1;id<unsigned(ChristmasIdle::Figure::Count);++id){
    ChristmasIdle::Animation preview;
    const auto figure=static_cast<ChristmasIdle::Figure>(id);
    bool seen=false;

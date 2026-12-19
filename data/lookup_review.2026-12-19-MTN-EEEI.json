@@ -1,0 +1,30 @@
+{
+  "entries": [
+    {
+      "entry": {
+        "code": "MTN",
+        "name": "Martin State",
+        "latitude": 39.325699,
+        "longitude": -76.413803,
+        "elevation_ft": 21
+      },
+      "source": {
+        "url": "https://ourairports.com/airports/KMTN/",
+        "ident": "KMTN"
+      }
+    },
+    {
+      "entry": {
+        "code": "EEEI",
+        "name": "Ämari",
+        "latitude": 59.262222,
+        "longitude": 24.218611,
+        "elevation_ft": 66
+      },
+      "source": {
+        "url": "https://eaip.eans.ee/2026-08-06/html/eAIP/EE-AD-2.EEEI-en-GB.html",
+        "ident": "EEEI"
+      }
+    }
+  ]
+}

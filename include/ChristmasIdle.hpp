@@ -899,11 +899,70 @@ void drawBlueElephant(uint32_t elapsed, int width, int height, Pixel pixel, Surf
 
 }
 
+constexpr uint32_t GiraffePauseAtMs = 2500U;
+constexpr uint32_t GiraffePauseMs = 850U;
+
+template<class Pixel, class Surface>
+void drawGiraffe(uint32_t elapsed, int width, int height, Pixel pixel, Surface surfaceAt) {
+  const int scale = height >= 64 ? 2 : 1;
+  const bool paused = elapsed >= GiraffePauseAtMs && elapsed < GiraffePauseAtMs + GiraffePauseMs;
+  uint32_t gait = elapsed;
+  if (elapsed >= GiraffePauseAtMs) gait = paused ? GiraffePauseAtMs : elapsed - GiraffePauseMs;
+  const int left = int(gait * uint32_t(width + 44 * scale) / UnicornDurationMs) - 22 * scale;
+  const int top = surfaceAt(left + 8 * scale) - 19 * scale;
+  const bool step = (gait / 240U) % 2U == 0;
+  constexpr uint16_t coat = 0xff25, spots = 0x9a80, hoof = 0x4208, eye = 0x2108;
+  const auto paint = [&](int x, int y, uint16_t color) {
+    for (int dy = 0; dy < scale; ++dy) for (int dx = 0; dx < scale; ++dx)
+      pixel(left + x * scale + dx, top + y * scale + dy, color);
+  };
+  static const char trunk[][18] = {
+    "..........YY.....", "..........YB.....", "..........YY.....",
+    ".........YYB.....", ".........YYY.....", "........YYB......",
+    "...YYYYYYYY......", "..YYBBYYYBY......", "..YYYYBBYYY......", "...YYYYYYY.......",
+  };
+  for (int y = 0; y < 10; ++y) for (int x = 0; x < 17; ++x) {
+    if (trunk[y][x] == 'Y') paint(x, y + 4, coat);
+    if (trunk[y][x] == 'B') paint(x, y + 4, spots);
+  }
+  static const char profile[][8] = {".H.H...", "EYYYY..", ".YYKYYY", "..YYYYY"};
+  static const char front[][8] = {".H...H.", "EYYYYYE", ".YKYKY.", "..YYY.."};
+  const auto &head = paused ? front : profile;
+  const bool earsUp = paused && ((elapsed - GiraffePauseAtMs) / 170U) % 2U == 0;
+  for (int y = 0; y < 4; ++y) for (int x = 0; x < 7; ++x) {
+    switch (head[y][x]) {
+      case 'H': paint(9+x, y, spots); break;
+      case 'Y': paint(9+x, y, coat); break;
+      case 'K': paint(9+x, y, eye); break;
+      case 'E': paint(9+x, y - (earsUp ? 1 : 0), coat); break;
+      default: break;
+    }
+  }
+  if (scale == 2) {
+    paint(1, step ? 11 : 12, spots);
+    paint(0, step ? 12 : 13, hoof);
+  }
+  static const int hips[] = {3, 5, 8, 10};
+  for (int leg = 0; leg < 4; ++leg) {
+    const bool lifted = !paused && (leg % 2 == (step ? 1 : 0));
+    const int foot = hips[leg] + (lifted ? (leg < 2 ? -1 : 1) : 0);
+    const int bottom = surfaceAt(left + foot * scale) - (lifted ? scale : 0);
+    const int start = top + 13 * scale;
+    for (int y = start; y < bottom; ++y) for (int dx = 0; dx < scale; ++dx) {
+      const int x = y < start + scale ? hips[leg] : foot;
+      pixel(left + x * scale + dx, y, y >= bottom - scale ? hoof : coat);
+    }
+  }
+}
+
 enum class Figure : uint8_t {
-  None, Santa, Airplane, Pterosaur, Unicorn, Penguin, Snowman, StarRider, Owl, Elephant
+  None, Santa, Airplane, Pterosaur, Unicorn, Penguin, Snowman, StarRider, Owl, Elephant, Giraffe, Count
 };
 
+constexpr uint8_t SurpriseCount = uint8_t(Figure::Count) - uint8_t(Figure::Penguin);
+
 inline uint32_t figureDuration(Figure figure) {
+  if (figure == Figure::Giraffe) return UnicornDurationMs + GiraffePauseMs;
   if (figure == Figure::Penguin) return PenguinDurationMs;
   return figure == Figure::Santa || figure == Figure::Airplane || figure == Figure::Pterosaur
       ? 9000U : UnicornDurationMs;
@@ -1005,7 +1064,7 @@ class Animation {
     const uint32_t unicornElapsed = unicorn_.advance(unicorn, continuous,
         unicornWindow && !surprise_.active(), elapsed, entropy);
     // Reserve the first gap for the snowplow, and avoid overlapping sky visitors.
-    const uint8_t surpriseSlot = surprise_.active() ? surpriseIndex_ : (surpriseIndex_ + 1) % 5;
+    const uint8_t surpriseSlot = surprise_.active() ? surpriseIndex_ : (surpriseIndex_ + 1) % SurpriseCount;
     const auto surpriseFigure = static_cast<Figure>(uint8_t(Figure::Penguin) + surpriseSlot);
     const uint32_t surpriseDuration = figureDuration(surpriseFigure);
     const bool surpriseWindow = (phase_ >= 24000U && phase_ <= 30000U - surpriseDuration) ||
@@ -1020,7 +1079,7 @@ class Animation {
       fromRight_ = (entropy & 2U) != 0;
       giftDropPhase_ = visitor == Visitor::Santa && !gift_.present() && (entropy & 12U) == 4U
           ? uint16_t(2800U + (entropy >> 4) % 2501U) : NoGiftDrop;
-      if (visitor == Visitor::Surprise) surpriseIndex_ = (surpriseIndex_ + 1) % 5;
+      if (visitor == Visitor::Surprise) surpriseIndex_ = (surpriseIndex_ + 1) % SurpriseCount;
       visitor_ = visitor;
     }
     if (visitor == Visitor::Santa && phase_ >= giftDropPhase_) {
@@ -1068,6 +1127,8 @@ class Animation {
       case Figure::Elephant:
         drawBlueElephant(elapsed, width, height, movingDot, surfaceAt);
         break;
+      case Figure::Giraffe: drawGiraffe(elapsed, width, height, movingDot, surfaceAt); break;
+      case Figure::Count:
       case Figure::None: break;
     }
   }
@@ -1078,7 +1139,7 @@ class Animation {
   enum class Visitor : uint8_t { None, Santa, Airplane, Pterosaur, Unicorn, Surprise };
   TimedVisitor unicorn_, surprise_;
   Visitor visitor_ = Visitor::None;
-  uint8_t surpriseIndex_ = 4;
+  uint8_t surpriseIndex_ = SurpriseCount - 1;
   bool fromRight_ = false;
   uint64_t snowMs_ = 0;
   uint32_t last_ = 0, phase_ = 0;
