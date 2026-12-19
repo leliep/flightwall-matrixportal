@@ -36,6 +36,32 @@ inline void unpackCode(uint32_t code, char (&text)[5]) {
   }
 }
 
+// A leaf turns around the horizontal hinge. The other half stays readable.
+constexpr uint32_t HalfFlipMs = 180;
+constexpr uint32_t RowDelayMs = 75;
+constexpr uint32_t CellDelayMs = 12;
+constexpr uint32_t FlipMs = 2 * HalfFlipMs + 2 * RowDelayMs + 8 * CellDelayMs;
+
+struct LeafPixel {
+  int sourceY;
+  bool incoming;
+};
+
+inline LeafPixel leafPixel(int y, int height, int32_t elapsed) {
+  if (elapsed < 0) return {y, false};
+  if (elapsed >= 2 * HalfFlipMs) return {y, true};
+  const int hinge = height / 2;
+  const bool incoming = elapsed >= HalfFlipMs;
+  if ((!incoming && y >= hinge) || (incoming && y < hinge)) return {y, incoming};
+  const int span = incoming ? height - hinge : hinge;
+  const int phase = incoming ? elapsed - HalfFlipMs : HalfFlipMs - elapsed;
+  const int visible = span * phase / HalfFlipMs;
+  const int distance = incoming ? y - hinge : hinge - y - 1;
+  if (distance >= visible) return {-1, incoming};
+  const int sourceDistance = distance * span / visible;
+  return {incoming ? hinge + sourceDistance : hinge - sourceDistance - 1, incoming};
+}
+
 struct Row {
   time_t seen;
   char callsign[9]{};

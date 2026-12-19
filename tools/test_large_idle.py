@@ -49,6 +49,21 @@ void drawIdleSmallRadar(){drawRadarPage();showMatrix();}
 '''+f+r'''
 int main(){
 #if FLIGHTWALL_HAS_MATRIX
+ for(int height:{8,16})for(int y=0;y<height;++y){
+  const auto hold=AirportBoard::leafPixel(y,height,-1);
+  assert(hold.sourceY==y&&!hold.incoming);
+  const auto first=AirportBoard::leafPixel(y,height,0);
+  assert(first.sourceY==y&&!first.incoming);
+  const auto hinge=AirportBoard::leafPixel(y,height,AirportBoard::HalfFlipMs);
+  assert(hinge.incoming&&hinge.sourceY==(y<height/2?y:-1));
+  const auto done=AirportBoard::leafPixel(y,height,2*AirportBoard::HalfFlipMs);
+  assert(done.sourceY==y&&done.incoming);
+  for(int phase=0;phase<=2*AirportBoard::HalfFlipMs;++phase){
+   auto p=AirportBoard::leafPixel(y,height,phase);
+   assert(p.sourceY>=-1&&p.sourceY<height);
+   if(p.sourceY>=0)assert((p.sourceY<height/2)==(y<height/2));
+  }
+ }
  AirportBoard::Rows rows;
  rows.observe(AirportBoard::DefaultCode,10,"DLH123","DUS-MUC");
  rows.observe(AirportBoard::DefaultCode,20,"EW200","PMI-DUS");

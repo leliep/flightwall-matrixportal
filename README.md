@@ -5,7 +5,7 @@ Der ESP32-S3 übernimmt Auswahl, CPA-Berechnung, Routenauflösung, Radar,
 Wetterdaten und Webbedienung selbstständig. Ein zusätzlicher FlightWall-Server
 ist nicht erforderlich.
 
-**Firmware: `3.6.1-dual-target.127` · Dokumentation: 19. Dezember 2026**
+**Firmware: `3.6.1-dual-target.128` · Dokumentation: 19. Dezember 2026**
 
 Drei Builds werden gemeinsam gepflegt:
 
@@ -336,6 +336,7 @@ Flughafen für die Anzeige auswählen. Die Tafel verwendet passende, bereits
 beobachtete Flüge aus dem Tagesjournal. Sie zeigt die letzte Beobachtungszeit,
 das Rufzeichen und die Richtung zum Ziel bzw. vom Herkunftsflughafen.
 128×32 wechselt zwischen einzelnen Flügen, 128×64 zeigt bis zu drei pro Seite.
+Beim Wechsel klappen die geänderten Zeichen einzeln um.
 Ohne passenden Eintrag erscheint eine Warteanzeige. Die Tafel ist
 standardmäßig aus und gibt der regulären Flugzeuganzeige Vorrang.
 

@@ -14,6 +14,7 @@
 #include "WifiScan.hpp"
 // Version generated: 2026-10-03 12:17:49 CEST (Europe/Berlin)
 #include <Arduino.h>
+#include <algorithm>
 #include <ArduinoOTA.h>
 #include <DNSServer.h>
 #include <ESPmDNS.h>
@@ -103,7 +104,7 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.127";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.128";
 constexpr char BUILD_TIMESTAMP[] = "2026-12-19 taller Christmas giraffe";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
@@ -2601,14 +2602,77 @@ String airportBoardCode(uint32_t setting) {
   return String(code);
 }
 
+struct AirportBoardLine {
+  char clock[6]{};
+  char callsign[9]{};
+  char direction[6]{};
+  bool arrival = false;
+
+  bool operator==(const AirportBoardLine &other) const {
+    return arrival == other.arrival && !strcmp(clock, other.clock) &&
+        !strcmp(callsign, other.callsign) && !strcmp(direction, other.direction);
+  }
+};
+
+void drawAirportBoardField(int x, int y, const char *oldText, const char *newText,
+                           uint16_t oldColor, uint16_t newColor, int32_t elapsed,
+                           bool prominent = false) {
+  const size_t oldLength = strlen(oldText), newLength = strlen(newText);
+  const uint8_t oldSize = prominent && oldLength <= 5 ? 2 : 1;
+  const uint8_t newSize = prominent && newLength <= 5 ? 2 : 1;
+  const int height = prominent ? 16 : 8;
+  auto textY = [height](uint8_t size) { return (height - size * 8) / 2; };
+  if (elapsed >= static_cast<int32_t>(AirportBoard::FlipMs) ||
+      (oldColor == newColor && strcmp(oldText, newText) == 0)) {
+    if (newLength) drawLine(x, y + textY(newSize), newText, newColor, newSize);
+    return;
+  }
+  static GFXcanvas1 outgoing(60, 16), incoming(60, 16);
+  auto paint = [&](GFXcanvas1 &canvas, const char *text, uint8_t size) {
+    canvas.fillScreen(0);
+    canvas.setTextWrap(false);
+    canvas.setTextColor(1);
+    canvas.setTextSize(size);
+    canvas.setCursor(0, textY(size));
+    canvas.print(text);
+  };
+  if (!outgoing.getBuffer() || !incoming.getBuffer()) {
+    if (newLength) drawLine(x, y + textY(newSize), newText, newColor, newSize);
+    return;
+  }
+  paint(outgoing, oldText, oldSize);
+  paint(incoming, newText, newSize);
+  const int width = max(oldLength * oldSize, newLength * newSize) * 6;
+  const int cellWidth = 6 * (oldSize == newSize ? newSize : 2);
+  for (int dx = 0; dx < width; ++dx) {
+    const size_t cell = dx / cellWidth;
+    const bool unchanged = oldSize == newSize && oldColor == newColor &&
+        cell < oldLength && cell < newLength && oldText[cell] == newText[cell];
+    const int32_t cellElapsed = unchanged ? static_cast<int32_t>(AirportBoard::FlipMs) :
+        elapsed - static_cast<int32_t>(cell * AirportBoard::CellDelayMs);
+    for (int dy = 0; dy < height; ++dy) {
+      const auto pixel = AirportBoard::leafPixel(dy, height, cellElapsed);
+      if (pixel.sourceY < 0) continue;
+      auto &canvas = pixel.incoming ? incoming : outgoing;
+      if (canvas.getPixel(dx, pixel.sourceY))
+        matrix.drawPixel(x + dx, y + dy, pixel.incoming ? newColor : oldColor);
+    }
+  }
+}
+
 void drawAirportBoard(uint32_t setting) {
   static uint32_t cachedAirport = 0;
   static uint32_t lastRefresh = 0;
   static uint32_t pageStarted = 0;
   static AirportBoard::Rows rows;
   static String airportName;
+  static AirportBoardLine previous[3], current[3];
+  static uint32_t flipStarted = 0, lastDraw = 0;
+  static bool pageVisible = false;
   const uint32_t airport = setting & ~AirportBoard::Enabled;
   const uint32_t now = millis();
+  if (now - lastDraw > 1000 || airport != cachedAirport) pageVisible = false;
+  lastDraw = now;
   if (airport != cachedAirport) {
     rows = {};
     airportName = "";
@@ -2637,6 +2701,7 @@ void drawAirportBoard(uint32_t setting) {
   drawLine(2, 1, code + (uiEnglish ? "  FLIGHT LOG" : "  FLUGTAFEL"), yellow);
   matrix.drawFastHLine(2, 10, width - 4, cyan);
   if (!rows.count) {
+    pageVisible = false;
     if (airportName.length() && airportName != code)
       drawLine(2, large ? 20 : 13, airportName.substring(0, (width - 4) / 6), white);
     drawLine(2, large ? 41 : 23, uiEnglish ? "AWAITING TRAFFIC" : "WARTE AUF VERKEHR", yellow);
@@ -2648,30 +2713,38 @@ void drawAirportBoard(uint32_t setting) {
   const size_t pages = (rows.count + pageSize - 1) / pageSize;
   const uint32_t elapsed = now - pageStarted;
   const size_t first = ((elapsed / pageMs) % pages) * pageSize;
-  if (large && pages > 1 && elapsed >= pageMs && elapsed % pageMs < 120) {
-    for (int y : {20, 36, 52}) matrix.drawFastHLine(2, y, width - 4, yellow);
-    return;
-  }
+  AirportBoardLine next[3]{};
   for (size_t i = 0; i < pageSize && first + i < rows.count; ++i) {
     const auto &row = rows.entries[first + i];
-    char clock[6] = "--:--";
+    auto &line = next[i];
+    memcpy(line.clock, "--:--", sizeof(line.clock));
     if (row.seen > 1600000000) {
       struct tm local{};
-      if (localtime_r(&row.seen, &local)) strftime(clock, sizeof(clock), "%H:%M", &local);
+      if (localtime_r(&row.seen, &local))
+        strftime(line.clock, sizeof(line.clock), "%H:%M", &local);
     }
-    // The arrow points from origin to destination relative to the header airport.
-    const String direction = row.arrival ? String("<") + row.remote : String(">") + row.remote;
-    const uint16_t color = row.arrival ? cyan : yellow;
-    if (large) {
-      const int y = 16 + i * 16;
-      drawLine(2, y, clock, white);
-      drawLine(36, y, row.callsign, white);
-      drawLine(width - 32, y, direction, color);
-    } else {
-      drawLine(2, 21, clock, white);
-      drawLine(34, 15, row.callsign, white, strlen(row.callsign) <= 5 ? 2 : 1);
-      drawLine(width - 32, 21, direction, color);
-    }
+    memcpy(line.callsign, row.callsign, sizeof(line.callsign));
+    snprintf(line.direction, sizeof(line.direction), "%c%.4s",
+             row.arrival ? '<' : '>', row.remote);
+    line.arrival = row.arrival;
+  }
+  if (!pageVisible || !std::equal(next, next + pageSize, current)) {
+    std::copy(current, current + pageSize, previous);
+    std::copy(next, next + pageSize, current);
+    flipStarted = pageVisible ? now : now - AirportBoard::FlipMs - 2 * AirportBoard::RowDelayMs;
+    pageVisible = true;
+  }
+  for (size_t i = 0; i < pageSize; ++i) {
+    const auto &old = previous[i];
+    const auto &line = current[i];
+    const int32_t age = min(now - flipStarted, AirportBoard::FlipMs + 2 * AirportBoard::RowDelayMs);
+    const int32_t elapsedMs = age - static_cast<int32_t>(i * AirportBoard::RowDelayMs);
+    const int y = large ? 16 + i * 16 : 21;
+    drawAirportBoardField(2, y, old.clock, line.clock, white, white, elapsedMs);
+    drawAirportBoardField(large ? 36 : 34, large ? y : 15,
+                          old.callsign, line.callsign, white, white, elapsedMs, !large);
+    drawAirportBoardField(width - 32, y, old.direction, line.direction,
+                          old.arrival ? cyan : yellow, line.arrival ? cyan : yellow, elapsedMs);
   }
 }
 #endif
@@ -9970,6 +10043,7 @@ uint32_t displayDrawIntervalMs() {
 #endif
   if (!aircraftIsInsideDisplayRadius()) {
 #if FLIGHTWALL_HAS_MATRIX
+    if (airportBoardSetting.load(std::memory_order_relaxed) & AirportBoard::Enabled) return 25;
     if (matrixRainEnabled.load(std::memory_order_relaxed) ||
         christmasIdleEnabled.load(std::memory_order_relaxed)) return 50;
     if (!environmentIdleDisplayEnabled && pageEnabled[7]) {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.6.1-dual-target.128 – 2026-12-19
+
+- Geänderte Zeichen der Flughafentafel klappen auf beiden Matrixgrößen einzeln um eine horizontale Achse. Unveränderte Zeichen bleiben stehen.
+
 ## 3.6.1-dual-target.127 – 2026-12-19
 
 - Wählbare Flughafentafel als Ruheanzeige für 128×32 und 128×64. Zeigt letzte Beobachtungen aus dem Tagesjournal mit Uhrzeit, Rufzeichen und Richtung. Standardmäßig aus.
