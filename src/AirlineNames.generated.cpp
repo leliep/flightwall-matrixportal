@@ -195,6 +195,7 @@ const AirlineName names[] = {
   {"FRU", "SECURITE CIVILE FRANCAISE"},
   {"FSF", "Fly7 Finland"},
   {"FTL", "FLIGHTLINE"},
+  {"FTY", "ABC Bedarfsflug"},
   {"FXT", "FLEXFLIGHT APS"},
   {"FYC", "FLY CHAM"},
   {"FYG", "Flying Group"},

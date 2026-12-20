@@ -4,6 +4,7 @@
 #include "PsramTable.hpp"
 #include "ManualAircraftSelection.hpp"
 #include "SiteProfiles.hpp"
+#include "QuietMatrix.hpp"
 #include "AirportBoard.hpp"
 #include "AirportNames.hpp"
 #include "SettingsProfiles.hpp"
@@ -104,7 +105,7 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.130";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.131";
 constexpr char BUILD_TIMESTAMP[] = "2026-12-19 taller Christmas giraffe";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
@@ -511,6 +512,9 @@ uint32_t displayTestStarted = 0;
 bool otaUploadValid = false;
 size_t otaBytesWritten = 0;
 String otaErrorMessage;
+#if FLIGHTWALL_HAS_MATRIX
+std::atomic<bool> quietMatrixDim{false};
+#endif
 uint8_t brightnessIndex = 1;
 uint8_t manualBrightnessIndex = 1;
 bool automaticBrightnessEnabled = true;
@@ -915,6 +919,13 @@ constexpr uint8_t ALTITUDE_TRIANGLE_DOWN[7] = {
     0b0011100, 0b0011100, 0b0001000};
 
 
+bool quietHoursAreActive();
+#if FLIGHTWALL_HAS_MATRIX
+bool quietMatrixDimming() {
+  return quietMatrixDim.load(std::memory_order_relaxed) && quietHoursAreActive();
+}
+#endif
+
 uint8_t scaledChannel(uint8_t value) {
   return static_cast<uint32_t>(value) * BRIGHTNESS_LEVELS[brightnessIndex] *
          transitionPercent / 10000;
@@ -946,6 +957,16 @@ void showMatrix() {
 #if FLIGHTWALL_HAS_MATRIX
   const bool rotated = matrixEffectiveRotation180.load(std::memory_order_relaxed);
   uint16_t *pixels = matrix.getBuffer();
+  if (pixels && quietMatrixDimming()) {
+    // Limit the final frame as some animations supply their own RGB565 colors.
+    constexpr uint8_t level = 255 * BRIGHTNESS_LEVELS[0] / 100;
+    const uint16_t limit = matrix.color565(level, level, level);
+    for (int y = 0; y < matrix.height(); ++y)
+      for (int x = 0; x < width; ++x) {
+        uint16_t &pixel = pixels[y * MATRIX_WIDTH + x];
+        pixel = QuietMatrix::limitPixel(pixel, limit);
+      }
+  }
   if (rotated) MatrixOrientation::rotate180(pixels, MATRIX_WIDTH, width, matrix.height());
 #endif
   // Protomatter synchronously converts the RGB565 canvas into separate DMA planes.
@@ -3227,7 +3248,11 @@ void drawDisplay() {
     return;
   }
   if (serviceDisplayTest()) return;
-  if (quietHoursAreActive()) {
+  if (quietHoursAreActive()
+#if FLIGHTWALL_HAS_MATRIX
+      && !quietMatrixDim.load(std::memory_order_relaxed)
+#endif
+  ) {
     resetPageTransition();
     matrix.fillScreen(0);
     showMatrix();
@@ -5027,6 +5052,7 @@ PsramBuffer configurationJson() {
   settings["altitude_filter"] = altitudeFilterEnabled;
   settings["maximum_altitude_ft"] = maximumAltitudeFt;
 #if FLIGHTWALL_HAS_MATRIX
+  settings["quiet_matrix_mode"] = quietMatrixDim.load(std::memory_order_relaxed) ? "dim" : "off";
   settings["radar_show_radius"] = radarShowRadius.load(std::memory_order_relaxed);
   settings["matrix_rain_enabled"] = matrixRainEnabled.load(std::memory_order_relaxed);
   settings["christmas_idle_enabled"] = christmasIdleEnabled.load(std::memory_order_relaxed);
@@ -5127,6 +5153,13 @@ void handleConfigurationRestore() {
 #if FLIGHTWALL_HAS_MATRIX
   if (!s["radar_show_radius"].isUnbound() && !s["radar_show_radius"].is<bool>()) {
     webServer.send(400, "text/plain", "Invalid radar radius label setting"); return;
+  }
+  const bool hasQuietMatrixMode = !s["quiet_matrix_mode"].isUnbound();
+  const JsonString quietMode = s["quiet_matrix_mode"].as<JsonString>();
+  const bool restoredQuietDim = quietMode.size() == 3 && !memcmp(quietMode.c_str(), "dim", 3);
+  if (hasQuietMatrixMode && !restoredQuietDim &&
+      !(quietMode.size() == 3 && !memcmp(quietMode.c_str(), "off", 3))) {
+    webServer.send(400, "text/plain", "Invalid quiet hours display mode"); return;
   }
   const bool hasBoardCode = !s["airport_board_code"].isUnbound();
   const bool hasBoardMode = !s["airport_board_enabled"].isUnbound();
@@ -5251,6 +5284,9 @@ void handleConfigurationRestore() {
                                     : (oldBoard & AirportBoard::Enabled) != 0;
     preferences.putUInt("airportBoard", code | (enabled ? AirportBoard::Enabled : 0));
   }
+  if (hasQuietMatrixMode &&
+      restoredQuietDim != quietMatrixDim.load(std::memory_order_relaxed))
+    preferences.putBool("quietDim", restoredQuietDim);
   putBool("xmasUnicorn", "christmas_unicorn_enabled");
 #endif
   putBool("displayOn", "display_enabled"); putBool("envIdle", "environment_idle");
@@ -5984,11 +6020,16 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += numberInputValue(farDirectionElevationDeg, 0);
   html += F("'></label><label class='third check'><input type='checkbox' name='quietHours' value='1'");
   html += checked(quietHoursEnabled);
-  html += F("> Nachtruhe aktiv</label><label class='third'>Display dunkel ab<input type='time' name='quietStart' value='");
+  html += F("> Nachtruhe aktiv</label><label class='third'>Nachtruhe beginnt um<input type='time' name='quietStart' value='");
   html += minutesAsTime(quietHoursStartMinutes);
-  html += F("'></label><label class='third'>Display wieder aktiv ab<input type='time' name='quietEnd' value='");
+  html += F("'></label><label class='third'>Nachtruhe endet um<input type='time' name='quietEnd' value='");
   html += minutesAsTime(quietHoursEndMinutes);
-  html += F("'></label></div><p class='muted'>Die Nachtruhe darf über Mitternacht reichen. Gleiche Zeiten deaktivieren die Abdunklung.</p><button type='submit' formaction='/display-test'>");
+  const bool quietDim = quietMatrixDim.load(std::memory_order_relaxed);
+  html += "'></label><label class='third'>" + String(uiText("Anzeige während der Nachtruhe", "Display during quiet hours")) +
+      "<select name='quietMatrixMode'><option value='off'" + selected(!quietDim) + ">" +
+      uiText("Ganz aus", "Off") + "</option><option value='dim'" + selected(quietDim) + ">" +
+      uiText("Niedrigste Helligkeit", "Lowest brightness") + "</option></select></label>";
+  html += F("</div><p class='muted'>Die Nachtruhe darf über Mitternacht reichen. Gleiche Zeiten deaktivieren die Abdunklung.</p><button type='submit' formaction='/display-test'>");
   html += (displayTestActive || displayTestCommand == 1) ?
       "Displaytest beenden" : "Displaytest starten";
   html += F("</button><p class='muted'>Etwa 23 Sekunden: Matrix-Prüfbilder und alle Typensymbole mit Bedeutung.</p></fieldset>");
@@ -6678,8 +6719,11 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += radarIdleEnabled.load(std::memory_order_relaxed) ? uiText("aktiviert", "enabled") : uiText("deaktiviert", "disabled");
 #endif
   html += F("</b><span>Helligkeit</span><b>");
-  html += String(BRIGHTNESS_LEVELS[brightnessIndex]) + "% / " +
-          (automaticBrightnessEnabled ? "Automatik" : "manuell");
+  if (quietMatrixDimming())
+    html += String(BRIGHTNESS_LEVELS[0]) + "% / " + uiText("Nachtruhe", "Quiet hours");
+  else
+    html += String(BRIGHTNESS_LEVELS[brightnessIndex]) + "% / " +
+            (automaticBrightnessEnabled ? "Automatik" : "manuell");
   html += F("</b><span>Matrix-Farbtiefe</span><b>");
   html += String(BIT_DEPTH) + " Bit";
   html += F("</b><span>Matrix-Refresh</span><b>");
@@ -6939,6 +6983,15 @@ bool validFlightWallHost(const String &host) {
 
 bool applyWebSettings() {
 #if FLIGHTWALL_HAS_MATRIX
+  const bool oldQuietDim = quietMatrixDim.load(std::memory_order_relaxed);
+  bool requestedQuietDim = oldQuietDim;
+  if (webServer.hasArg("quietMatrixMode")) {
+    const String mode = webServer.arg("quietMatrixMode");
+    if (mode != "off" && mode != "dim") {
+      webServer.send(400, "text/plain", "Invalid quiet hours display mode"); return false;
+    }
+    requestedQuietDim = mode == "dim";
+  }
   const bool hasBoard = webServer.hasArg("airportBoardCode");
   uint32_t board = airportBoardSetting.load(std::memory_order_relaxed);
   if (hasBoard) {
@@ -7051,6 +7104,17 @@ bool applyWebSettings() {
       xSemaphoreGive(preferencesMutex); settingsWriteInProgress = false;
       return siteProfilesError(503);
     }
+#if FLIGHTWALL_HAS_MATRIX
+    if (requestedQuietDim != oldQuietDim) {
+      if (!preferences.putBool("quietDim", requestedQuietDim)) {
+        xSemaphoreGive(preferencesMutex);
+        settingsWriteInProgress = false;
+        webServer.send(503, "text/plain", "Quiet hours display mode could not be stored");
+        return false;
+      }
+      quietMatrixDim.store(requestedQuietDim, std::memory_order_relaxed);
+    }
+#endif
     const int previousProfile = siteProfiles().active();
     siteProfiles().swap(stagedProfiles);
 
@@ -8154,7 +8218,11 @@ void handleStatusApi() {
   json += ",\"lux\":";
   json += (isnan(filteredLux) ? String("null") : String(filteredLux, 1));
   json += ",\"brightness_percent\":";
+#if FLIGHTWALL_HAS_MATRIX
+  json += String(BRIGHTNESS_LEVELS[quietMatrixDimming() ? 0 : brightnessIndex]);
+#else
   json += String(BRIGHTNESS_LEVELS[brightnessIndex]);
+#endif
   json += ",\"matrix_layout_width\":";
   json += String(matrixLayoutWidth());
   json += ",\"matrix_height\":";
@@ -8439,6 +8507,12 @@ void handleStatusApi() {
   json += String(quietHoursEnabled ? "true" : "false");
   json += ",\"quiet_hours_active\":";
   json += String(quietHoursAreActive() ? "true" : "false");
+#if FLIGHTWALL_HAS_MATRIX
+  json += ",\"quiet_matrix_mode\":\"";
+  json += quietMatrixDim.load(std::memory_order_relaxed) ? "dim" : "off";
+  json += "\",\"quiet_matrix_dimming\":";
+  json += quietMatrixDimming() ? "true" : "false";
+#endif
   json += ",\"display_test\":";
   json += String(displayTestActive ? "true" : "false");
   json += ",\"crash_diagnostics\":";
@@ -9859,6 +9933,9 @@ void setup() {
   mqttDewPointTopic=preferences.getString("mqttDewTop","zons/weather/dewpoint_C");
   mqttWeatherElevationM=preferences.getFloat("mqttElevM",40.0f);
   if(!isfinite(mqttWeatherElevationM)||mqttWeatherElevationM< -500||mqttWeatherElevationM>9000)mqttWeatherElevationM=40;
+#if FLIGHTWALL_HAS_MATRIX
+  quietMatrixDim.store(preferences.getBool("quietDim", false), std::memory_order_relaxed);
+#endif
   quietHoursEnabled = preferences.getBool("quietOn", false);
   quietHoursStartMinutes = constrain(
       preferences.getUShort("quietStart", 23 * 60 + 55),

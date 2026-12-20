@@ -5,7 +5,7 @@ Der ESP32-S3 übernimmt Auswahl, CPA-Berechnung, Routenauflösung, Radar,
 Wetterdaten und Webbedienung selbstständig. Ein zusätzlicher FlightWall-Server
 ist nicht erforderlich.
 
-**Firmware: `3.6.1-dual-target.130` · Dokumentation: 19. Dezember 2026**
+**Firmware: `3.6.1-dual-target.131` · Dokumentation: 20. Dezember 2026**
 
 Drei Builds werden gemeinsam gepflegt:
 
@@ -345,7 +345,9 @@ einzeln auf der Matrix abspielen, auch bei deaktiviertem Weihnachtsmotiv.
 Die Vorschau endet automatisch und speichert keine Einstellungen. Nachtruhe,
 Display-Aus und Notfallanzeige haben Vorrang.
 
-Nachtruhe und Display-Aus schalten die normale Matrixdarstellung ab.
+Die Nachtruhe schaltet die Matrix standardmäßig ganz aus. Mit „Niedrigste
+Helligkeit“ läuft die gewählte Anzeige auf der kleinsten Helligkeitsstufe weiter.
+Nach Ablauf übernimmt wieder die manuelle oder automatische Regelung.
 Eine sonst leere Matrix zeigt nur den Betriebspunkt unten links; während
 Nachtruhe oder Display-Aus blinkt auch dieser nicht.
 
@@ -621,6 +623,7 @@ BME280 und BH1750 werden automatisch erkannt; ihre I²C-Adressen werden nicht
 | Flugsaurier im Weihnachtsmotiv | Ein / aus, standardmäßig aus; zusätzlicher Besucher mit Flügelschlag bei aktiver Weihnachtsanzeige | Beide Matrixgrößen |
 | Fliegendes Einhorn | Standardmäßig aus. Galoppiert mit verblassender Regenbogenspur durch das Weihnachtsmotiv, sobald nach einer zufälligen Wartezeit von zwei bis fünf Minuten der Himmel frei ist. | Beide Matrixgrößen |
 | Status-LED | Aus, schwach oder normal | Alle |
+| Matrix während der Nachtruhe | Ganz aus (Standard) oder niedrigste Helligkeitsstufe | Beide Matrixgrößen |
 | Nachtruhe / Nachtabsenkung | Ein / aus; Anfang und Ende als Uhrzeit, auch über Mitternacht; gleiche Zeiten deaktivieren die Nachtruhe | Alle |
 | IP-Adresse beim Start anzeigen | Ein / aus; standardmäßig ein, Version, Standort und Blickrichtung bleiben Teil der Startanzeige | Matrix |
 | Radar-Ruheanzeige (128×32) | Über Ruheanzeige wählen; unabhängig von der Radarseite bei Flugverkehr | Matrix 128×32 |

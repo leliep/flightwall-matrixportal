@@ -5,9 +5,9 @@ import subprocess,tempfile
 root=Path(__file__).resolve().parents[1]
 source=(root/'src/main.cpp').read_text()
 def function(signature):
- a=source.rindex(signature);return source[a:source.index('\n}\n',a)+3]
+ a=source.index(signature+' {') if signature.startswith('bool quietHoursAreActive') else source.rindex(signature);return source[a:source.index('\n}\n',a)+3]
 funcs='\n'.join(function(s) for s in [
- 'int16_t matrixLayoutWidth()', 'void showMatrix()', 'bool selectEnabledPage()',
+ 'int16_t matrixLayoutWidth()', 'bool quietHoursAreActive()', 'bool quietMatrixDimming()', 'void showMatrix()', 'bool selectEnabledPage()',
  'bool radarPointCoordinates(float distanceKm, float bearing,',
  'int16_t airportTextX(const String &text, int16_t regionWidth,\n                     uint32_t elapsedMs)',
  'uint32_t airportScrollDuration(const String &text, int16_t regionWidth)'])
@@ -30,13 +30,23 @@ code=r'''
 #include <Arduino.h>
 #include <atomic>
 #include "MatrixOrientation.hpp"
+#include "QuietMatrix.hpp"
 #include <cassert>
 #include <cmath>
 #include <algorithm>
 #include <cstdint>
+#include <ctime>
 #include <iostream>
 using std::min;using std::max;using std::isfinite;
 constexpr int16_t MATRIX_WIDTH=128;
+constexpr uint8_t BRIGHTNESS_LEVELS[]={14,29,100};
+std::atomic<bool> quietMatrixDim{false};
+bool quietHoursEnabled=true, clockValid=true;
+uint16_t quietHoursStartMinutes=23*60, quietHoursEndMinutes=6*60;
+int clockMinutes=23*60;
+bool readLocalClock(struct tm &clock){
+ clock.tm_hour=clockMinutes/60;clock.tm_min=clockMinutes%60;return clockValid;
+}
 std::atomic<bool> matrixReducedWidth{false},matrixRotation180{false};
 std::atomic<bool>& matrixEffectiveRotation180=matrixRotation180;
 constexpr float PI=3.14159265358979323846F;
@@ -48,6 +58,7 @@ struct Display{
  void fillRect(int x,int y,int w,int h,uint16_t color){assert(x>=0 && y>=0 && x+w<=128 && y+h<=FLIGHTWALL_MATRIX_HEIGHT);for(int row=y;row<y+h;++row)for(int col=x;col<x+w;++col)pixels[row][col]=color;}
  uint16_t published[FLIGHTWALL_MATRIX_HEIGHT][128]={};
  uint16_t*getBuffer(){return &pixels[0][0];}
+ uint16_t color565(uint8_t r,uint8_t g,uint8_t b){return (r&248)<<8|(g&252)<<3|b>>3;}
  int height(){return FLIGHTWALL_MATRIX_HEIGHT;}void show(){std::copy(&pixels[0][0],&pixels[0][0]+128*FLIGHTWALL_MATRIX_HEIGHT,&published[0][0]);++calls;}
 }matrix;
 constexpr uint8_t PAGE_COUNT=8;
@@ -75,6 +86,27 @@ int main(){
   for(int y=0;y<FLIGHTWALL_MATRIX_HEIGHT;++y)for(int x=0;x<128;++x)assert(matrix.pixels[y][x]==(x<width?n+1:0));
  }
  assert(matrixShowCount==8 && matrix.calls==8);
+#if FLIGHTWALL_HAS_MATRIX
+ assert(quietHoursAreActive() && !quietMatrixDimming());
+ quietMatrixDim=true;
+ assert(quietMatrixDimming());
+ clockMinutes=0;assert(quietMatrixDimming());
+ clockValid=false;assert(!quietMatrixDimming());
+ clockValid=true;
+ matrix.fillRect(0,0,128,FLIGHTWALL_MATRIX_HEIGHT,0xffff);
+ matrix.pixels[0][1]=0xf800;
+ matrix.pixels[0][2]=0x0001;
+ matrix.pixels[0][3]=0;
+ showMatrix();
+ const uint16_t cap=matrix.color565(35,35,35);
+ assert(matrix.published[0][0]==cap);
+ assert(matrix.published[0][1]==(cap&0xf800));
+ assert(matrix.published[0][2]==0x0001 && matrix.published[0][3]==0);
+ assert(matrix.published[0][width]==0);
+ clockMinutes=6*60;assert(!quietMatrixDimming());
+ matrix.fillRect(0,0,128,FLIGHTWALL_MATRIX_HEIGHT,0xffff);
+ showMatrix();assert(matrix.published[0][0]==0xffff);
+#endif
  int16_t x=0,y=0;
  assert(radarPointCoordinates(0,0,x,y,width));assert(x==width/2 && y==15);
  assert(radarPointCoordinates(15,90,x,y,width));assert(x==width/2+15 && y==15);

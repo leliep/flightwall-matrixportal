@@ -1,0 +1,28 @@
+{
+  "entries": [
+    {
+      "entry": {
+        "code": "UAB",
+        "name": "İncirlik",
+        "latitude": 37.003333,
+        "longitude": 35.432222,
+        "elevation_ft": 232
+      },
+      "source": {
+        "url": "https://ssd.dhmi.gov.tr/AIPDocuments/LT_AD_2_LTAG_en.pdf",
+        "ident": "LTAG",
+        "iata": "https://ourairports.com/airports/LTAG/"
+      }
+    },
+    {
+      "entry": {
+        "code": "FTY",
+        "name": "ABC Bedarfsflug"
+      },
+      "source": {
+        "url": "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html",
+        "callsign": "FLY TYROL"
+      }
+    }
+  ]
+}

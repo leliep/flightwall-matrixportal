@@ -38,6 +38,7 @@ template<class T,class L,class H>T constrain(T n,L lo,H hi){return n<lo?lo:n>hi?
 uint32_t millis(){return 1000;}
 const char *uiText(const char*de,const char*){return de;}
 bool settingsWritePreparing=false,settingsWriteInProgress=false;
+std::atomic<bool> quietMatrixDim{false};
 std::atomic<uint32_t> airportBoardSetting{AirportBoard::DefaultCode};
 int preferencesMutex=2;uint32_t manualRebootAt=0;
 constexpr int BRIGHTNESS_LEVEL_COUNT=7,PAGE_COUNT=8;
@@ -223,6 +224,11 @@ int main(){
  request["settings"].remove("matrix_radar_labels");
 #endif
 #if FLIGHTWALL_HAS_MATRIX
+ request["settings"]["quiet_matrix_mode"]="dim";
+ post();assert(webServer.status==200&&preferences.numbers["quietDim"]==1);
+ const int quietWrites=preferences.writes;request["settings"]["quiet_matrix_mode"]="invalid";
+ post();assert(webServer.status==400&&preferences.writes==quietWrites);
+ request["settings"].remove("quiet_matrix_mode");
  request["settings"]["airport_board_enabled"]=true;
  request["settings"]["airport_board_code"]="eddl";
  post();assert(webServer.status==200&&preferences.numbers["airportBoard"]==

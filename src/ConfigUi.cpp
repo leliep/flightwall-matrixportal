@@ -102,7 +102,7 @@ for(const f of originalFields){
 }
 // Brightness and quiet hours belong together, including on headless devices.
 const brightness=originalField('autoLight')||card('display',t('Helligkeit & Nachtruhe','Brightness & quiet hours'));brightness.querySelector('legend').textContent=t('Helligkeit & Nachtruhe','Brightness & quiet hours');
-take(['statusLedBrightness','quietHours','quietStart','quietEnd'],grid(brightness));brightness.append(make('p','muted',t('Nachtruhe darf über Mitternacht reichen. Gleiche Anfangs- und Endzeit deaktiviert sie.','Quiet hours may span midnight. Equal start and end times disable them.')));
+take(['statusLedBrightness','quietHours','quietMatrixMode','quietStart','quietEnd'],grid(brightness));brightness.append(make('p','muted',t('Nachtruhe darf über Mitternacht reichen. Gleiche Anfangs- und Endzeit deaktiviert sie.','Quiet hours may span midnight. Equal start and end times disable them.')));
 if(displayOriginal){for(const p of [...displayOriginal.querySelectorAll('p')])p.remove();displayOriginal.querySelector('legend').textContent=t('Matrixdisplay','Matrix display')}
 // Unified idle choice is a view over the existing stored flags; initial combinations are never rewritten.
 const idle=control('matrixRain')?card('display',t('Ohne angezeigtes Flugzeug','Without a displayed aircraft')):null;

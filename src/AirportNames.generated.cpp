@@ -554,6 +554,7 @@ const AirportName names[] = {
   {"TXL", "Berlin-Tegel"},
   {"TZL", "Tuzla"},
   {"TZX", "Trabzon"},
+  {"UAB", "İncirlik"},
   {"UIO", "Quito"},
   {"URE", "Kuressaare"},
   {"VAR", "Varna"},

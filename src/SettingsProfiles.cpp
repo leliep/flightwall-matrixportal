@@ -24,6 +24,7 @@ const Field fields[] = {
  {"viewHeading","#",0,359,false},
 #if FLIGHTWALL_HAS_MATRIX
  {"radarShowRadius","!",0,0,false}, {"display","!",0,0,false}, {"environmentIdle","!",0,0,false},
+ {"quietMatrixMode","off|dim",0,0,false},
  {"airportBoard","!",0,0,false}, {"airportBoardCode","*",0,4,false},
  {"matrixRain","!",0,0,false}, {"christmasIdle","!",0,0,false},
  {"christmasPterosaur","!",0,0,false}, {"christmasUnicorn","!",0,0,false}, {"bootShowIp","!",0,0,false},
@@ -128,6 +129,7 @@ bool SettingsProfiles::assign(JsonVariantConst value) {
      auto values=profile["values"].as<JsonObject>();
      if(values["radarShowRadius"].isUnbound()) values["radarShowRadius"]=true;
      if(values["christmasUnicorn"].isUnbound()) values["christmasUnicorn"]=false;
+     if(values["quietMatrixMode"].isUnbound()) values["quietMatrixMode"]="off";
      if(values["airportBoard"].isUnbound()) values["airportBoard"]=false;
      if(values["airportBoardCode"].isUnbound()) values["airportBoardCode"]="DUS";
    }

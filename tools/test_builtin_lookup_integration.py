@@ -40,7 +40,7 @@ for entry in package['airlines']:
  code+=' assert(airlineDisplayName('+json.dumps(entry['code'])+')==String('+json.dumps(entry['name'],ensure_ascii=False)+'));\n'
 # Verify the newly researched airport/operator entries against actual tables.
 review_entries=[]
-for filename in ['lookup_review.2026-12-15-LKO-IDR-DJT.json','lookup_review.2026-12-15-BNA-ESU-CXB-OCO.json','lookup_review.2026-12-15-FRU-MILAN.json','lookup_review.2026-12-16-AIA-ABY-EVE-AGI.json','lookup_review.2026-12-18-CJB-AVB-SVN-EDTY-FSF.json','lookup_review.2026-12-18-VCG.json','lookup_review.2026-12-18-WET.json','lookup_review.2026-12-19-MTN-EEEI.json','lookup_review.2026-12-19-BEL-AJA-NRK.json']:
+for filename in ['lookup_review.2026-12-15-LKO-IDR-DJT.json','lookup_review.2026-12-15-BNA-ESU-CXB-OCO.json','lookup_review.2026-12-15-FRU-MILAN.json','lookup_review.2026-12-16-AIA-ABY-EVE-AGI.json','lookup_review.2026-12-18-CJB-AVB-SVN-EDTY-FSF.json','lookup_review.2026-12-18-VCG.json','lookup_review.2026-12-18-WET.json','lookup_review.2026-12-19-MTN-EEEI.json','lookup_review.2026-12-19-BEL-AJA-NRK.json','lookup_review.2026-12-20-UAB-FTY.json']:
  review_entries.extend(json.loads((root/'data'/filename).read_text())['entries'])
 for item in review_entries:
  row=item['entry'];c=row['code']

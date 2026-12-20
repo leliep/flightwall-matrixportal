@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.6.1-dual-target.131 – 2026-12-20
+
+- Nachtruhe mit wählbarer niedrigster Helligkeit auf beiden Matrixgrößen. Standard bleibt „Ganz aus“.
+- Lookups um UAB und FTY ergänzt.
+
 ## 3.6.1-dual-target.130 – 2026-12-19
 
 - Uhrzeit und Richtung auf der 128×32-Flughafentafel vertikal am Rufzeichen ausgerichtet.
