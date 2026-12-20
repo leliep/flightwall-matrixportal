@@ -6,7 +6,9 @@ root=Path(__file__).resolve().parents[1];s=(root/'src/main.cpp').read_text()
 def function(signature):
  a=s.index(signature+' {');return s[a:s.index('\n}\n',a)+3]
 arrow_enum=s[s.index('enum class LookDirection {'):s.index('};',s.index('enum class LookDirection {'))+2]
-arrow_bitmaps=s[s.index('constexpr uint8_t ARROW_UP[7]'):s.index('uint8_t scaledChannel(')]
+arrow_start=s.index('constexpr uint8_t ARROW_UP[7]')
+arrow_end=s.index('};',s.index('constexpr uint8_t ALTITUDE_TRIANGLE_DOWN[7]',arrow_start))+2
+arrow_bitmaps=s[arrow_start:arrow_end]
 arrow_functions=function('void drawArrowBitmap(int16_t x, int16_t y, const uint8_t bitmap[7],\n                     uint16_t color)')+'\n'+function('void drawLookArrowAt(float angle, int16_t x, int16_t y, uint16_t color)')
 vertical_enum=s[s.index('enum class VerticalState {'):s.index('};',s.index('enum class VerticalState {'))+2]
 arrow_functions+='\n'+function('VerticalState verticalState()')+'\n'+function('void drawCompactAltitudeIndicatorAt(int16_t x, int16_t y)')
