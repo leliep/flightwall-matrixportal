@@ -1,5 +1,6 @@
 #pragma once
 #include <stdint.h>
+#include <cstddef>
 
 // Draw directly into the existing matrix canvas. No heap, particles or extra frame.
 namespace ChristmasIdle {
@@ -657,6 +658,13 @@ class ChristmasGift {
     age_ = 0;
   }
 
+  void place(int x) {
+    if (present()) return;
+    origin_ = x;
+    direction_ = 0;
+    age_ = SettledMs;
+  }
+
   void advance(uint32_t elapsed, int width, int height, const GroundSnow &snow) {
     if (!present()) return;
     if (age_ < SettledMs) {
@@ -962,13 +970,136 @@ void drawGiraffe(uint32_t elapsed, int width, int height, Pixel pixel, Surface s
   }
 }
 
+template<class Pixel>
+void visitorPixel(int left, int top, int scale, int x, int y, uint16_t color, Pixel pixel) {
+  for (int dy = 0; dy < scale; ++dy)
+    for (int dx = 0; dx < scale; ++dx)
+      pixel(left + x * scale + dx, top + y * scale + dy, color);
+}
+
+template<std::size_t N, class Paint>
+void visitorSprite(const char *const (&rows)[N], const char *symbols,
+                   const uint16_t *palette, Paint paint) {
+  for (std::size_t y = 0; y < N; ++y) {
+    for (int x = 0; rows[y][x]; ++x) {
+      for (int i = 0; symbols[i]; ++i) {
+        if (rows[y][x] == symbols[i]) {
+          paint(x, y, palette[i]);
+          break;
+        }
+      }
+    }
+  }
+}
+
+template<class Pixel, class Surface>
+void drawExcavator(uint32_t elapsed, int width, int height, Pixel pixel, Surface surfaceAt) {
+  const int scale = height >= 64 ? 2 : 1;
+  const int left = int(elapsed * (width + 26 * scale) / UnicornDurationMs) - 25 * scale;
+  const int top = surfaceAt(left + 7 * scale) - 12 * scale;
+  const auto paint = [&](int x, int y, uint16_t c) { visitorPixel(left, top, scale, x, y, c, pixel); };
+  static const char *const body[] = {
+    ".......YYYY", ".......YCCY", "......YYCCY", "..YYYYYYYYYY",
+    ".YYYYYYYYYYY", ".YOOOOOOOOY", "...DDDDDD", "..DDDDDDDDDD",
+    ".DDDDDDDDDDDD", "..DDDDDDDDDD"
+  };
+  static const uint16_t colors[] = {0xfe00, 0x05df, 0xde21, 0x52aa};
+  visitorSprite(body, "YCOD", colors, [&](int x, int y, uint16_t c) { paint(x, y + 2, c); });
+  const bool raised = (elapsed / 310U) % 2U;
+  for (int x = 11; x <= 17; ++x) {
+    const int y = 5 - (x - 11) / 2;
+    paint(x, y, colors[0]);
+    paint(x, y + 1, colors[2]);
+  }
+  for (int x = 17; x <= 21; ++x) paint(x, 2 + x - 17 - raised, colors[0]);
+  for (int x = 21; x <= 24; ++x) paint(x, 8 - raised, colors[0]);
+  for (int x = 22; x <= 24; ++x) paint(x, 9 - raised, colors[2]);
+  paint(24, 7 - raised, colors[0]);
+  for (int x = 2; x < 12; ++x)
+    if ((x + elapsed / 90U) % 3U == 0) paint(x, 10, 0xbdf7);
+}
+
+constexpr uint32_t HorsePauseAtMs = 2300, HorsePauseMs = 650;
+template<class Pixel, class Surface>
+void drawHorse(uint32_t elapsed, int width, int height, Pixel pixel, Surface surfaceAt) {
+  const int scale = height >= 64 ? 2 : 1;
+  const bool paused = scale == 2 && elapsed >= HorsePauseAtMs && elapsed < HorsePauseAtMs + HorsePauseMs;
+  uint32_t gait = elapsed;
+  if (scale == 2 && elapsed >= HorsePauseAtMs) gait = paused ? HorsePauseAtMs : elapsed - HorsePauseMs;
+  const uint32_t travel = UnicornDurationMs - (scale == 2 ? HorsePauseMs : 0U);
+  const int left = int(gait * (width + 21 * scale) / travel) - 20 * scale;
+  const int top = surfaceAt(left + 8 * scale) - 13 * scale;
+  const auto paint = [&](int x, int y, uint16_t c) { visitorPixel(left, top, scale, x, y, c, pixel); };
+  static const char *const body[] = {
+    "............MM", "...........MBB", "...BBBBBBBBBBB", "..MBBBBBBBBBBB",
+    ".MMBBBBBBBBBB", ".M..BBBBBBBB", "M....B....B"
+  };
+  static const char *const head[] = {".B.B", "BBBB", "BBEBB", ".BBBBB", "..MMM"};
+  static const uint16_t colors[] = {0xb341, 0x5941, 0xffff};
+  visitorSprite(body, "BME", colors, [&](int x, int y, uint16_t c) { paint(x, y + 3, c); });
+  visitorSprite(head, "BME", colors, [&](int x, int y, uint16_t c) { paint(x + 12, y + (paused ? 0 : 1), c); });
+  const bool step = (gait / 160U) % 2U;
+  for (int i = 0; i < 4; ++i) {
+    const int x = i < 2 ? 5 + i * 2 : 10 + (i - 2) * 2;
+    const int stride = paused ? 0 : (step == (i % 2 != 0) ? 1 : -1);
+    paint(x, 9, colors[0]);
+    paint(x + stride, 10, colors[i % 2]);
+    paint(x + stride, 11, colors[i % 2]);
+    paint(x + 2 * stride, 12, colors[1]);
+  }
+  paint(0, step ? 8 : 10, colors[1]);
+}
+
+constexpr uint32_t HelicopterDurationMs = 5600, HelicopterDeliveryMs = 2700;
+inline int helicopterGiftX(int width, int height) {
+  return width / 3 + (height >= 64 ? 12 : 6);
+}
+
+template<class Pixel, class Surface>
+void drawHelicopter(uint32_t elapsed, int width, int height, Pixel pixel, Surface surfaceAt) {
+  const int scale = height >= 64 ? 2 : 1;
+  const int landing = width / 3;
+  constexpr uint32_t ApproachEnd = 1400, Land = 2300, Lift = 3400, ClimbEnd = 4200;
+  int center = landing;
+  int lift = 0;
+  if (elapsed < ApproachEnd) {
+    center = -16 * scale + int(elapsed * (landing + 16 * scale) / ApproachEnd);
+    lift = 11 * scale;
+  } else if (elapsed < Land) {
+    lift = int((Land - elapsed) * 11 * scale / (Land - ApproachEnd));
+  } else if (elapsed >= ClimbEnd) {
+    center += int((elapsed - ClimbEnd) * (width + 16 * scale - landing) / (HelicopterDurationMs - ClimbEnd));
+    lift = 11 * scale;
+  } else if (elapsed >= Lift) {
+    lift = int((elapsed - Lift) * 11 * scale / (ClimbEnd - Lift));
+  }
+  const int top = surfaceAt(center) - 10 * scale - lift;
+  const auto paint = [&](int x, int y, uint16_t c) { visitorPixel(center - 10 * scale, top, scale, x, y, c, pixel); };
+  static const char *const body[] = {
+    ".........R", "........RRR", "T......RRRCCC", "TRRRRRRRRRCCCR",
+    "T......RRRRRRR", "........WWWWW", ".........W.W", "........WWWWW"
+  };
+  static const uint16_t colors[] = {0xfb00, 0x05ff, 0xe71c, 0xfda0};
+  visitorSprite(body, "RCWT", colors, [&](int x, int y, uint16_t c) { paint(x, y + 2, c); });
+  const int rotor = (elapsed / 80U) % 2U ? 5 : 8;
+  for (int x = 9 - rotor; x <= 9 + rotor; ++x) paint(x, 0, colors[2]);
+  paint(9, 1, colors[2]);
+}
+
 enum class Figure : uint8_t {
-  None, Santa, Airplane, Pterosaur, Unicorn, Penguin, Snowman, StarRider, Owl, Elephant, Giraffe, Count
+  None, Santa, Airplane, Pterosaur, Unicorn, Penguin, Snowman, StarRider, Owl, Elephant, Giraffe, Excavator, Helicopter, Horse, Count
 };
 
-constexpr uint8_t SurpriseCount = uint8_t(Figure::Count) - uint8_t(Figure::Penguin);
+constexpr Figure SurpriseOrder[] = {
+  Figure::Penguin, Figure::Snowman, Figure::StarRider, Figure::Owl,
+  Figure::Elephant, Figure::Giraffe, Figure::Excavator, Figure::Horse,
+  Figure::Penguin, Figure::Snowman, Figure::StarRider, Figure::Owl,
+  Figure::Elephant, Figure::Giraffe, Figure::Excavator, Figure::Helicopter, Figure::Horse
+};
+constexpr uint8_t SurpriseCount = sizeof(SurpriseOrder) / sizeof(*SurpriseOrder);
 
 inline uint32_t figureDuration(Figure figure) {
+  if (figure == Figure::Helicopter) return HelicopterDurationMs;
   if (figure == Figure::Giraffe) return UnicornDurationMs + GiraffePauseMs;
   if (figure == Figure::Penguin) return PenguinDurationMs;
   return figure == Figure::Santa || figure == Figure::Airplane || figure == Figure::Pterosaur
@@ -1019,6 +1150,7 @@ class Animation {
     }
     snow_.advance(elapsed, phase_, width, height, entropy);
     gift_.advance(elapsed, width, height, snow_);
+    helicopterGift_.advance(elapsed, width, height, snow_);
     if (snow_.restartPhase()) phase_ = snow_.restartPhase();
     const int ground = height - 2;
     for (int x = 0; x < width; ++x) {
@@ -1058,8 +1190,15 @@ class Animation {
     dot(cx, top - 1, star);
     if (preview != Figure::None) {
       snow_.draw(width, height, dot);
-      if (previewElapsed < figureDuration(preview))
+      if (previewElapsed < figureDuration(preview)) {
+        if (preview == Figure::Helicopter && previewElapsed >= HelicopterDeliveryMs) {
+          ChristmasGift package;
+          const int x = helicopterGiftX(width, height);
+          package.place(previewFromRight ? width - 1 - x : x);
+          package.draw(width, height, snow_, dot);
+        }
         drawFigure(preview, previewElapsed, width, height, previewFromRight, dot);
+      }
       return;
     }
     const bool santa = phase_ < 9000U;
@@ -1072,7 +1211,7 @@ class Animation {
         unicornWindow && !surprise_.active(), elapsed, entropy);
     // Reserve the first gap for the snowplow, and avoid overlapping sky visitors.
     const uint8_t surpriseSlot = surprise_.active() ? surpriseIndex_ : (surpriseIndex_ + 1) % SurpriseCount;
-    const auto surpriseFigure = static_cast<Figure>(uint8_t(Figure::Penguin) + surpriseSlot);
+    const auto surpriseFigure = SurpriseOrder[surpriseSlot];
     const uint32_t surpriseDuration = figureDuration(surpriseFigure);
     const bool surpriseWindow = (phase_ >= 24000U && phase_ <= 30000U - surpriseDuration) ||
         (pterosaur && phase_ >= 39000U && phase_ <= 45000U - surpriseDuration);
@@ -1086,14 +1225,24 @@ class Animation {
       fromRight_ = (entropy & 2U) != 0;
       giftDropPhase_ = visitor == Visitor::Santa && !gift_.present() && (entropy & 12U) == 4U
           ? uint16_t(2800U + (entropy >> 4) % 2501U) : NoGiftDrop;
-      if (visitor == Visitor::Surprise) surpriseIndex_ = (surpriseIndex_ + 1) % SurpriseCount;
+      if (visitor == Visitor::Surprise) {
+        surpriseIndex_ = surpriseSlot;
+        helicopterDelivered_ = false;
+      }
       visitor_ = visitor;
     }
     if (visitor == Visitor::Santa && phase_ >= giftDropPhase_) {
       gift_.drop(phase_, width, height, fromRight_);
       giftDropPhase_ = NoGiftDrop;
     }
+    if (visitor == Visitor::Surprise && surpriseFigure == Figure::Helicopter &&
+        !helicopterDelivered_ && surpriseElapsed >= HelicopterDeliveryMs) {
+      const int x = helicopterGiftX(width, height);
+      helicopterGift_.place(fromRight_ ? width - 1 - x : x);
+      helicopterDelivered_ = true;
+    }
     snow_.draw(width, height, dot);
+    helicopterGift_.draw(width, height, snow_, dot);
     gift_.draw(width, height, snow_, dot);
     switch (visitor) {
       case Visitor::Santa: drawFigure(Figure::Santa, phase_, width, height, fromRight_, dot); break;
@@ -1101,7 +1250,7 @@ class Animation {
       case Visitor::Pterosaur: drawFigure(Figure::Pterosaur, phase_ - 30000U, width, height, fromRight_, dot); break;
       case Visitor::Unicorn: drawFigure(Figure::Unicorn, unicornElapsed, width, height, fromRight_, dot); break;
       case Visitor::Surprise:
-        drawFigure(static_cast<Figure>(uint8_t(Figure::Penguin) + surpriseIndex_),
+        drawFigure(SurpriseOrder[surpriseIndex_],
                    surpriseElapsed, width, height, fromRight_, dot);
         break;
       case Visitor::None: break;
@@ -1135,13 +1284,17 @@ class Animation {
         drawBlueElephant(elapsed, width, height, movingDot, surfaceAt);
         break;
       case Figure::Giraffe: drawGiraffe(elapsed, width, height, movingDot, surfaceAt); break;
+      case Figure::Excavator: drawExcavator(elapsed, width, height, movingDot, surfaceAt); break;
+      case Figure::Helicopter: drawHelicopter(elapsed, width, height, movingDot, surfaceAt); break;
+      case Figure::Horse: drawHorse(elapsed, width, height, movingDot, surfaceAt); break;
       case Figure::Count:
       case Figure::None: break;
     }
   }
   static constexpr uint16_t NoGiftDrop = 0xffffU;
   GroundSnow snow_;
-  ChristmasGift gift_;
+  ChristmasGift gift_, helicopterGift_;
+  bool helicopterDelivered_ = false;
   uint16_t giftDropPhase_ = NoGiftDrop;
   enum class Visitor : uint8_t { None, Santa, Airplane, Pterosaur, Unicorn, Surprise };
   TimedVisitor unicorn_, surprise_;

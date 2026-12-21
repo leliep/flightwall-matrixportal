@@ -1,0 +1,27 @@
+{
+  "entries": [
+    {
+      "entry": {
+        "code": "LKCV",
+        "name": "Čáslav",
+        "latitude": 49.939564,
+        "longitude": 15.381933,
+        "elevation_ft": 794
+      },
+      "source": {
+        "url": "https://aim.rlp.cz/eaip/html/eAIP/LK-AD-2.LKCV-cz-CZ.html",
+        "ident": "LKCV"
+      }
+    },
+    {
+      "entry": {
+        "code": "ELJ",
+        "name": "Elite Jet"
+      },
+      "source": {
+        "url": "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html",
+        "callsign": "TOPJET"
+      }
+    }
+  ]
+}

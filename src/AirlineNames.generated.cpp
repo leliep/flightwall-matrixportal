@@ -162,6 +162,7 @@ const AirlineName names[] = {
   {"EK", "Emirates"},
   {"ELG", "ELANGENI GMBH"},
   {"ELI", "Elio Jet"},
+  {"ELJ", "Elite Jet"},
   {"ELY", "EL AL Israel Airlines"},
   {"EMC", "247 Aviation"},
   {"ENT", "DAT Enterprise Limited"},

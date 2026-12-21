@@ -22,7 +22,7 @@ code=r'''
 #include <string>
 #include <cstdint>
 int main(int argc,char**argv){
- static_assert(sizeof(ChristmasIdle::Animation)<=200,"Bounded column heights and fixed state; no extra canvas");
+ static_assert(sizeof(ChristmasIdle::Animation)<=208,"Bounded snow columns and two packages; no extra canvas");
  // Native truck silhouettes and two bright roof beacons: 120ms on, 100ms off,
  // 120ms on, 660ms off. Verify actual rendered roof pixels, not just timing.
  for(unsigned t:{0U,119U,220U,339U,1000U})assert(ChristmasIdle::snowplowBeaconsOn(t));
@@ -333,19 +333,23 @@ int main(int argc,char**argv){
   assert(*std::get<0>(resumed).begin()>*std::get<0>(still).begin());
  }
  // The preview bypasses the scheduler and plays only the requested figure.
- for(int height:{32,64})for(int width:{125,128}){
-  constexpr uint16_t markers[]={0xa300,0xdedb,0xb01f,0xf81f,0x4255,0x6a9c,0xff40,0x9a66,0x24bf,0xff25};
+ for(int height:{32,64})for(int width:{125,128})for(bool mirrored:{false,true}){
+  constexpr uint16_t markers[]={0xa300,0xdedb,0xb01f,0xf81f,0x4255,0x6a9c,0xff40,0x9a66,0x24bf,0xff25,0xfe00,0xfb00,0xb341};
   for(unsigned id=1;id<unsigned(ChristmasIdle::Figure::Count);++id){
    ChristmasIdle::Animation preview;
    const auto figure=static_cast<ChristmasIdle::Figure>(id);
    bool seen=false;
    for(uint32_t t=0;t<ChristmasIdle::figureDuration(figure);t+=100){
+    bool package=false;
     preview.draw(t,width,height,[&](int x,int y,uint16_t c){
      assert(x>=0&&x<width&&y>=0&&y<height);
      if(c==markers[id-1] && (id!=4 || y<height/4))seen=true;
+     if(c==0xe820)package=true;
      if(id!=7)assert(c!=0xff40);
      if(id!=9)assert(c!=0x24bf);
-    },false,0,false,figure,t,true);
+    },false,0,false,figure,t,mirrored);
+    if(figure==ChristmasIdle::Figure::Helicopter)
+     assert(package==(t>=ChristmasIdle::HelicopterDeliveryMs));
    }
    assert(seen);
   }
@@ -355,7 +359,10 @@ int main(int argc,char**argv){
   constexpr uint16_t redGift=0xe820;
   using Gift=ChristmasIdle::ChristmasGift;
   ChristmasIdle::GroundSnow snow;
-  Gift gift;
+  Gift gift, delivered;
+  delivered.place(width/3);
+  delivered.place(width/2);
+  assert(delivered.present() && delivered.center()==width/3 && delivered.lift(20,1)==0);
   gift.drop(3500,width,height,reverse);
   const int release=gift.center(),scale=height==64?2:1;
   assert(gift.lift(20,scale)==20);
@@ -375,11 +382,13 @@ int main(int argc,char**argv){
    return (lo+hi)/2;
   };
   gift.advance(180000,width,height,snow);assert(gift.present()&&drawnCenter()==landed);
+  delivered.advance(180000,width,height,snow);assert(delivered.present() && delivered.center()==width/3);
   snow.advance(180000,9000,width,height,reverse?1:0);
   bool pushed=false;
   for(uint32_t t=0;t<6000;t+=50){
    if(t) snow.advance(50,9000+t,width,height);
    gift.advance(t?50:0,width,height,snow);
+   delivered.advance(t?50:0,width,height,snow);
    const int blade=snow.bladeX(width,height),direction=reverse?-1:1;
    if((blade-landed)*direction < -2*scale) assert(gift.present()&&drawnCenter()==landed);
    else if(blade>=0&&blade<width){
@@ -387,7 +396,7 @@ int main(int argc,char**argv){
     pushed=true;
    }
   }
-  assert(pushed&&!gift.present());
+  assert(pushed&&!gift.present()&&!delivered.present());
  }
  // The real scene rolls once at entry, and keeps the landed gift across a pause.
  for(int height:{32,64}){

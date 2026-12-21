@@ -132,7 +132,8 @@ if(idle){
   ['Weihnachtsmann','Santa'],['Flugzeug','Airplane'],['Flugsaurier','Pterosaur'],
   ['Einhorn','Unicorn'],['Pinguin','Penguin'],['Schneemann','Snowman'],
   ['Wichtel auf dem Stern','Elf on a star'],['Weihnachtseule','Christmas owl'],
-  ['Laufender Elefant','Walking elephant'],['Giraffe','Giraffe']
+  ['Laufender Elefant','Walking elephant'],['Giraffe','Giraffe'],
+  ['Bagger','Excavator'],['Hubschrauber mit Päckchen','Helicopter with gift'],['Trabendes Pferd','Trotting horse']
  ];
  figures.forEach(([de,en],index)=>preview.append(new Option(t(de,en),String(index+1))));
  preview.value='7';previewLabel.append(preview);

@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.6.1-dual-target.132 – 2026-12-21
+
+- Bagger, landender Hubschrauber mit einem Päckchen und trabendes Pferd als sporadische Weihnachtsbesucher auf beiden Matrixgrößen und in der Figurenvorschau.
+- Lookups um LKCV und ELJ ergänzt.
+
 ## 3.6.1-dual-target.131 – 2026-12-20
 
 - Nachtruhe mit wählbarer niedrigster Helligkeit auf beiden Matrixgrößen. Standard bleibt „Ganz aus“.

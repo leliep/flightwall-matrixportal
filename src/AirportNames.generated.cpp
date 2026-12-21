@@ -337,6 +337,7 @@ const AirportName names[] = {
   {"LIR", "Liberia"},
   {"LIS", "Lissabon"},
   {"LJU", "Ljubljana"},
+  {"LKCV", "Čáslav"},
   {"LKO", "Chaudhary Charan Singh"},
   {"LLA", "Luleå"},
   {"LNZ", "Linz"},
