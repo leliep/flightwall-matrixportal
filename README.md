@@ -5,7 +5,7 @@ Der ESP32-S3 übernimmt Auswahl, CPA-Berechnung, Routenauflösung, Radar,
 Wetterdaten und Webbedienung selbstständig. Ein zusätzlicher FlightWall-Server
 ist nicht erforderlich.
 
-**Firmware: `3.6.1-dual-target.133` · Dokumentation: 21. Dezember 2026**
+**Firmware: `3.6.1-dual-target.134` · Dokumentation: 21. Dezember 2026**
 
 Drei Builds werden gemeinsam gepflegt:
 
@@ -342,7 +342,9 @@ standardmäßig aus und gibt der regulären Flugzeuganzeige Vorrang.
 
 Ein Kettenbagger fährt durch den Schnee, ein Pferd trabt vorbei, und ein
 Hubschrauber landet mit einem Päckchen. Das Päckchen bleibt bis zur nächsten
-Räumfahrt liegen. Der Hubschrauber ist seltener zu sehen.
+Räumfahrt liegen. Der Hubschrauber ist seltener zu sehen. Ein Engel mit
+Heiligenschein fliegt aus beiden Richtungen durchs Bild. Auf 128×64 schwebt
+er über der Baumspitze, winkt und lässt goldene Funken fallen.
 
 Unter **Anzeige & Radar → Figur zur Vorschau** lässt sich jede Weihnachtsfigur
 einzeln auf der Matrix abspielen, auch bei deaktiviertem Weihnachtsmotiv.

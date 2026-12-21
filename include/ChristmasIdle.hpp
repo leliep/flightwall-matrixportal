@@ -1103,19 +1103,78 @@ void drawHelicopter(uint32_t elapsed, int width, int height, Pixel pixel, Surfac
   paint(9, 1, colors[2]);
 }
 
+constexpr uint32_t AngelDurationMs = 5600, AngelHoverAtMs = 2400, AngelHoverMs = 950;
+
+template<class Pixel>
+void drawAngel(uint32_t elapsed, int width, int height, bool fromRight, Pixel pixel) {
+  const bool large = height >= 64;
+  const uint32_t pause = large ? AngelHoverMs : 0;
+  const bool hovering = large && elapsed >= AngelHoverAtMs && elapsed < AngelHoverAtMs + pause;
+  const uint32_t travel = AngelDurationMs - pause;
+  const uint32_t flight = elapsed < AngelHoverAtMs ? elapsed :
+      hovering ? AngelHoverAtMs : elapsed - pause;
+  const int tree = (width * 618 + 500) / 1000;
+  const int perch = fromRight ? width - 1 - tree : tree;
+  const int center = flight < AngelHoverAtMs
+      ? -14 + int(flight * (perch + 14) / AngelHoverAtMs)
+      : perch + int((flight - AngelHoverAtMs) * (width + 14 - perch) / (travel - AngelHoverAtMs));
+  const int top = (large ? 1 : 2) + (!hovering && (elapsed / 240U) % 2U);
+  const auto paint = [&](int x, int y, uint16_t color) { pixel(center + x, top + y, color); };
+  constexpr uint16_t halo = 0xffc2, skin = 0xfd69, robe = 0xffff, shade = 0xb69f;
+  constexpr uint16_t feather = 0xe7bf, wingShadow = 0x7d9f;
+
+  // Flapping feathers have two silhouettes and a contrasting lower edge.
+  const bool wingUp = (elapsed / 180U) % 2U == 0;
+  const int span = large ? 11 : 8;
+  constexpr int sides[] = {-1, 1};
+  for (int side : sides) {
+    for (int x = 2; x <= span; ++x) {
+      const int rise = (x - 2) / 2;
+      const int y = wingUp ? 6 - rise : 5 + rise;
+      paint(side * x, y, feather);
+      if (x < span) paint(side * x, y + 1, feather);
+      if (x < span - 1) paint(side * x, y + 2, wingShadow);
+    }
+  }
+
+  for (int x = -2; x <= 2; ++x) paint(x, 0, halo);
+  paint(-3, 1, halo);
+  paint(3, 1, halo);
+  for (int x = -1; x <= 1; ++x) {
+    paint(x, 3, skin);
+    paint(x, 4, skin);
+  }
+  for (int y = 5; y <= 10; ++y) {
+    const int half = 1 + (y - 5) / 2;
+    for (int x = -half; x <= half; ++x)
+      paint(x, y, x == -half && y > 6 ? shade : robe);
+  }
+  paint(2, 6, robe);
+  paint(3, hovering ? 5 : 6, robe);
+  paint(4, hovering ? 3 + int((elapsed / 180U) % 2U) : 6, skin);
+  if (hovering) {
+    const int fall = int((elapsed - AngelHoverAtMs) / 150U);
+    for (int i = 0; i < 4; ++i) {
+      const int y = fall - i;
+      if (y >= 0) paint(i * 3 - 4, 12 + y, i % 2 == 0 ? halo : 0xfde0);
+    }
+  }
+}
+
 enum class Figure : uint8_t {
-  None, Santa, Airplane, Pterosaur, Unicorn, Penguin, Snowman, StarRider, Owl, Elephant, Giraffe, Excavator, Helicopter, Horse, Count
+  None, Santa, Airplane, Pterosaur, Unicorn, Penguin, Snowman, StarRider, Owl, Elephant, Giraffe, Excavator, Helicopter, Horse, Angel, Count
 };
 
 constexpr Figure SurpriseOrder[] = {
   Figure::Penguin, Figure::Snowman, Figure::StarRider, Figure::Owl,
-  Figure::Elephant, Figure::Giraffe, Figure::Excavator, Figure::Horse,
+  Figure::Elephant, Figure::Giraffe, Figure::Excavator, Figure::Horse, Figure::Angel,
   Figure::Penguin, Figure::Snowman, Figure::StarRider, Figure::Owl,
-  Figure::Elephant, Figure::Giraffe, Figure::Excavator, Figure::Helicopter, Figure::Horse
+  Figure::Elephant, Figure::Giraffe, Figure::Excavator, Figure::Helicopter, Figure::Horse, Figure::Angel
 };
 constexpr uint8_t SurpriseCount = sizeof(SurpriseOrder) / sizeof(*SurpriseOrder);
 
 inline uint32_t figureDuration(Figure figure) {
+  if (figure == Figure::Angel) return AngelDurationMs;
   if (figure == Figure::Helicopter) return HelicopterDurationMs;
   if (figure == Figure::Giraffe) return UnicornDurationMs + GiraffePauseMs;
   if (figure == Figure::Penguin) return PenguinDurationMs;
@@ -1304,6 +1363,7 @@ class Animation {
       case Figure::Excavator: drawExcavator(elapsed, width, height, movingDot, surfaceAt); break;
       case Figure::Helicopter: drawHelicopter(elapsed, width, height, movingDot, surfaceAt); break;
       case Figure::Horse: drawHorse(elapsed, width, height, movingDot, surfaceAt); break;
+      case Figure::Angel: drawAngel(elapsed, width, height, fromRight, movingDot); break;
       case Figure::Count:
       case Figure::None: break;
     }

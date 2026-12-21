@@ -334,7 +334,7 @@ int main(int argc,char**argv){
  }
  // The preview bypasses the scheduler and plays only the requested figure.
  for(int height:{32,64})for(int width:{125,128})for(bool mirrored:{false,true}){
-  constexpr uint16_t markers[]={0xa300,0xdedb,0xb01f,0xf81f,0x4255,0x6a9c,0xff40,0x9a66,0x24bf,0xff25,0xfe00,0xfb00,0xb341};
+  constexpr uint16_t markers[]={0xa300,0xdedb,0xb01f,0xf81f,0x4255,0x6a9c,0xff40,0x9a66,0x24bf,0xff25,0xfe00,0xfb00,0xb341,0xffc2};
   for(unsigned id=1;id<unsigned(ChristmasIdle::Figure::Count);++id){
    ChristmasIdle::Animation preview;
    const auto figure=static_cast<ChristmasIdle::Figure>(id);
@@ -353,6 +353,17 @@ int main(int argc,char**argv){
    }
    assert(seen);
   }
+ }
+ // At the large-panel hover, the halo centers over the tree in either direction.
+ for(int width:{125,128})for(bool mirrored:{false,true}){
+  int haloX=0, haloPixels=0, sparks=0;
+  ChristmasIdle::drawAngel(ChristmasIdle::AngelHoverAtMs+450,width,64,mirrored,
+   [&](int x,int y,uint16_t c){
+    if(c==0xffc2 && y==1){haloX+=mirrored?width-1-x:x;++haloPixels;}
+    if(c==0xffc2 && y>12)++sparks;
+   });
+  assert(haloPixels==5 && haloX==5*((width*618+500)/1000));
+  assert(sparks>=2);
  }
  // The gift inherits Santa's direction, bounces twice and is moved only by blade contact.
  for(int width:{125,128})for(int height:{32,64})for(bool reverse:{false,true}){

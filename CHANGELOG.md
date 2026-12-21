@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.6.1-dual-target.134 – 2026-12-21
+
+- Weihnachtsengel mit Heiligenschein und Flügelschlag auf beiden Matrixgrößen und in der Figurenvorschau. Auf 128×64 schwebt er über der Baumspitze, winkt und lässt Funken fallen.
+
 ## 3.6.1-dual-target.133 – 2026-12-21
 
 - Deutlichere Pferdesilhouette mit längerer Schnauze, Mähne, hängendem Schweif und diagonalem Trab auf beiden Matrixgrößen und in der Vorschau.
