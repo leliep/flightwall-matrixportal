@@ -1027,27 +1027,44 @@ void drawHorse(uint32_t elapsed, int width, int height, Pixel pixel, Surface sur
   uint32_t gait = elapsed;
   if (scale == 2 && elapsed >= HorsePauseAtMs) gait = paused ? HorsePauseAtMs : elapsed - HorsePauseMs;
   const uint32_t travel = UnicornDurationMs - (scale == 2 ? HorsePauseMs : 0U);
-  const int left = int(gait * (width + 21 * scale) / travel) - 20 * scale;
-  const int top = surfaceAt(left + 8 * scale) - 13 * scale;
+  const int left = int(gait * (width + 26 * scale) / travel) - 25 * scale;
+  const int top = surfaceAt(left + 10 * scale) - 16 * scale;
   const auto paint = [&](int x, int y, uint16_t c) { visitorPixel(left, top, scale, x, y, c, pixel); };
+  // Broad hindquarters, a sloping mane and a narrow, projecting muzzle.
   static const char *const body[] = {
-    "............MM", "...........MBB", "...BBBBBBBBBBB", "..MBBBBBBBBBBB",
-    ".MMBBBBBBBBBB", ".M..BBBBBBBB", "M....B....B"
+    "...............MM", "..............MBBB", ".............MBBBB",
+    "....BBBBBBBBBMBBBB", "...BBBBBBBBBBBBBBB", "..MBBBBBBBBBBBBBB",
+    "..MBBBBBBBBBBBBB", ".MM.BBBBBBBBBBB"
   };
-  static const char *const head[] = {".B.B", "BBBB", "BBEBB", ".BBBBB", "..MMM"};
-  static const uint16_t colors[] = {0xb341, 0x5941, 0xffff};
-  visitorSprite(body, "BME", colors, [&](int x, int y, uint16_t c) { paint(x, y + 3, c); });
-  visitorSprite(head, "BME", colors, [&](int x, int y, uint16_t c) { paint(x + 12, y + (paused ? 0 : 1), c); });
+  static const char *const head[] = {
+    "..M.B", ".MMBB", "MBBEBB", "MBBBBBB", "MBBB.LN", ".BB..LL"
+  };
+  static const uint16_t colors[] = {0xb341, 0x5941, 0xffff, 0xe528, 0x4208};
+  visitorSprite(body, "BME", colors, [&](int x, int y, uint16_t c) { paint(x, y + 4, c); });
+  visitorSprite(head, "BMELN", colors, [&](int x, int y, uint16_t c) {
+    paint(x + 15, y + (paused ? 0 : 1), c);
+  });
+
+  // Diagonal pairs alternate, with the lifted hooves above the snow.
   const bool step = (gait / 160U) % 2U;
+  const int legs[] = {5, 8, 12, 15};
   for (int i = 0; i < 4; ++i) {
-    const int x = i < 2 ? 5 + i * 2 : 10 + (i - 2) * 2;
-    const int stride = paused ? 0 : (step == (i % 2 != 0) ? 1 : -1);
-    paint(x, 9, colors[0]);
-    paint(x + stride, 10, colors[i % 2]);
-    paint(x + stride, 11, colors[i % 2]);
-    paint(x + 2 * stride, 12, colors[1]);
+    const int x = legs[i];
+    const bool lifted = !paused && (step == (i == 0 || i == 3));
+    const int stride = paused ? 0 : (lifted ? 1 : -1);
+    const int hoofY = lifted ? 14 : 15;
+    paint(x, 11, colors[0]);
+    paint(x, 12, colors[i % 2]);
+    for (int y = 13; y < hoofY; ++y) paint(x + stride, y, colors[i % 2]);
+    paint(x + stride, hoofY, colors[4]);
+    paint(x + stride + 1, hoofY, colors[4]);
   }
-  paint(0, step ? 8 : 10, colors[1]);
+
+  // The tail hangs below the rump and swings close to the hind legs.
+  paint(1, 11, colors[1]);
+  paint(step ? 0 : 1, 12, colors[1]);
+  paint(step ? 0 : 2, 13, colors[1]);
+  paint(step ? 0 : 2, 14, colors[1]);
 }
 
 constexpr uint32_t HelicopterDurationMs = 5600, HelicopterDeliveryMs = 2700;

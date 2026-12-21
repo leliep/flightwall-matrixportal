@@ -5,7 +5,7 @@ Der ESP32-S3 übernimmt Auswahl, CPA-Berechnung, Routenauflösung, Radar,
 Wetterdaten und Webbedienung selbstständig. Ein zusätzlicher FlightWall-Server
 ist nicht erforderlich.
 
-**Firmware: `3.6.1-dual-target.132` · Dokumentation: 21. Dezember 2026**
+**Firmware: `3.6.1-dual-target.133` · Dokumentation: 21. Dezember 2026**
 
 Drei Builds werden gemeinsam gepflegt:
 

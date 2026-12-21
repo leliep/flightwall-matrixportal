@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.6.1-dual-target.133 – 2026-12-21
+
+- Deutlichere Pferdesilhouette mit längerer Schnauze, Mähne, hängendem Schweif und diagonalem Trab auf beiden Matrixgrößen und in der Vorschau.
+
 ## 3.6.1-dual-target.132 – 2026-12-21
 
 - Bagger, landender Hubschrauber mit einem Päckchen und trabendes Pferd als sporadische Weihnachtsbesucher auf beiden Matrixgrößen und in der Figurenvorschau.
