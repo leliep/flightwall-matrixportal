@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.6.1-dual-target.136 – 2026-12-23
+
+- Geglättete Trendpfeile für Temperatur und Feuchte über 15 Minuten sowie Luftdruck über eine Stunde auf beiden Matrixgrößen, im Webdisplay und auf der Statusseite.
+- Trendhistorie im PSRAM. Quellen- und Standortwechsel sowie veraltete Daten starten die Sammlung neu.
+- Lookups um PBI, KKN und BFX ergänzt.
+
 ## 3.6.1-dual-target.135 – 2026-12-23
 
 - Optionaler Flugzeug-Finder für beide Matrixgrößen. Zeigt nach einem Radarklick acht Sekunden Richtung, Höhenwinkel und CPA-Countdown. Standardmäßig aus und in Betriebsprofilen enthalten.

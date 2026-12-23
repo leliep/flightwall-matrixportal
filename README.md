@@ -5,7 +5,7 @@ Der ESP32-S3 übernimmt Auswahl, CPA-Berechnung, Routenauflösung, Radar,
 Wetterdaten und Webbedienung selbstständig. Ein zusätzlicher FlightWall-Server
 ist nicht erforderlich.
 
-**Firmware: `3.6.1-dual-target.135` · Dokumentation: 23. Dezember 2026**
+**Firmware: `3.6.1-dual-target.136` · Dokumentation: 23. Dezember 2026**
 
 Drei Builds werden gemeinsam gepflegt:
 
@@ -314,6 +314,16 @@ Die eingestellte Blickrichtung und Standorthöhe sind seine Referenz.
 Fehlende Höhenwerte werden ausgelassen. Danach kehrt die normale Anzeige
 zurück. Die manuelle Auswahl endet wie bisher nach 60 Sekunden.
 Der Finder ist standardmäßig aus und wird in Betriebsprofilen gespeichert.
+
+Wetterwerte erhalten Trendpfeile, sobald genügend vergleichbare Messungen
+vorliegen. Temperatur und Feuchte verwenden 15 Minuten, Luftdruck eine Stunde.
+**↑** bedeutet steigend, **↓** fallend und **→** weitgehend stabil.
+Geglättet wird über zwei Minuten, beim Druck über fünf Minuten.
+Als Änderungsschwellen gelten 0,3 °C bzw. zwei Prozentpunkte pro 15 Minuten
+und 0,5 hPa pro Stunde. Im Webdisplay und auf der Statusseite erscheint beim
+Druck auch die Änderungsrate in hPa/h. Die Historie liegt im PSRAM und beginnt
+nach Neustart, Quellenwechsel, Standortwechsel oder veralteten Daten neu.
+Bis dahin erscheint der Messwert ohne Trendpfeil.
 
 ### Ruheanzeigen und Nachtruhe
 

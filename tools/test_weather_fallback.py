@@ -8,6 +8,7 @@ def function(signature):
 code=r'''
 #include <Arduino.h>
 #include "WeatherFallback.hpp"
+#include "WeatherTrends.hpp"
 #include <cassert>
 #include <atomic>
 #include <cmath>
@@ -18,6 +19,9 @@ using WeatherFallback::Samples;using WeatherFallback::resolve;
 std::atomic<bool>outdoorClimateInUse{false};
 float ambientTemperatureC=NAN,relativeHumidityPercent=NAN,stationPressureHpa=NAN,airPressureHpa=NAN,dewPointC=NAN,moldCriticalSurfaceTemperatureC=NAN;
 WeatherFallback::Resolved resolvedClimate;
+struct {WeatherTrends::Result trends[3];}displayWeatherSnapshot;
+void updateWeatherTrends(const WeatherFallback::Resolved&,uint32_t){}
+void drawWeatherTrend(int,int,WeatherTrends::Direction,uint16_t){}
 enum class MoldRiskLevel{Unavailable,Normal,Elevated,High};MoldRiskLevel moldRiskLevel=MoldRiskLevel::Unavailable;
 int assessed=0,cleared=0;
 void updateMoldRisk(float,float,uint32_t){++assessed;moldRiskLevel=MoldRiskLevel::High;moldCriticalSurfaceTemperatureC=22;}

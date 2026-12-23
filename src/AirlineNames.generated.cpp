@@ -78,6 +78,7 @@ const AirlineName names[] = {
   {"BEA", "Bellagio Airlines"},
   {"BEL", "Brussels Airlines"},
   {"BFD", "BERTELSMANN AG, GUETERSLOH"},
+  {"BFX", "Fly Away"},
   {"BGA", "Airbus Transport International"},
   {"BGF", "Bulgarian Special Purpose Aviation"},
   {"BID", "BinAir"},

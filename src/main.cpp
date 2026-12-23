@@ -49,6 +49,7 @@ static_assert(FLIGHTWALL_MATRIX_HEIGHT == 32 || FLIGHTWALL_MATRIX_HEIGHT == 64,
 #include <Adafruit_Protomatter.h>
 #endif
 #include "MqttSession.hpp"
+#include "WeatherTrends.hpp"
 #include "WeatherFallback.hpp"
 #include "AdsbClient.hpp"
 #include "AircraftProcessor.hpp"
@@ -106,7 +107,7 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.135";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.136";
 constexpr char BUILD_TIMESTAMP[] = "2026-12-19 taller Christmas giraffe";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
@@ -535,6 +536,16 @@ bool environmentSensorOnStemma = false;
 uint8_t environmentSensorAddress = 0;
 uint8_t environmentSensorFailures = 0;
 WeatherFallback::Samples localClimate, mqttClimate;
+struct WeatherSnapshot {
+  float values[3] = {NAN, NAN, NAN};
+  WeatherTrends::Result trends[3]{};
+  WeatherFallback::Source sources[3]{};
+  uint32_t updated[3]{};
+  uint32_t epoch = 0;
+};
+PsramTable<WeatherTrends::History, 3> weatherTrendHistory;
+WeatherSnapshot displayWeatherSnapshot, sharedWeatherSnapshot;
+std::atomic<uint32_t> weatherTrendEpoch{0};
 WeatherFallback::Resolved resolvedClimate;
 std::atomic<bool> outdoorClimateInUse{false};
 float mqttWeatherElevationM = 40.0f;
@@ -2189,6 +2200,23 @@ bool mqttWeatherAvailable() {
 }
 
 
+void drawWeatherTrend(int centerX, int top, WeatherTrends::Direction direction, uint16_t color) {
+  if (direction == WeatherTrends::Unavailable) return;
+  if (direction == WeatherTrends::Stable) {
+    matrix.drawFastHLine(centerX - 2, top + 2, 5, color);
+    matrix.drawPixel(centerX + 1, top + 1, color);
+    matrix.drawPixel(centerX + 1, top + 3, color);
+    return;
+  }
+  matrix.drawFastVLine(centerX, top, 5, color);
+  const int tip = direction == WeatherTrends::Rising ? top : top + 4;
+  const int step = direction == WeatherTrends::Rising ? 1 : -1;
+  matrix.drawPixel(centerX - 1, tip + step, color);
+  matrix.drawPixel(centerX + 1, tip + step, color);
+  matrix.drawPixel(centerX - 2, tip + 2 * step, color);
+  matrix.drawPixel(centerX + 2, tip + 2 * step, color);
+}
+
 void drawCompactClimateDisplay(bool bmeAvailable, bool mqttAvailable) {
   (void)bmeAvailable;
   String direction;
@@ -2227,6 +2255,10 @@ void drawCompactClimateDisplay(bool bmeAvailable, bool mqttAvailable) {
                                            : cyan;
   drawLine(humidityX, 5, humidityText, humidityColor);
   drawLine(pressureX, 5, pressureText, blue);
+  drawWeatherTrend(matrixLayoutWidth() / 6, 13, displayWeatherSnapshot.trends[0].direction, yellow);
+  drawWeatherTrend(middleColumnCenterX, 13, displayWeatherSnapshot.trends[1].direction, humidityColor);
+  drawWeatherTrend(matrixLayoutWidth() * 5 / 6, 13, displayWeatherSnapshot.trends[2].direction, blue);
+
 
   drawLine(0, 18, direction.length() ? direction : "--", cyan);
   drawLine(24, 18, isfinite(speed) ? String(speed, 0) : "--", yellow);
@@ -3689,6 +3721,30 @@ void serviceEnvironmentSensor() {
 }
 
 
+void updateWeatherTrends(const WeatherFallback::Resolved &weather, uint32_t now) {
+  WeatherSnapshot next;
+  next.epoch = weatherTrendEpoch.load(std::memory_order_relaxed);
+  next.values[0] = weather.temperature;
+  next.values[1] = weather.humidity;
+  next.values[2] = weather.seaPressure;
+  constexpr float thresholds[] = {0.3f, 2.0f, 0.5f};
+  for (unsigned i = 0; i < 3; ++i) {
+    next.sources[i] = weather.sources[i];
+    next.updated[i] = weather.updated[i];
+    if (weatherTrendHistory.available()) {
+      const uint32_t window = i == 2 ? WeatherTrends::PressureWindowMs : WeatherTrends::ClimateWindowMs;
+      const uint32_t ttl = weather.sources[i] == WeatherFallback::Bme280 ? 15000U : 900000U;
+      next.trends[i] = weatherTrendHistory[i].observe(next.values[i], next.updated[i],
+          next.sources[i], next.epoch, now, window, thresholds[i], ttl);
+    }
+  }
+  displayWeatherSnapshot = next;
+  if (weatherMutex && xSemaphoreTake(weatherMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+    sharedWeatherSnapshot = next;
+    xSemaphoreGive(weatherMutex);
+  }
+}
+
 void applyEnvironmentWeather(const WeatherFallback::Resolved &weather, uint32_t now) {
   outdoorClimateInUse.store(weather.outdoorClimate(),std::memory_order_relaxed);
   if(weather.moldEligible)updateMoldRisk(weather.temperature,weather.humidity,now);
@@ -3697,6 +3753,7 @@ void applyEnvironmentWeather(const WeatherFallback::Resolved &weather, uint32_t 
   stationPressureHpa=weather.stationPressure;airPressureHpa=weather.seaPressure;
   dewPointC=weather.dewPoint;
   resolvedClimate=weather;
+  updateWeatherTrends(weather, now);
 }
 
 void serviceEnvironmentWeather() {
@@ -4975,6 +5032,9 @@ bool applyActiveSiteProfile(JsonObjectConst profile, bool forceReset = false) {
   const double height = profile["elevation_m"], heading = profile["view_heading"];
   const bool changed = forceReset || siteLatitude != lat || siteLongitude != lon ||
       observerElevationM != static_cast<float>(height) || viewHeading != static_cast<float>(heading);
+  if (siteLatitude != lat || siteLongitude != lon ||
+      observerElevationM != static_cast<float>(height))
+    weatherTrendEpoch.fetch_add(1, std::memory_order_relaxed);
   siteName = profile["name"].as<const char*>(); siteLatitude = lat; siteLongitude = lon;
   observerElevationM = height; viewHeading = heading;
   if (changed) {
@@ -5523,6 +5583,61 @@ String jsonNumberOrNull(float value, uint8_t decimals = 1) {
   return text;
 }
 
+
+WeatherSnapshot captureWeatherSnapshot() {
+  WeatherSnapshot snapshot;
+  if (weatherMutex && xSemaphoreTake(weatherMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+    snapshot = sharedWeatherSnapshot;
+    xSemaphoreGive(weatherMutex);
+  }
+  const uint32_t now = millis();
+  const bool sameContext = snapshot.epoch == weatherTrendEpoch.load(std::memory_order_relaxed);
+  for (unsigned i = 0; i < 3; ++i) {
+    const uint32_t ttl = snapshot.sources[i] == WeatherFallback::Bme280 ? 15000U : 900000U;
+    if (!WeatherFallback::fresh(snapshot.updated[i], now, ttl)) {
+      snapshot.values[i] = NAN;
+      snapshot.trends[i] = {};
+    } else if (!sameContext) snapshot.trends[i] = {};
+  }
+  return snapshot;
+}
+
+PsramBuffer weatherDisplayJson() {
+  const WeatherSnapshot snapshot = captureWeatherSnapshot();
+  PsramBuffer json;
+  json += "{";
+  constexpr const char *fields[] = {"temperature_c", "humidity_percent", "pressure_hpa"};
+  constexpr const char *trends[] = {"temperature_trend", "humidity_trend", "pressure_trend"};
+  const uint32_t now = millis();
+  for (unsigned i = 0; i < 3; ++i) {
+    if (i) json += ',';
+    json += "\"" + String(fields[i]) + "\":" + jsonNumberOrNull(snapshot.values[i]);
+    json += ",\"" + String(trends[i]) + "\":{\"direction\":\"";
+    json += WeatherTrends::name(snapshot.trends[i].direction);
+    json += "\",\"change\":" + jsonNumberOrNull(snapshot.trends[i].change);
+    json += ",\"per_hour\":" + jsonNumberOrNull(snapshot.trends[i].perHour);
+    json += ",\"window_minutes\":" + String(i == 2 ? 60 : 15);
+    json += ",\"source\":\"" + String(WeatherFallback::name(snapshot.sources[i])) + "\"";
+    json += ",\"age_seconds\":";
+    json += snapshot.updated[i] ? String((now - snapshot.updated[i]) / 1000) : String("null");
+    json += '}';
+  }
+  json += ",\"trend_storage_bytes\":" + String(weatherTrendHistory.allocatedBytes());
+  json += ",\"trend_allocation_failures\":" + String(weatherTrendHistory.allocationFailures()) + "}";
+  return json;
+}
+
+String weatherTrendText(unsigned index) {
+  const auto trend = captureWeatherSnapshot().trends[index];
+  if (trend.direction == WeatherTrends::Unavailable) return "";
+  const char *arrow = trend.direction == WeatherTrends::Rising ? "↑" :
+      trend.direction == WeatherTrends::Falling ? "↓" : "→";
+  const char *text = trend.direction == WeatherTrends::Rising ? uiText("steigt", "rising") :
+      trend.direction == WeatherTrends::Falling ? uiText("fällt", "falling") : uiText("stabil", "stable");
+  String result = " · " + String(arrow) + " " + text;
+  if (index == 2) result += " " + String(trend.perHour, 1) + " hPa/h";
+  return result;
+}
 
 String climateSourceText(unsigned index) {
   String text=WeatherFallback::name(resolvedClimate.sources[index]);
@@ -6762,9 +6877,9 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
     html += "nicht gefunden";
   }
   html += F("</b><span>Umgebungstemperatur</span><b>");
-  html += numberOrDash(ambientTemperatureC) + " °C";
+  html += numberOrDash(ambientTemperatureC) + " °C" + weatherTrendText(0);
   html += F("</b><span>Relative Feuchte</span><b>");
-  html += numberOrDash(relativeHumidityPercent) + " %";
+  html += numberOrDash(relativeHumidityPercent) + " %" + weatherTrendText(1);
   html += "</b><span>" + String(uiText("Quelle Temperatur / Feuchte / Druck", "Temperature / humidity / pressure source")) + "</span><b>";
   html += climateSourceText(0);html += " · ";
   html += climateSourceText(1);html += " · ";html += climateSourceText(2);
@@ -6779,7 +6894,7 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += F("</b><span>Dauer erhöhter Feuchte</span><b>");
   html += outdoorClimateInUse.load(std::memory_order_relaxed) ? String("N/A") : elevatedHumidityDurationText();
   html += F("</b><p class='statusNote muted'>Oberflächen unterhalb dieses Werts können 80 % relative Feuchte erreichen.</p><span>Luftdruck auf Meereshöhe</span><b>");
-  html += numberOrDash(airPressureHpa) + " hPa";
+  html += numberOrDash(airPressureHpa) + " hPa" + weatherTrendText(2);
   html += F("</b><span>Stationsdruck (BME280 roh)</span><b>");
   html += numberOrDash(stationPressureHpa) + " hPa";
 #if FLIGHTWALL_HAS_MATRIX
@@ -7364,6 +7479,13 @@ bool applyWebSettings() {
         webServer.arg("maximumAltitude").toInt(), 1000, 100000);
     String requestedMqttHost = webServer.arg("mqttHost");
     requestedMqttHost.trim();
+    if (requestedMqttHost != mqttHost ||
+        constrain(webServer.arg("mqttPort").toInt(), 1, 65535) != mqttPort ||
+        (webServer.hasArg("mqttTemperatureTopic") && webServer.arg("mqttTemperatureTopic") != mqttTemperatureTopic) ||
+        (webServer.hasArg("mqttHumidityTopic") && webServer.arg("mqttHumidityTopic") != mqttHumidityTopic) ||
+        (webServer.hasArg("mqttPressureTopic") && webServer.arg("mqttPressureTopic") != mqttPressureTopic) ||
+        (webServer.hasArg("mqttWeatherElevation") && requestedMqttElevation != mqttWeatherElevationM))
+      weatherTrendEpoch.fetch_add(1, std::memory_order_relaxed);
     if (validFlightWallHost(requestedMqttHost)) mqttHost = requestedMqttHost;
     mqttPort = constrain(webServer.arg("mqttPort").toInt(), 1, 65535);
     mqttUser = webServer.arg("mqttUser");
@@ -8113,7 +8235,10 @@ void handleDisplayApi() {
               jsonNumberOrNull(shown.verticalRateFpm, 0) +
           ",\"bearing\":" + jsonNumberOrNull(shown.bearing, 0) +
           ",\"relative_bearing\":" +
-              jsonNumberOrNull(shown.relativeBearing) + "}}";
+              jsonNumberOrNull(shown.relativeBearing) + "}";
+  json += ",\"weather\":";
+  json += weatherDisplayJson();
+  json += '}';
   webServer.sendHeader("Cache-Control", "no-store");
   sendPsramResponse("application/json; charset=utf-8", json);
 }
@@ -8248,6 +8373,8 @@ void handleStatusApi() {
   json += jsonNumberOrNull(stationPressureHpa);
   json += ",\"air_pressure_hpa\":";
   json += jsonNumberOrNull(airPressureHpa);
+  json += ",\"weather\":";
+  json += weatherDisplayJson();
   json += ",\"mqtt_weather_enabled\":";
   json += String(mqttWeatherEnabled ? "true" : "false");
   json += ",\"mqtt_connected\":";
@@ -9942,6 +10069,7 @@ void setup() {
       statisticsReady ? "ready" : "UNAVAILABLE - collection disabled",
       static_cast<unsigned>(statisticsTableBytes()),
       static_cast<unsigned>(statisticsTableFailures()));
+  weatherTrendHistory.allocate();
   displayTaskHandle = xTaskGetCurrentTaskHandle();
   initializeLookupOverrides();
   applicationMutex = xSemaphoreCreateMutex();

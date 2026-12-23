@@ -38,6 +38,7 @@ template<class T,class L,class H>T constrain(T n,L lo,H hi){return n<lo?lo:n>hi?
 uint32_t millis(){return 1000;}
 const char *uiText(const char*de,const char*){return de;}
 bool settingsWritePreparing=false,settingsWriteInProgress=false;
+std::atomic<uint32_t> weatherTrendEpoch{0};
 std::atomic<bool> aircraftFinderEnabled{false};
 std::atomic<bool> quietMatrixDim{false};
 std::atomic<uint32_t> airportBoardSetting{AirportBoard::DefaultCode};

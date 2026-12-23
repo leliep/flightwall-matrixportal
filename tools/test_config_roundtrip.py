@@ -50,6 +50,7 @@ uint8_t statusLedBrightnessMode=1,manualBrightnessIndex=1,activeAdsbSource=0,cur
 String adsbUrl1="http://receiver.example/data/aircraft.json",adsbUrl2,routeUrl="https://adsb.im/api/0/routeset",siteName="Demo",routedFlight,customPageText;double siteLatitude=51,siteLongitude=6;
 bool automaticAdsbFailover=false,routesEnabled=true,adsbDbFallbackEnabled=true,hideSportAircraft=false,altitudeFilterEnabled=false,radarTrailsEnabled=true,pollRequested=false,mqttConnected=false;int maximumAltitudeFt=15000,mqttConfigRevision=0;
 uint32_t adsbFailoverSince=0,radarSweepStarted=0,radarSweepLastDraw=0,lastMqttAttempt=0,manualRebootAt=0,pageIntervalMs=5000;
+std::atomic<uint32_t> weatherTrendEpoch{0};
 std::atomic<bool> aircraftFinderEnabled{false};
 std::atomic<bool> quietMatrixDim{false};
 std::atomic<uint32_t> airportBoardSetting{AirportBoard::DefaultCode};

@@ -51,6 +51,8 @@ jobs:
           node tools/test_web_selection.mjs
           node tools/test_web_radar.mjs
           node tools/test_site_name.mjs
+          python3 tools/test_weather_trends.py
+          node tools/test_weather_web.mjs
       - name: Build MatrixPortal firmware
         run: pio run -e adafruit_matrixportal_esp32s3
       # The real GFX font is installed by the preceding MatrixPortal build.

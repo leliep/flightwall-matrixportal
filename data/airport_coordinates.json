@@ -1464,6 +1464,11 @@
     "longitude": 3.209551,
     "elevation_ft": 55
   },
+  "KKN": {
+    "latitude": 69.7258,
+    "longitude": 29.8913,
+    "elevation_ft": 283
+  },
   "KLR": {
     "latitude": 56.685501,
     "longitude": 16.2876,
@@ -2098,6 +2103,11 @@
     "latitude": 51.612527,
     "longitude": 8.617459,
     "elevation_ft": 699
+  },
+  "PBI": {
+    "latitude": 26.683201,
+    "longitude": -80.095596,
+    "elevation_ft": 19
   },
   "PDL": {
     "latitude": 37.741199,
