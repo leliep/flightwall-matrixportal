@@ -50,6 +50,7 @@ uint8_t statusLedBrightnessMode=1,manualBrightnessIndex=1,activeAdsbSource=0,cur
 String adsbUrl1="http://receiver.example/data/aircraft.json",adsbUrl2,routeUrl="https://adsb.im/api/0/routeset",siteName="Demo",routedFlight,customPageText;double siteLatitude=51,siteLongitude=6;
 bool automaticAdsbFailover=false,routesEnabled=true,adsbDbFallbackEnabled=true,hideSportAircraft=false,altitudeFilterEnabled=false,radarTrailsEnabled=true,pollRequested=false,mqttConnected=false;int maximumAltitudeFt=15000,mqttConfigRevision=0;
 uint32_t adsbFailoverSince=0,radarSweepStarted=0,radarSweepLastDraw=0,lastMqttAttempt=0,manualRebootAt=0,pageIntervalMs=5000;
+std::atomic<bool> aircraftFinderEnabled{false};
 std::atomic<bool> quietMatrixDim{false};
 std::atomic<uint32_t> airportBoardSetting{AirportBoard::DefaultCode};
 std::atomic<bool>radarShowRadius{true},matrixRainEnabled{false},christmasIdleEnabled{false},christmasPterosaurEnabled{false},christmasUnicornEnabled{false},bootShowIp{true},matrixRotation180{false},matrixEffectiveRotation180{false},matrixAutoInvert{false},brightnessButtonsEnabled{true},matrixReducedWidth{false},radarHideGround{false},radarIdleEnabled{true},radarSweepLine{false};
@@ -117,6 +118,9 @@ with tempfile.TemporaryDirectory(prefix='flightwall-config-roundtrip-')as tmp:
   if args.matrix:
    v=base.copy();v.update(quietMatrixMode='dim',matrixIdleRadar='off',airportBoardCode='DUS');cases.append(('quiet-dim',v))
    v=base.copy();v.update(quietMatrixMode='off',matrixIdleRadar='off',airportBoardCode='DUS');cases.append(('quiet-off',v))
+  if args.matrix:
+   v=base.copy();v.update(aircraftFinder='1',airportBoardCode='DUS',matrixIdleRadar='off');cases.append(('finder-on',v))
+   v=base.copy();v.update(airportBoardCode='DUS',matrixIdleRadar='off');cases.append(('finder-off',v))
   data=''.join(json.dumps({'args':v})+'\n' for _,v in cases)
   result=subprocess.run([str(binary)],input=data,text=True,capture_output=True,check=True)
   outputs=[json.loads(line)for line in result.stdout.splitlines()]
@@ -128,6 +132,7 @@ with tempfile.TemporaryDirectory(prefix='flightwall-config-roundtrip-')as tmp:
    if args.matrix:assert after['radar_show_radius']==('radarShowRadius' in _),(name,after)
    if args.matrix:assert after['christmas_unicorn_enabled']==('christmasUnicorn' in _)
    if args.matrix:
+    assert after['aircraft_finder_enabled']==('aircraftFinder' in _)
     assert after['quiet_matrix_mode']==_.get('quietMatrixMode','off')
     assert after['airport_board_enabled']==('airportBoard' in _)
     assert after['airport_board_code']==_.get('airportBoardCode','DUS').upper()

@@ -104,6 +104,11 @@ for(const f of originalFields){
 const brightness=originalField('autoLight')||card('display',t('Helligkeit & Nachtruhe','Brightness & quiet hours'));brightness.querySelector('legend').textContent=t('Helligkeit & Nachtruhe','Brightness & quiet hours');
 take(['statusLedBrightness','quietHours','quietMatrixMode','quietStart','quietEnd'],grid(brightness));brightness.append(make('p','muted',t('Nachtruhe darf über Mitternacht reichen. Gleiche Anfangs- und Endzeit deaktiviert sie.','Quiet hours may span midnight. Equal start and end times disable them.')));
 if(displayOriginal){for(const p of [...displayOriginal.querySelectorAll('p')])p.remove();displayOriginal.querySelector('legend').textContent=t('Matrixdisplay','Matrix display')}
+if(control('aircraftFinder')){
+ const finder=card('display',t('Flugzeug-Finder','Aircraft finder'));
+ take(['aircraftFinder'],finder);
+ finder.append(make('p','muted',t('Nach einem Radarklick zeigt die Matrix acht Sekunden Richtung, Höhenwinkel und nächste Annäherung. Bezug ist die eingestellte Blickrichtung. Fehlende Höhenwerte werden ausgelassen.','After a radar click, the matrix shows direction, elevation and closest approach for eight seconds. Directions use the configured viewing heading. Missing altitude values are omitted.')));
+}
 // Unified idle choice is a view over the existing stored flags; initial combinations are never rewritten.
 const idle=control('matrixRain')?card('display',t('Ohne angezeigtes Flugzeug','Without a displayed aircraft')):null;
 let idleChoice=null;

@@ -1,0 +1,83 @@
+{
+  "entries": [
+    {
+      "entry": {
+        "code": "TRD",
+        "name": "Trondheim-Værnes",
+        "latitude": 63.457802,
+        "longitude": 10.924,
+        "elevation_ft": 56
+      },
+      "source": {
+        "url": "https://ourairports.com/airports/ENVA/",
+        "ident": "ENVA"
+      }
+    },
+    {
+      "entry": {
+        "code": "GRK",
+        "name": "Killeen / Robert Gray",
+        "latitude": 31.0672,
+        "longitude": -97.828903,
+        "elevation_ft": 1015
+      },
+      "source": {
+        "url": "https://ourairports.com/airports/KGRK/",
+        "ident": "KGRK"
+      }
+    },
+    {
+      "entry": {
+        "code": "ZAZ",
+        "name": "Zaragoza",
+        "latitude": 41.666199,
+        "longitude": -1.04155,
+        "elevation_ft": 863
+      },
+      "source": {
+        "url": "https://ourairports.com/airports/LEZG/",
+        "ident": "LEZG"
+      }
+    },
+    {
+      "entry": {
+        "code": "VCP",
+        "name": "Campinas-Viracopos",
+        "latitude": -23.007404,
+        "longitude": -47.134502,
+        "elevation_ft": 2170
+      },
+      "source": {
+        "url": "https://ourairports.com/airports/SBKP/",
+        "ident": "SBKP"
+      }
+    },
+    {
+      "entry": {
+        "code": "EAF",
+        "name": "Electra Airways"
+      },
+      "source": {
+        "url": "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+      }
+    },
+    {
+      "entry": {
+        "code": "XGO",
+        "name": "AirGO Private Airline"
+      },
+      "source": {
+        "url": "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+      }
+    },
+    {
+      "entry": {
+        "code": "AWS",
+        "name": "Arab Wings"
+      },
+      "source": {
+        "url": "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+      }
+    }
+  ]
+}

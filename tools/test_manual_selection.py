@@ -20,6 +20,7 @@ struct Candidate { uint64_t id; bool hasPosition; };
 uint64_t identify(const Candidate &p){return p.id;}
 uint32_t clockMs=1000;uint32_t millis(){return clockMs;}
 ManualAircraftSelection manualAircraftSelection;
+std::atomic<uint32_t>finderRequestRevision{0},finderRequestedAt{0};
 int revision=0;void noteWebMutation(){++revision;}
 struct Server {String id;bool has=true;int code=0;
  bool hasArg(const char*){return has;}String arg(const char*){return id;}
@@ -54,14 +55,16 @@ int main(){
  radarHideGround=false;
  webServer.id="123456789abcdef1";handleRadarSelection();assert(webServer.code==200 && revision==1);
  assert(manualAircraftSelection.identity(clockMs)==0x123456789abcdef1ULL);
+ assert(finderRequestRevision==1&&finderRequestedAt==clockMs);
  clockMs=16002;handleRadarSelection();assert(webServer.code==409 && revision==1); // stale radar
  webServer.id="";handleRadarSelection();assert(webServer.code==200 && revision==2 && !manualAircraftSelection.identity(clockMs));
+ assert(finderRequestRevision==2);
  std::cout<<"Manual radar selection: timeout, repeat, switch, disappearance, emergency, wrap, strict/stale POST validation and cancel passed\n";
 }
 '''
 with tempfile.TemporaryDirectory(prefix='flightwall-selection-') as temp:
  p=Path(temp);(p/'test.cpp').write_text(code)
- subprocess.run(['c++','-std=c++11','-Wall','-Wextra','-pedantic','-fsanitize=address,undefined','-I'+str(root/'include'),'-I'+str(root/'tools/test_support'),str(p/'test.cpp'),'-o',str(p/'test')],check=True)
+ subprocess.run(['c++','-std=c++11','-DFLIGHTWALL_HAS_MATRIX=1','-Wall','-Wextra','-pedantic','-fsanitize=address,undefined','-I'+str(root/'include'),'-I'+str(root/'tools/test_support'),str(p/'test.cpp'),'-o',str(p/'test')],check=True)
  subprocess.run([str(p/'test')],check=True)
  subprocess.run(['c++','-std=c++11','-Wall','-Wextra','-pedantic','-fsanitize=address,undefined','-I'+str(root/'include'),str(root/'tools/test_radar_storage.cpp'),'-o',str(p/'storage')],check=True)
  subprocess.run([str(p/'storage')],check=True)

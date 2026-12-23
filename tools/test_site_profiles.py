@@ -38,6 +38,7 @@ template<class T,class L,class H>T constrain(T n,L lo,H hi){return n<lo?lo:n>hi?
 uint32_t millis(){return 1000;}
 const char *uiText(const char*de,const char*){return de;}
 bool settingsWritePreparing=false,settingsWriteInProgress=false;
+std::atomic<bool> aircraftFinderEnabled{false};
 std::atomic<bool> quietMatrixDim{false};
 std::atomic<uint32_t> airportBoardSetting{AirportBoard::DefaultCode};
 int preferencesMutex=2;uint32_t manualRebootAt=0;
@@ -224,6 +225,13 @@ int main(){
  request["settings"].remove("matrix_radar_labels");
 #endif
 #if FLIGHTWALL_HAS_MATRIX
+ request["settings"]["aircraft_finder_enabled"]=true;
+ post();assert(webServer.status==200&&preferences.numbers["aircraftFinder"]==1);
+ const int finderWrites=preferences.writes;request["settings"]["aircraft_finder_enabled"]="true";
+ post();assert(webServer.status==400&&preferences.writes==finderWrites);
+ request["settings"]["aircraft_finder_enabled"]=false;
+ post();assert(webServer.status==200&&preferences.numbers["aircraftFinder"]==0);
+ request["settings"].remove("aircraft_finder_enabled");
  request["settings"]["quiet_matrix_mode"]="dim";
  post();assert(webServer.status==200&&preferences.numbers["quietDim"]==1);
  const int quietWrites=preferences.writes;request["settings"]["quiet_matrix_mode"]="invalid";

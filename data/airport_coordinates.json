@@ -1144,6 +1144,11 @@
     "longitude": 21.4256,
     "elevation_ft": 46
   },
+  "GRK": {
+    "latitude": 31.0672,
+    "longitude": -97.828903,
+    "elevation_ft": 1015
+  },
   "GRO": {
     "latitude": 41.904639,
     "longitude": 2.761774,
@@ -2694,6 +2699,11 @@
     "longitude": 12.488,
     "elevation_ft": 25
   },
+  "TRD": {
+    "latitude": 63.457802,
+    "longitude": 10.924,
+    "elevation_ft": 56
+  },
   "TRF": {
     "latitude": 59.186699,
     "longitude": 10.2586,
@@ -2783,6 +2793,11 @@
     "latitude": 45.505299,
     "longitude": 12.3519,
     "elevation_ft": 7
+  },
+  "VCP": {
+    "latitude": -23.007404,
+    "longitude": -47.134502,
+    "elevation_ft": 2170
   },
   "VGO": {
     "latitude": 42.2318,
@@ -2953,6 +2968,11 @@
     "latitude": 45.742901,
     "longitude": 16.0688,
     "elevation_ft": 353
+  },
+  "ZAZ": {
+    "latitude": 41.666199,
+    "longitude": -1.04155,
+    "elevation_ft": 863
   },
   "ZNZ": {
     "latitude": -6.22202,

@@ -5,7 +5,7 @@ Der ESP32-S3 übernimmt Auswahl, CPA-Berechnung, Routenauflösung, Radar,
 Wetterdaten und Webbedienung selbstständig. Ein zusätzlicher FlightWall-Server
 ist nicht erforderlich.
 
-**Firmware: `3.6.1-dual-target.134` · Dokumentation: 21. Dezember 2026**
+**Firmware: `3.6.1-dual-target.135` · Dokumentation: 23. Dezember 2026**
 
 Drei Builds werden gemeinsam gepflegt:
 
@@ -305,6 +305,15 @@ hervorgehoben und mit ihren Zielen farblich verbunden:
   ober- und unterhalb des Kreises sichtbar.
 
 <a id="weihnachts-ruheanzeige"></a>
+
+Der optionale **Flugzeug-Finder** unter **Anzeige & Radar** zeigt nach einem
+Radarklick acht Sekunden lang die relative Richtung, einen Richtungspfeil,
+den ungefähren Höhenwinkel und den Countdown bis zur nächsten Annäherung.
+Die eingestellte Blickrichtung und Standorthöhe sind seine Referenz.
+128×32 wechselt zwischen Richtung und Messwerten, 128×64 zeigt alles gemeinsam.
+Fehlende Höhenwerte werden ausgelassen. Danach kehrt die normale Anzeige
+zurück. Die manuelle Auswahl endet wie bisher nach 60 Sekunden.
+Der Finder ist standardmäßig aus und wird in Betriebsprofilen gespeichert.
 
 ### Ruheanzeigen und Nachtruhe
 

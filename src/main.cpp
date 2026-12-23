@@ -2,6 +2,7 @@
 #include "CrashDiagnostics.hpp"
 #include "SafeNetwork.hpp"
 #include "PsramTable.hpp"
+#include "AircraftFinder.hpp"
 #include "ManualAircraftSelection.hpp"
 #include "SiteProfiles.hpp"
 #include "QuietMatrix.hpp"
@@ -105,7 +106,7 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.134";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.135";
 constexpr char BUILD_TIMESTAMP[] = "2026-12-19 taller Christmas giraffe";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
@@ -240,6 +241,8 @@ TwoWire environmentWire(1);
 Adafruit_BME280 environmentSensor;
 
 struct FlightData {
+  uint32_t finderSelectionRevision = 0;
+  uint32_t finderRequestedAt = 0;
   bool available = false;
   bool emergency = false;
   bool hasPosition = false;
@@ -513,6 +516,9 @@ bool otaUploadValid = false;
 size_t otaBytesWritten = 0;
 String otaErrorMessage;
 #if FLIGHTWALL_HAS_MATRIX
+std::atomic<bool> aircraftFinderEnabled{false};
+std::atomic<uint32_t> finderRequestRevision{0}, finderRequestedAt{0};
+AircraftFinder::Overlay aircraftFinderOverlay;
 std::atomic<bool> quietMatrixDim{false};
 #endif
 uint8_t brightnessIndex = 1;
@@ -3221,8 +3227,92 @@ bool serviceChristmasPreview() {
 }
 #endif
 
+#if FLIGHTWALL_HAS_MATRIX
+String finderDirection(float angle) {
+  switch (AircraftFinder::directionSector(angle)) {
+    case 0: return uiText("VORNE", "FRONT");
+    case 1: return uiText("RECHTS VORNE", "FRONT RIGHT");
+    case 2: return uiText("RECHTS", "RIGHT");
+    case 3: return uiText("RECHTS HINTEN", "REAR RIGHT");
+    case 4: return uiText("HINTEN", "REAR");
+    case 5: return uiText("LINKS HINTEN", "REAR LEFT");
+    case 6: return uiText("LINKS", "LEFT");
+    case 7: return uiText("LINKS VORNE", "FRONT LEFT");
+    default: return uiText("RICHTUNG ?", "DIRECTION ?");
+  }
+}
+
+void drawFinderArrow(float angle, int x, int y, int radius) {
+  if (!isfinite(angle)) return;
+  const float radians = angle * PI / 180.0f;
+  const float dx = sinf(radians), dy = -cosf(radians);
+  const int tipX = x + static_cast<int>(roundf(dx * radius));
+  const int tipY = y + static_cast<int>(roundf(dy * radius));
+  const int tailX = x - static_cast<int>(roundf(dx * radius * 0.65f));
+  const int tailY = y - static_cast<int>(roundf(dy * radius * 0.65f));
+  const int backX = x + static_cast<int>(roundf(dx * radius * 0.25f));
+  const int backY = y + static_cast<int>(roundf(dy * radius * 0.25f));
+  const int wingX = static_cast<int>(roundf(-dy * radius * 0.6f));
+  const int wingY = static_cast<int>(roundf(dx * radius * 0.6f));
+  matrix.drawLine(tailX, tailY, tipX, tipY, yellow);
+  matrix.drawLine(tipX, tipY, backX + wingX, backY + wingY, yellow);
+  matrix.drawLine(tipX, tipY, backX - wingX, backY - wingY, yellow);
+}
+
+bool serviceAircraftFinder() {
+  const uint32_t now = millis();
+  const bool permitted = displayEnabled && !flight.emergency &&
+      !otaPreparing && !otaInProgress && !wifiSetupAccessPointActive && !bootScreenVisible &&
+      !displayTestActive && !displayTestCommand &&
+      !settingsWritePreparing && !settingsWriteInProgress &&
+      !routeCacheWritePreparing && !routeCacheWriteInProgress &&
+      (!quietHoursAreActive() || quietMatrixDim.load(std::memory_order_relaxed)) &&
+      static_cast<int32_t>(brightnessMessageUntil - now) <= 0 &&
+      !christmasPreviewRequest.load() && christmasPreviewFigure == ChristmasIdle::Figure::None;
+  const bool fresh = flight.available && flight.hasPosition &&
+      lastSuccessfulPoll && now - lastSuccessfulPoll <= 15000U &&
+      isfinite(flight.relativeBearing);
+  const uint32_t requested = finderRequestRevision.load(std::memory_order_acquire);
+  if (!aircraftFinderOverlay.update(now, requested, flight.finderSelectionRevision,
+        flight.finderRequestedAt, aircraftFinderEnabled.load(std::memory_order_relaxed),
+        permitted, fresh)) return false;
+
+  resetPageTransition();
+  matrix.fillScreen(0);
+  const bool large = matrix.height() == 64;
+  drawLine(2, 1, flight.flight.substring(0, 10), cyan, large ? 2 : 1);
+  const String direction = finderDirection(flight.relativeBearing);
+  const float elevation = flight.onGround ? NAN : AircraftFinder::elevationDegrees(
+      flight.altitudeFt, flight.distanceKm, observerElevationM);
+  String height;
+  if (isfinite(elevation)) height = String(static_cast<int>(roundf(elevation))) +
+      uiText(" GRAD HOCH", " DEG UP");
+  const int32_t cpa = cpaCountdownSeconds(flight);
+  String approach;
+  if (cpa >= 0) approach = "CPA " + String(cpa) + "s";
+  else if (flight.motion == "departing") approach = uiText("ENTFERNT SICH", "MOVING AWAY");
+  else approach = uiText("CPA UNBEKANNT", "CPA UNKNOWN");
+
+  if (large) {
+    drawFinderArrow(flight.relativeBearing, 15, 30, 12);
+    drawLine(34, 20, direction, yellow);
+    if (height.length()) drawLine(34, 34, height, white);
+    drawLine(2, 53, approach, green);
+  } else if ((aircraftFinderOverlay.elapsed(now) / 2000U) % 2U == 0) {
+    drawFinderArrow(flight.relativeBearing, 10, 21, 8);
+    drawLine(25, 16, direction, yellow);
+  } else {
+    if (height.length()) drawLine(2, 13, height, white);
+    drawLine(2, 23, approach, green);
+  }
+  showMatrix();
+  return true;
+}
+#endif
+
 void drawDisplay() {
 #if FLIGHTWALL_HAS_MATRIX
+  if (serviceAircraftFinder()) return;
   if (serviceChristmasPreview()) return;
 #endif
   if (otaPreparing) {
@@ -4465,6 +4555,10 @@ bool fetchLocalFlight() {
   bool hasSelection = selectAircraft(result.candidates, config, selected,
                      selectedEmergencyHex, advanceEmergency,
                      emergencyCount, emergencyIndex);
+#if FLIGHTWALL_HAS_MATRIX
+  const uint32_t selectionRevision = finderRequestRevision.load(std::memory_order_acquire);
+  const uint32_t selectionRequestedAt = finderRequestedAt.load(std::memory_order_relaxed);
+#endif
   const Aircraft *manual = manualAircraftSelection.resolve(result.candidates, now,
       hasSelection && selected.emergency, aircraftIdentity);
   if (manual) { selected = *manual; hasSelection = true; }
@@ -4509,6 +4603,11 @@ bool fetchLocalFlight() {
     }
 
     next.available = true;
+#if FLIGHTWALL_HAS_MATRIX
+    next.finderSelectionRevision = manual ? selectionRevision : 0;
+    next.finderRequestedAt = selectionRequestedAt;
+#endif
+
     next.emergency = selected.emergency;
     next.hasPosition = selected.hasPosition;
     next.onGround = selected.onGround;
@@ -5052,6 +5151,7 @@ PsramBuffer configurationJson() {
   settings["altitude_filter"] = altitudeFilterEnabled;
   settings["maximum_altitude_ft"] = maximumAltitudeFt;
 #if FLIGHTWALL_HAS_MATRIX
+  settings["aircraft_finder_enabled"] = aircraftFinderEnabled.load(std::memory_order_relaxed);
   settings["quiet_matrix_mode"] = quietMatrixDim.load(std::memory_order_relaxed) ? "dim" : "off";
   settings["radar_show_radius"] = radarShowRadius.load(std::memory_order_relaxed);
   settings["matrix_rain_enabled"] = matrixRainEnabled.load(std::memory_order_relaxed);
@@ -5153,6 +5253,9 @@ void handleConfigurationRestore() {
 #if FLIGHTWALL_HAS_MATRIX
   if (!s["radar_show_radius"].isUnbound() && !s["radar_show_radius"].is<bool>()) {
     webServer.send(400, "text/plain", "Invalid radar radius label setting"); return;
+  }
+  if (!s["aircraft_finder_enabled"].isUnbound() && !s["aircraft_finder_enabled"].is<bool>()) {
+    webServer.send(400, "text/plain", "Invalid aircraft finder setting"); return;
   }
   const bool hasQuietMatrixMode = !s["quiet_matrix_mode"].isUnbound();
   const JsonString quietMode = s["quiet_matrix_mode"].as<JsonString>();
@@ -5284,6 +5387,7 @@ void handleConfigurationRestore() {
                                     : (oldBoard & AirportBoard::Enabled) != 0;
     preferences.putUInt("airportBoard", code | (enabled ? AirportBoard::Enabled : 0));
   }
+  putBool("aircraftFinder", "aircraft_finder_enabled");
   if (hasQuietMatrixMode &&
       restoredQuietDim != quietMatrixDim.load(std::memory_order_relaxed))
     preferences.putBool("quietDim", restoredQuietDim);
@@ -5984,6 +6088,9 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += "<p class='muted fieldWide'>" + String(uiText(
       "Ersetzt ohne angezeigtes Flugzeug Wetter und Radar durch grünen Zeichenregen. Nachtruhe und Display-Aus haben Vorrang.",
       "Replaces idle weather and radar with green digital rain. Quiet hours and display off take priority.")) + "</p>";
+  html += "<label class='check fieldWide'><input type='checkbox' name='aircraftFinder' value='1'" +
+      String(checked(aircraftFinderEnabled.load(std::memory_order_relaxed))) + "> " +
+      uiText("Flugzeug-Finder nach Radarklick", "Aircraft finder after radar click") + "</label>";
   const uint32_t board = airportBoardSetting.load(std::memory_order_relaxed);
   html += "<label class='check fieldWide'><input type='checkbox' name='airportBoard' value='1'" +
       String(checked(board & AirportBoard::Enabled)) + "> " +
@@ -6983,6 +7090,7 @@ bool validFlightWallHost(const String &host) {
 
 bool applyWebSettings() {
 #if FLIGHTWALL_HAS_MATRIX
+  const bool requestedFinder = webServer.hasArg("aircraftFinder");
   const bool oldQuietDim = quietMatrixDim.load(std::memory_order_relaxed);
   bool requestedQuietDim = oldQuietDim;
   if (webServer.hasArg("quietMatrixMode")) {
@@ -7105,6 +7213,15 @@ bool applyWebSettings() {
       return siteProfilesError(503);
     }
 #if FLIGHTWALL_HAS_MATRIX
+    if (requestedFinder != aircraftFinderEnabled.load(std::memory_order_relaxed)) {
+      if (!preferences.putBool("aircraftFinder", requestedFinder)) {
+        xSemaphoreGive(preferencesMutex);
+        settingsWriteInProgress = false;
+        webServer.send(503, "text/plain", "Aircraft finder setting could not be stored");
+        return false;
+      }
+      aircraftFinderEnabled.store(requestedFinder, std::memory_order_relaxed);
+    }
     if (requestedQuietDim != oldQuietDim) {
       if (!preferences.putBool("quietDim", requestedQuietDim)) {
         xSemaphoreGive(preferencesMutex);
@@ -7838,7 +7955,11 @@ void handleRadarSelection() {
   }
   const String id = webServer.arg("id");
   if (!id.length()) {
-    manualAircraftSelection.clear(); noteWebMutation();
+    manualAircraftSelection.clear();
+#if FLIGHTWALL_HAS_MATRIX
+    finderRequestRevision.fetch_add(1, std::memory_order_release);
+#endif
+    noteWebMutation();
     webServer.send(200, "application/json", "{\"ok\":true}"); return;
   }
   bool valid = id.length() == 16;
@@ -7854,7 +7975,12 @@ void handleRadarSelection() {
     xSemaphoreGive(flightMutex);
   }
   if (!found) { webServer.send(409, "application/json", "{\"ok\":false}"); return; }
-  manualAircraftSelection.select(identity, millis()); noteWebMutation();
+  manualAircraftSelection.select(identity, millis());
+#if FLIGHTWALL_HAS_MATRIX
+  finderRequestedAt.store(millis(), std::memory_order_relaxed);
+  finderRequestRevision.fetch_add(1, std::memory_order_release);
+#endif
+  noteWebMutation();
   webServer.send(200, "application/json", "{\"ok\":true}");
 }
 
@@ -8508,6 +8634,8 @@ void handleStatusApi() {
   json += ",\"quiet_hours_active\":";
   json += String(quietHoursAreActive() ? "true" : "false");
 #if FLIGHTWALL_HAS_MATRIX
+  json += ",\"aircraft_finder_enabled\":";
+  json += aircraftFinderEnabled.load(std::memory_order_relaxed) ? "true" : "false";
   json += ",\"quiet_matrix_mode\":\"";
   json += quietMatrixDim.load(std::memory_order_relaxed) ? "dim" : "off";
   json += "\",\"quiet_matrix_dimming\":";
@@ -9934,6 +10062,7 @@ void setup() {
   mqttWeatherElevationM=preferences.getFloat("mqttElevM",40.0f);
   if(!isfinite(mqttWeatherElevationM)||mqttWeatherElevationM< -500||mqttWeatherElevationM>9000)mqttWeatherElevationM=40;
 #if FLIGHTWALL_HAS_MATRIX
+  aircraftFinderEnabled.store(preferences.getBool("aircraftFinder", false), std::memory_order_relaxed);
   quietMatrixDim.store(preferences.getBool("quietDim", false), std::memory_order_relaxed);
 #endif
   quietHoursEnabled = preferences.getBool("quietOn", false);
@@ -10105,6 +10234,7 @@ void serviceMatrixDiagnostics(uint32_t now) {
 
 uint32_t displayDrawIntervalMs() {
 #if FLIGHTWALL_HAS_MATRIX
+  if (aircraftFinderOverlay.active()) return 50;
   if (christmasPreviewRequest.load() || christmasPreviewFigure != ChristmasIdle::Figure::None) return 50;
 #endif
   if (wifiSetupAccessPointActive || bootScreenVisible) return 50;

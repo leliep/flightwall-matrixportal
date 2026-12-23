@@ -24,6 +24,7 @@ stub=r'''
 #include "AircraftTypeNames.hpp"
 #include "RadarSweep.hpp"
 #include "AirportBoard.hpp"
+#include "AircraftFinder.hpp"
 #include <atomic>
 #include <cassert>
 #include <iostream>
@@ -49,6 +50,7 @@ bool bootScreenVisible=false;
 bool wifiSetupAccessPointActive=false,otaPreparing=false,otaInProgress=false;
 bool routeCacheWritePreparing=false,routeCacheWriteInProgress=false;
 bool settingsWritePreparing=false,settingsWriteInProgress=false,displayTestActive=false;
+AircraftFinder::Overlay aircraftFinderOverlay;
 std::atomic<uint32_t>airportBoardSetting{AirportBoard::DefaultCode};
 std::atomic<bool>matrixRainEnabled{false},christmasIdleEnabled{false};
 std::atomic<uint8_t> christmasPreviewRequest{0};

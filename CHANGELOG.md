@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.6.1-dual-target.135 – 2026-12-23
+
+- Optionaler Flugzeug-Finder für beide Matrixgrößen. Zeigt nach einem Radarklick acht Sekunden Richtung, Höhenwinkel und CPA-Countdown. Standardmäßig aus und in Betriebsprofilen enthalten.
+- Flughafen- und Airline-Lookups um TRD, GRK, ZAZ, VCP, EAF, XGO und AWS ergänzt.
+
 ## 3.6.1-dual-target.134 – 2026-12-21
 
 - Weihnachtsengel mit Heiligenschein und Flügelschlag auf beiden Matrixgrößen und in der Figurenvorschau. Auf 128×64 schwebt er über der Baumspitze, winkt und lässt Funken fallen.
