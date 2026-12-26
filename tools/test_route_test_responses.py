@@ -7,7 +7,7 @@ route=(root/'src/RouteClient.cpp').read_text();main=(root/'src/main.cpp').read_t
 def function(source,signature):
  start=source.index(signature);return source[start:source.index('\n}\n',start)+3]
 helpers=''.join(function(route,f) for f in ['void captureRouteTestJson(', 'void captureRouteTestHttpError(', 'bool isManagedPrimaryUrl(', 'void rejectRoute(', 'RouteResult decodePrimaryRoute('])
-fetch=''.join(function(route,s) for s in ['void RouteClient::configure(', 'void RouteClient::clearPrimaryQueue(', 'void RouteClient::cancelTest(', 'void RouteClient::refreshPending(', 'bool RouteClient::primaryResultReady(', 'void RouteClient::processPending(', 'RouteResult RouteClient::fetchPrimary(', 'RouteResult RouteClient::requestPrimary(', 'RouteResult RouteClient::fetchAdsbDb(', 'RouteResult RouteClient::fetch(', 'RouteResult RouteClient::test(', 'RouteResult RouteClient::lookup('])
+fetch=''.join(function(route,s) for s in ['void RouteClient::configure(', 'void RouteClient::clearPrimaryQueue(', 'void RouteClient::cancelTest(', 'void RouteClient::refreshPending(', 'bool RouteClient::primaryResultReady(', 'void RouteClient::processPending(', 'bool RouteClient::prefetch(', 'bool RouteClient::finishPrefetch(', 'RouteResult RouteClient::fetchPrimary(', 'RouteResult RouteClient::requestPrimary(', 'RouteResult RouteClient::fetchAdsbDb(', 'RouteResult RouteClient::fetch(', 'RouteResult RouteClient::test(', 'RouteResult RouteClient::lookup('])
 renderer=function(main,'void appendRouteTestHtmlText(')+function(main,'void appendRouteTestResponseHtml(')
 code=r'''
 #include "RouteClient.hpp"
@@ -232,6 +232,59 @@ int main(){
   clockMs+=60000;assert(!expiry.primaryResultReady("BAW1"));
   assert(expiry.lookup("BAW1",context,121).status=="pending");
   expiry.configure(false,"http://adsb.im/api/0/routeset",false);
+ }
+ {
+  RouteClient ahead;ahead.configure(true,"https://adsb.im/api/0/routeset",false);clockMs=1000;
+  fixtures(response,200);replies[0].json=R"([{"callsign":"DLH072","airport_codes":"LGW-LYS"}])";
+  const int requests=posts;
+  assert(ahead.prefetch("DLH072",context,1));assert(posts==requests);
+  assert(!ahead.prefetch("DLH072",context,2));
+  clockMs+=30000;ahead.processPending();assert(ahead.primaryResultReady("DLH072"));
+  const int rememberedBefore=remembered;
+  assert(ahead.finishPrefetch(31));assert(!ahead.primaryResultReady("DLH072"));
+  assert(remembered==rememberedBefore+1);
+  assert(!ahead.finishPrefetch(31));assert(!ahead.prefetch("DLH072",context,31));
+  ahead.configure(false,"http://adsb.im/api/0/routeset",false);
+  assert(!ahead.prefetch("BAW1",context,32));
+ }
+ {
+  RouteClient bounded;bounded.configure(true,"http://adsb.im/api/0/routeset",false);clockMs=100;
+  for(int i=0;i<4;++i)assert(bounded.prefetch(String("PRE")+String(i),context,1));
+  assert(!bounded.prefetch("PRE4",context,1));
+  assert(bounded.lookup("SELECTED",context,1).status=="pending");
+  assert(bounded.lookup("SECOND",context,1).status=="pending");
+  assert(bounded.test("MANUAL",context).status=="pending");
+  assert(!bounded.prefetch("EXTRA",context,1));
+  bounded.configure(false,"http://adsb.im/api/0/routeset",false);
+ }
+ {
+  RouteClient failed;failed.configure(true,"http://adsb.im/api/0/routeset",false);clockMs=UINT32_MAX-20000U;
+  assert(failed.prefetch("MISS1",context,1));fixtures(response,403);
+  clockMs+=30000;failed.processPending();assert(failed.finishPrefetch(31));
+  assert(!failed.prefetch("MISS1",context,31));clockMs+=59999;assert(!failed.prefetch("MISS1",context,91));
+  clockMs+=1;assert(failed.prefetch("MISS1",context,92));
+  failed.configure(false,"http://adsb.im/api/0/routeset",false);
+ }
+ {
+  RouteClient custom;custom.configure(true,"http://custom.example/routes",false);clockMs=100;
+  fixtures(response,403);const int beforePosts=posts;
+  assert(custom.prefetch("CST1",context,1));assert(posts==beforePosts+1);
+  assert(custom.lastError().isEmpty());assert(!custom.prefetch("CST2",context,1));
+  clockMs+=30000;assert(custom.prefetch("CST2",context,31));
+  assert(posts==beforePosts+2);
+  custom.configure(false,"http://custom.example/routes",false);
+ }
+ {
+  RouteClient oom;oom.configure(true,"http://adsb.im/api/0/routeset",false);
+  failAllocation=true;assert(!oom.prefetch("OOM1",context,1));failAllocation=false;
+ }
+ {
+  RouteClient expired;expired.configure(true,"http://adsb.im/api/0/routeset",false);clockMs=100;
+  assert(expired.prefetch("EXP1",context,1));fixtures(response,403);
+  clockMs+=30000;expired.processPending();clockMs+=60000;
+  const int before=remembered;assert(!expired.finishPrefetch(91));assert(remembered==before);
+  assert(expired.prefetch("EXP1",context,91));
+  expired.configure(false,"http://adsb.im/api/0/routeset",false);
  }
  {
   RouteTestResponse raw;raw.attempted=true;

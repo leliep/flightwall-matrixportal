@@ -113,8 +113,19 @@ AdsbResult AdsbClient::fetch(const ProcessingConfig& config) {
       if (identity) result.observedAircraftIdentities.push_back(identity);
     }
     Aircraft aircraft;
-    if (aircraftFromJson(raw, config, aircraft))
-      result.candidates.push_back(std::move(aircraft));
+    ProcessingConfig acquisition=config;
+    const float normalRadius=config.candidateRadiusKm>0 ? config.candidateRadiusKm : config.radiusKm*2;
+    if (config.routePrefetch) {
+      const float speed=raw["gs"] | 0.0f;
+      if (std::isfinite(speed) && speed>0)
+        acquisition.candidateRadiusKm=std::max(normalRadius,
+            config.radiusKm*2+speed*1.852f*RoutePrefetch::HorizonSeconds/3600);
+    }
+    if (aircraftFromJson(raw, acquisition, aircraft)) {
+      if (config.routePrefetch && fresh) result.routeTargets.consider(aircraft,config);
+      if (aircraft.emergency || aircraft.distanceKm<=normalRadius)
+        result.candidates.push_back(std::move(aircraft));
+    }
   }
   result.ok = true;
   { NetworkIoScope io; http.end(); }

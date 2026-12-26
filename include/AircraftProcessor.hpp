@@ -12,6 +12,7 @@ struct ProcessingConfig {
   // Optional acquisition radius for views that need more surrounding
   // traffic than the selection logic. Zero retains the historic 2x radius.
   float candidateRadiusKm = 0.0F;
+  bool routePrefetch = false;
   bool hideSportAircraft = false;
   int maximumAltitudeFt = 0;
 };

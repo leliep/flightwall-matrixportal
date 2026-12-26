@@ -658,6 +658,7 @@ bool RouteClient::removeCacheEntry(const String& rawCallsign) {
   const String callsign = upperTrimmed(rawCallsign);
   if (callsign.isEmpty()) return false;
   bool removed = false;
+  for (PrefetchAttempt &attempt:prefetchAttempts_) if(attempt.callsign==callsign)attempt={};
   for (MemoryCacheEntry& entry : memoryCache_) {
     if (entry.callsign != callsign) continue;
     entry = {};
@@ -767,6 +768,8 @@ void RouteClient::writeCache(const String& callsign, const RouteResult& route,
 
 void RouteClient::clearPrimaryQueue() {
   for (PrimaryEntry &entry : primaryQueue_) entry = {};
+  for (PrefetchAttempt &attempt : prefetchAttempts_) attempt = {};
+  nextPrefetchAttempt_=0;
   primaryWindowActive_ = false;
   manualPrimaryWaiting_ = false;
   // Retain the last POST time across configuration/cache/test actions.
@@ -790,6 +793,55 @@ bool RouteClient::primaryResultReady(const String &callsign) const {
   for (const PrimaryEntry &entry : primaryQueue_)
     if (entry.callsign == callsign && entry.ready && !entry.manual &&
         uint32_t(millis() - entry.completedMs) < 60000U) return true;
+  return false;
+}
+
+bool RouteClient::prefetch(const String &callsign,const RouteContext &context,uint32_t now) {
+  if (!enabled_ || callsign.isEmpty() || callsign.startsWith("TEST") ||
+      captureTestResponses_ || manualPrimaryWaiting_) return false;
+  const uint32_t clock=millis();
+  if (!managedPrimary_ && prefetchStarted_ && uint32_t(clock-lastPrefetchStarted_)<30000U) return false;
+  size_t pending=0,speculative=0;
+  for (PrimaryEntry &entry:primaryQueue_) {
+    if (entry.callsign==callsign) {
+      if (!entry.ready) entry.context=context;
+      return false; // Ready speculative results are consumed by finishPrefetch.
+    }
+    if (!entry.callsign.isEmpty() && !entry.ready) { ++pending;if(entry.prefetch)++speculative; }
+  }
+  if (pending>=primarySlots_-2 || speculative>=4) return false;
+  PrefetchAttempt *attempt=nullptr;
+  for (PrefetchAttempt &item:prefetchAttempts_) if(item.callsign==callsign){attempt=&item;break;}
+  if (attempt && uint32_t(clock-attempt->startedMs)<60000U) return false;
+  if (!attempt) {
+    attempt=&prefetchAttempts_[nextPrefetchAttempt_];
+    *attempt={};attempt->callsign=callsign;
+    if(attempt->callsign.isEmpty())return false;
+    nextPrefetchAttempt_=(nextPrefetchAttempt_+1)%8;
+  }
+  attempt->startedMs=clock;lastPrefetchStarted_=clock;prefetchStarted_=true;
+  const String previousError=lastError_;
+  lookup(callsign,context,now);
+  if (networkOperationCancelled()) return false;
+  lastError_=previousError;
+  for (PrimaryEntry &entry:primaryQueue_) if(entry.callsign==callsign&&!entry.manual)entry.prefetch=true;
+  return true;
+}
+
+bool RouteClient::finishPrefetch(uint32_t now) {
+  if (!enabled_ || captureTestResponses_ || manualPrimaryWaiting_) return false;
+  for (PrimaryEntry &entry:primaryQueue_) {
+    if (!entry.ready || !entry.prefetch || entry.manual || entry.callsign.isEmpty()) continue;
+    if (uint32_t(millis()-entry.completedMs)>=60000U) { entry={};continue; }
+    const String callsign=String(entry.callsign);
+    const RouteContext context=entry.context;
+    const String previousError=lastError_;
+    lookup(callsign,context,now); // Validates, resolves fallback and uses the existing bounded cache.
+    if (networkOperationCancelled()) return false;
+    lastError_=previousError;
+    for(PrefetchAttempt &attempt:prefetchAttempts_)if(attempt.callsign==callsign)attempt.startedMs=millis();
+    return true;
+  }
   return false;
 }
 

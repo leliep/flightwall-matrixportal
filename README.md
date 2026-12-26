@@ -5,7 +5,7 @@ Der ESP32-S3 übernimmt Auswahl, CPA-Berechnung, Routenauflösung, Radar,
 Wetterdaten und Webbedienung selbstständig. Ein zusätzlicher FlightWall-Server
 ist nicht erforderlich.
 
-**Firmware: `3.6.1-dual-target.138` · Dokumentation: 26. Dezember 2026**
+**Firmware: `3.6.1-dual-target.139` · Dokumentation: 26. Dezember 2026**
 
 Drei Builds werden gemeinsam gepflegt:
 
@@ -674,6 +674,30 @@ BME280 und BH1750 werden automatisch erkannt; ihre I²C-Adressen werden nicht
 Die Nachtruhe dimmt beim Headless-Controller die Status-LED; eine lokale
 LED-Matrix ist dort nicht vorhanden. Transpondernotfälle werden unabhängig von
 der normalen Seitenauswahl angezeigt. Die 125-Pixel-Option ändert die Webanzeige nicht.
+
+### Vorausschauendes Routenladen
+
+Bei aktivierter Routenauflösung lädt FlightWall auf allen Varianten bereits Routen
+für bis zu vier Flugzeuge, die bei unverändertem Kurs und Tempo innerhalb von
+drei Minuten in den Anzeigebereich eintreten würden. Entscheidend ist der erste
+Eintritt in den Radius, nicht die spätere CPA-Zeit. Sondertypen behalten ihren
+doppelten Radius; Sportflugzeug- und Höhenfilter gelten ebenfalls. Bodenverkehr,
+abfliegende Flugzeuge und veraltete Positionen werden nicht vorgeladen.
+
+Die nächsten Eintritte haben Vorrang. Pro Datenzyklus wird höchstens ein
+Vorladearbeitsschritt ausgeführt, nach der normalen Auswahl und deren Route.
+adsb.im nutzt weiterhin Sammelabfragen mit mindestens 30 Sekunden Abstand;
+abweichende Routendienste erhalten höchstens einen Vorladeversuch je 30 Sekunden.
+Einzelne fehlgeschlagene Vorladungen werden frühestens nach einer Minute erneut
+versucht. Bekannte Routen verwenden den bestehenden Cache und werden beim späteren
+Gebrauch erneut auf Plausibilität geprüft. Die Radardarstellung und Journale
+behalten ihren bisherigen Erfassungsbereich.
+
+Die Vorhersage nutzt nur Flugzeuge, die die gewählte ADS-B-Quelle tatsächlich
+liefert. Kursänderungen und Diensteausfälle können die Route weiterhin verzögern.
+Unter `/api/status` stehen Vorlauf, aktuelle Kandidatenzahl und bisherige
+Vorladearbeitsschritte (`route_prefetch_*`). Es gibt keine zusätzliche Einstellung;
+bei ausgeschalteter Routenauflösung ist auch das Vorladen ausgeschaltet.
 
 ### Vereinfachtes Matrix-Seitenprofil
 

@@ -108,6 +108,9 @@ class RouteClient {
   RouteResult test(const String& callsign, const RouteContext& context);
   // Called by the data task; collecting a batch never waits or blocks ADS-B.
   void processPending();
+  // One bounded speculative lookup per data cycle; selected/manual lookups have priority.
+  bool prefetch(const String& callsign,const RouteContext& context,uint32_t now);
+  bool finishPrefetch(uint32_t now);
   void refreshPending(const String& callsign, const RouteContext& context);
   bool primaryResultReady(const String& callsign) const;
   void cancelTest();
@@ -155,6 +158,7 @@ class RouteClient {
     bool ready = false;
     bool manual = false;
     bool storageFailed = false;
+    bool prefetch = false;
   };
   static constexpr size_t primarySlots_ = 8;
   PrimaryEntry primaryQueue_[primarySlots_];
@@ -164,6 +168,11 @@ class RouteClient {
   bool primaryPosted_ = false;
   bool manualPrimaryWaiting_ = false;
   bool managedPrimary_ = false;
+  struct PrefetchAttempt { PsramText callsign; uint32_t startedMs=0; };
+  PrefetchAttempt prefetchAttempts_[8];
+  uint8_t nextPrefetchAttempt_=0;
+  uint32_t lastPrefetchStarted_=0;
+  bool prefetchStarted_=false;
   RouteResult fetchAdsbDb(const String& callsign,
                           const RouteContext& context);
   RouteResult fetch(const String& callsign, const RouteContext& context);

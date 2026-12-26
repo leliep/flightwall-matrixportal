@@ -10,11 +10,12 @@ fake=r'''
 #include <streambuf>
 #include <string>
 extern int blockAt,endCalls;
+extern std::string aircraftBody;
 void awaitWeb(int);
 class WiFiClient {};
 class WiFiClientSecure {public:void setInsecure(){}};
 struct Buffer:std::streambuf {
- std::string body=R"({"now":123,"aircraft":[{"hex":"abc123","flight":"DLH072","seen":0}]})";
+ std::string body=aircraftBody;
  size_t pos=0;char c=0;bool first=true;
  int_type underflow()override{
   if(pos>=body.size())return traits_type::eof();
@@ -48,6 +49,7 @@ code=r'''
 #include <mutex>
 #include <chrono>
 #include <iostream>
+std::string aircraftBody=R"({"now":123,"aircraft":[{"hex":"abc123","flight":"DLH072","seen":0}]})";
 int blockAt=0,endCalls=0,conversions=0;
 std::timed_mutex state;
 std::atomic<bool> entered(false),finish(false);
@@ -57,7 +59,17 @@ void awaitWeb(int phase){if(blockAt!=phase)return;entered=true;while(!finish)std
 void *heap_caps_realloc(void *p,size_t n,uint32_t caps){assert(caps==(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));return std::realloc(p,n);}
 void *heap_caps_malloc(size_t n,uint32_t caps){return heap_caps_realloc(nullptr,n,caps);}
 void heap_caps_free(void *p){std::free(p);}
-bool aircraftFromJson(JsonObjectConst,const ProcessingConfig&,Aircraft&){++conversions;return true;}
+// Controlled converter fixture: lat encodes radial distance for acquisition tests.
+bool aircraftFromJson(JsonObjectConst raw,const ProcessingConfig&c,Aircraft&a){
+ ++conversions;if(raw["lat"].isNull())return true;
+ const float d=raw["lat"];
+ const float radius=c.candidateRadiusKm>0?c.candidateRadiusKm:c.radiusKm*2;
+ if(d>radius || (raw["seen_pos"]|0.0f)>c.maxPositionAgeSeconds)return false;
+ a.flight=raw["flight"]|"";a.hasPosition=true;a.latitude=51+d/110.574;a.longitude=6;a.distanceKm=d;
+ a.hasSpeed=true;a.speedKn=raw["gs"]|0.0f;a.hasTrack=true;a.track=180;
+ a.hasCpa=true;a.cpaKm=0;a.hasCpaMinutes=true;a.cpaMinutes=(raw["track"].as<float>()==180?1:-1)*d/(a.speedKn*1.852f)*60;
+ return true;
+}
 uint64_t aircraftIdentityFromJson(JsonObjectConst){return 1;}
 int main(){
  for(int phase:{1,2})for(bool abort:{false,true}){
@@ -73,6 +85,17 @@ int main(){
   assert(conversions==(abort?0:1));assert(endCalls==1);
   assert(temporaryPsramStats().allocatedBytes==0);configureNetworkIo({});
  }
+ aircraftBody=R"({"now":123,"aircraft":[
+  {"flight":"NEAR","lat":5,"gs":323.974,"track":180,"seen":0},
+  {"flight":"INBOUND","lat":35,"gs":323.974,"track":180,"seen":0},
+  {"flight":"FAR","lat":49,"gs":323.974,"track":180,"seen":0},
+  {"flight":"AWAY","lat":35,"gs":323.974,"track":0,"seen":0},
+  {"flight":"STALE","lat":35,"gs":323.974,"track":180,"seen":100}]})";
+ blockAt=0;cancelled=false;AdsbClient forecast("http://example.invalid/aircraft.json");ProcessingConfig config;config.radiusKm=10;
+ auto normal=forecast.fetch(config);assert(normal.candidates.size()==1&&normal.routeTargets.count==0);
+ config.routePrefetch=true;auto ahead=forecast.fetch(config);
+ assert(ahead.candidates.size()==1&&ahead.candidates[0].flight==String("NEAR"));
+ assert(ahead.routeTargets.count==1&&!std::strcmp(ahead.routeTargets.entries[0].callsign,"INBOUND"));
  std::cout<<"Real ADS-B fetch: web access during HTTP and JSON stream stalls, cancellation before conversion/publication, cleanup and successful completion passed\n";
 }
 '''

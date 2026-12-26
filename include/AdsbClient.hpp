@@ -5,6 +5,7 @@
 
 #include "Aircraft.hpp"
 #include "AircraftProcessor.hpp"
+#include "RoutePrefetch.hpp"
 
 struct AdsbResult {
   bool ok = false;
@@ -14,6 +15,7 @@ struct AdsbResult {
   size_t receivedAircraft = 0;
   std::vector<uint64_t> observedAircraftIdentities;
   std::vector<Aircraft> candidates;
+  RoutePrefetch::Targets routeTargets;
   String error;
 };
 

@@ -108,8 +108,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.138";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-26 route waiting display";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.139";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-26 predictive route prefetch";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -332,6 +332,8 @@ String cpaCountdownText(const FlightData &value, bool compact = false) {
 }
 uint32_t lastWiFiAttempt = 0;
 uint32_t lastPoll = 0;
+uint8_t routePrefetchCandidates=0;
+uint32_t routePrefetchOperations=0;
 uint32_t lastSuccessfulPoll = 0;
 uint32_t networkLastSuccessfulPoll = 0;
 uint32_t lastAdsbAttempt = 0;
@@ -4665,6 +4667,15 @@ RouteContext routeContextForAircraft(const Aircraft &selected) {
 }
 
 
+RouteContext routeContextForPrefetch(const RoutePrefetch::Target &target) {
+  RouteContext context;
+  context.hasPosition=true;context.latitude=target.latitude;context.longitude=target.longitude;
+  context.hasAltitude=target.hasAltitude;context.altitudeFt=target.altitudeFt;
+  context.hasTrack=target.hasTrack;context.trackDegrees=target.track;
+  context.hasVerticalRate=target.hasVerticalRate;context.verticalRateFpm=target.verticalRateFpm;
+  return context;
+}
+
 bool fetchLocalFlight() {
   operationRevision = applicationRevision;
   lastAdsbAttempt = millis();
@@ -4687,6 +4698,7 @@ bool fetchLocalFlight() {
   config.maximumAltitudeFt = altitudeFilterEnabled ? maximumAltitudeFt : 0;
   const bool manualRouteActive = manualNetworkJob.running &&
       manualNetworkJob.kind == ManualJobKind::Route;
+  config.routePrefetch=routesEnabled&&!manualRouteActive;
   if (!manualRouteActive)
     routeClient.configure(routesEnabled, routeUrl, adsbDbFallbackEnabled);
 
@@ -4761,6 +4773,10 @@ bool fetchLocalFlight() {
   }
   for (const Aircraft &aircraft : result.candidates)
     routeClient.refreshPending(aircraft.flight, routeContextForAircraft(aircraft));
+  for(size_t i=0;i<result.routeTargets.count;++i) {
+    const auto &target=result.routeTargets.entries[i];
+    routeClient.refreshPending(target.callsign,routeContextForPrefetch(target));
+  }
   {
     NetworkPhaseScope phase(NetworkPhase::Route);
     routeClient.processPending();
@@ -4910,6 +4926,23 @@ bool fetchLocalFlight() {
     emergencySelectionStarted = 0;
     routedFlight = "";
     currentRoute = {};
+  }
+
+  routePrefetchCandidates=static_cast<uint8_t>(result.routeTargets.count);
+  if (config.routePrefetch) {
+    NetworkPhaseScope phase(NetworkPhase::Route);
+    bool worked=routeClient.finishPrefetch(result.feedTimestamp);
+    if (networkOperationCancelled()) return false;
+    for(size_t i=0;!worked && i<result.routeTargets.count;++i) {
+      const auto &target=result.routeTargets.entries[i];
+      if (hasSelection && selected.flight==target.callsign) continue;
+      Aircraft observed;
+      observed.flight=target.callsign;observed.hex=target.hex;
+      if (routeObservationRequiresRefresh(observed,millis())) routeClient.removeCacheEntry(observed.flight);
+      worked=routeClient.prefetch(target.callsign,routeContextForPrefetch(target),result.feedTimestamp);
+      if (networkOperationCancelled()) return false;
+    }
+    if(worked)++routePrefetchOperations;
   }
 
   static double trailLatitude = NAN, trailLongitude = NAN;
@@ -8724,6 +8757,13 @@ void handleStatusApi() {
   json += String(siteLongitude, 6);
   json += ",\"view_heading\":";
   json += String(viewHeading, 0);
+  json += ",\"route_prefetch_enabled\":";
+  json += routesEnabled ? "true" : "false";
+  json += ",\"route_prefetch_horizon_seconds\":180";
+  json += ",\"route_prefetch_candidates\":";
+  json += String(routePrefetchCandidates);
+  json += ",\"route_prefetch_operations\":";
+  json += String(routePrefetchOperations);
   json += ",\"display_radius_km\":";
   json += String(displayRadiusKm, 1);
 #if FLIGHTWALL_HAS_MATRIX

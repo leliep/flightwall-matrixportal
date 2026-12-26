@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.6.1-dual-target.139 – 2026-12-26
+
+- Vorausschauendes Routenladen für erwartete Eintritte innerhalb von drei Minuten auf allen Varianten. Bis zu vier nach Eintrittszeit sortierte Kandidaten unter Beachtung von Standort, Radius und Filtern.
+- Separat begrenzte Vorladeziele verändern weder Radar noch Journale. Vorladen verwendet die bestehenden Sammelabfragen und Caches; ausgewählte Flüge und manuelle Tests haben Vorrang.
+- Begrenzte Arbeitsmenge und Wiederholungsabstände; Diagnosewerte in `/api/status`. Konfigurationen, Betriebsprofile und Lookup-Ergänzungen unverändert.
+
 ## 3.6.1-dual-target.138 – 2026-12-26
 
 - Vereinfachtes Seitenprofil: fehlende Routen durch Entfernung/Höhe, Steig-/Sinkindikator, Blickrichtungspfeil und CPA auf 128×64 bzw. Entfernung/CPA auf 128×32 ersetzen. Kein „Route unbekannt“ während fehlender Routeninformationen.
