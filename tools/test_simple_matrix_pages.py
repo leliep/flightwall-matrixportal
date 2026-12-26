@@ -35,7 +35,8 @@ void drawAirportRegion(const String&t,int16_t rx,int16_t ry,int16_t w,int16_t tx
  for(int x=0;x<w;++x)for(int y=0;y<8;++y){int src=x+rx-tx;if(src>=0&&src<768&&airportTextCanvas.getPixel(src,y))matrix.drawPixel(rx+x,ry+y,c);}
 }
 '''
-render=s[s.index('String simplePageAircraft;'):s.index('\n#endif\n\nvoid drawDisplay()',s.index('String simplePageAircraft;'))]
+end=s.index('\n}\n',s.index('void drawSimpleMatrixPages() {'))+3
+render=s[s.index('String simplePageAircraft;'):end]
 code=fixture+extra+function('String finderDirection(float angle)')+function('void drawFinderArrow(float angle, int x, int y, int radius)')
 code+=function('void drawLargeText(const String &text, uint8_t y, uint8_t size, uint16_t color, uint16_t pixelMs = 80, int16_t regionWidth = 0, int16_t regionX = 2)')+render+r'''
 int main(){

@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.6.1-dual-target.140 – 2026-12-26
+
+- Optionale Windwarnung für beide Matrixgrößen und das Webdisplay, standardmäßig aus. Einstellbarer Böen-Grenzwert (1–300 km/h, Anfangswert 60 km/h), zehn Minuten Haltezeit ab der letzten neuen Meldung am oder über dem Grenzwert.
+- Warnseite vier Sekunden alle zwanzig Sekunden, zusätzlich dauerhaftes Webbanner mit Höchstböe, Grenzwert und Restzeit. Seitenzeiten pausieren; Nachtruhe, Display-aus und Transpondernotfälle behalten Vorrang.
+- Retained- und DUP-Meldungen sowie wiederholtes Zeichnen verlängern die Warnung nicht. MQTT kann nur für die Warnung verwendet werden.
+- Warnkonfiguration atomar gespeichert und in Betriebsprofilen sowie Sicherungen enthalten; ältere Daten übernehmen aus / 60 km/h.
+
 ## 3.6.1-dual-target.139 – 2026-12-26
 
 - Vorausschauendes Routenladen für erwartete Eintritte innerhalb von drei Minuten auf allen Varianten. Bis zu vier nach Eintrittszeit sortierte Kandidaten unter Beachtung von Standort, Radius und Filtern.

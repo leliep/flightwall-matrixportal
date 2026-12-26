@@ -8,6 +8,7 @@ def function(signature):
 helpers='\n'.join(function(x) for x in ['bool validMqttClimateTopic(', 'bool prepareSiteProfilesRestore(', 'bool prepareSiteProfilesSubmission(', 'bool applyActiveSiteProfile(', 'bool validSiteNameSetting(', 'bool siteProfilesError(', 'void handleConfigurationRestore()', 'PsramBuffer escapedProfileAttribute(', 'void fillSitePageValues('])
 code=r'''
 #include "SiteProfiles.hpp"
+#include "WindWarning.hpp"
 #include "AirportBoard.hpp"
 #include "SettingsProfiles.hpp"
 #include "SettingsProfileStorage.hpp"
@@ -41,6 +42,7 @@ const char *uiText(const char*de,const char*){return de;}
 bool settingsWritePreparing=false,settingsWriteInProgress=false;
 std::atomic<uint32_t> weatherTrendEpoch{0};
 std::atomic<bool> aircraftFinderEnabled{false};
+std::atomic<bool>windWarningEnabled{false};std::atomic<uint16_t>windWarningThreshold{60};WindWarning::State windWarningState;std::atomic<bool>windWarningResetRequested{false};
 std::atomic<bool> matrixSimplePages{false};
 std::atomic<bool> quietMatrixDim{false};
 std::atomic<uint32_t> airportBoardSetting{AirportBoard::DefaultCode};
@@ -53,6 +55,7 @@ struct Prefs {
  void putBool(const char*k,bool v){numbers[k]=v;++writes;}
  void putUChar(const char*k,int v){numbers[k]=v;++writes;}
  void putUShort(const char*k,int v){numbers[k]=v;++writes;}
+ uint16_t getUShort(const char*k,uint16_t d){return numbers.count(k)?numbers[k]:d;}
  void putUInt(const char*k,unsigned v){numbers[k]=v;++writes;}
  void putInt(const char*k,int v){numbers[k]=v;++writes;}
  void putFloat(const char*k,float v){numbers[k]=v;++writes;}
@@ -73,6 +76,7 @@ bool lookupOverrideCoordinates(const String&code,AirportCoordinates&out){
 bool lookupOverrideAirport(const String&code,String&name){if(code==String("TST")){name="Test Airport";return true;}return false;}
 size_t lookupAirportCount(){return 1;}String lookupAirportCodeAt(size_t){return "TST";}
 SiteProfiles &siteProfiles() { static SiteProfiles profiles; return profiles; }
+String windGustTopic="zons/weather/windGust_kph";
 String siteName="Zons",routedFlight="OLD";
 double siteLatitude=51.1,siteLongitude=6.8;float observerElevationM=42,viewHeading=290;
 ManualAircraftSelection manualAircraftSelection;

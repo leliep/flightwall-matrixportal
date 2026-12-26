@@ -10,6 +10,7 @@ namespace {
 struct Field { const char *name; const char *choices; double low, high; bool integer; };
 // choices: ! checkbox, # number, @ time, * bounded text, otherwise | enums.
 const Field fields[] = {
+ {"windWarning","!",0,0,false}, {"windWarningThreshold","#",1,300,true},
  {"uiLanguage","de|en",0,0,false}, {"statusLedBrightness","0|1|2",0,0,false},
  {"radius","#",1,100,false}, {"maximumAltitude","#",1000,100000,true},
  {"farElevation","#",10,45,false}, {"quietHours","!",0,0,false},
@@ -122,6 +123,11 @@ bool SettingsProfiles::valid(JsonVariantConst value) {
 bool SettingsProfiles::assign(JsonVariantConst value) {
  if(measureJson(value)>MaxBytes)return false;
  JsonDocument stage(&temporaryJsonAllocator());stage.set(value);
+ if(stage.is<JsonArray>()) for(JsonObject profile:stage.as<JsonArray>())if(profile["values"].is<JsonObject>()){
+   auto values=profile["values"].as<JsonObject>();
+   if(values["windWarning"].isUnbound())values["windWarning"]=false;
+   if(values["windWarningThreshold"].isUnbound())values["windWarningThreshold"]="60";
+ }
 #if FLIGHTWALL_HAS_MATRIX
  // Older backups/compact files predate this optional display control.
  // Only these known missing fields get defaults; all other validation stays strict.

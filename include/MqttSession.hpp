@@ -38,6 +38,8 @@ struct MqttReport {
   float values[MQTT_TOPIC_COUNT] = {};
   bool lastValid[MQTT_TOPIC_COUNT] = {};
   uint32_t pongs = 0;
+  uint32_t liveGustSequence=0,liveGustUpdated=0;
+  float liveGustKph=0;
 };
 
 const char *mqttStateText(int code);
@@ -90,6 +92,7 @@ class MqttSession {
   PubSubClient client_;
   Validator validator_;
   bool bufferOk_ = false;
+  uint32_t gustSequence_=0;
   void syncReport();
   void message(char *topic, uint8_t *payload, unsigned length);
 };

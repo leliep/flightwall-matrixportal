@@ -5,7 +5,7 @@ Der ESP32-S3 übernimmt Auswahl, CPA-Berechnung, Routenauflösung, Radar,
 Wetterdaten und Webbedienung selbstständig. Ein zusätzlicher FlightWall-Server
 ist nicht erforderlich.
 
-**Firmware: `3.6.1-dual-target.139` · Dokumentation: 26. Dezember 2026**
+**Firmware: `3.6.1-dual-target.140` · Dokumentation: 26. Dezember 2026**
 
 Drei Builds werden gemeinsam gepflegt:
 
@@ -624,6 +624,7 @@ Ein normaler Wechsel von Standort, Radius oder Höhenfilter benötigt keinen Neu
 
 | Option | Auswahl / Eingabe | Variante |
 |---|---|---|
+| Windwarnung | Standard aus; Böen-Grenzwert 1–300 km/h, Anfangswert 60 km/h; zehn Minuten mit Verlängerung durch neue hohe Böen | Alle |
 | MQTT-Wetter aktivieren | MQTT-Wetterdaten verwenden; lokale Wetter-Ruheanzeige nur beim Matrixcontroller | Alle |
 | Mosquitto-Server | Hostname oder IP-Adresse, bis zu 96 Zeichen; MQTT ohne TLS | Alle |
 | MQTT-Port | 1–65535 | Alle |
@@ -674,6 +675,35 @@ BME280 und BH1750 werden automatisch erkannt; ihre I²C-Adressen werden nicht
 Die Nachtruhe dimmt beim Headless-Controller die Status-LED; eine lokale
 LED-Matrix ist dort nicht vorhanden. Transpondernotfälle werden unabhängig von
 der normalen Seitenauswahl angezeigt. Die 125-Pixel-Option ändert die Webanzeige nicht.
+
+### Windwarnung
+
+Unter **Konfiguration → Wetter → Windwarnung aktivieren** kann eine Warnung
+für neue Böenmeldungen eingeschaltet werden. Standard ist **aus**, der anfängliche
+Grenzwert beträgt **60 km/h** und ist zwischen 1 und 300 km/h einstellbar. Das ist
+ein frei wählbarer Anwendungsgrenzwert. Verwendet wird das konfigurierte
+Windböen-Topic, standardmäßig `zons/weather/windGust_kph`.
+
+Eine gültige neue Böe am oder über dem Grenzwert hält die Warnung zehn Minuten
+aktiv. Jede weitere entsprechende Meldung verlängert sie um zehn Minuten ab
+dieser Meldung; niedrigere Werte beenden sie nicht vorzeitig. Die Matrix blendet
+vier Sekunden alle zwanzig Sekunden eine Warnseite ein, auch im Ruhebild. Das
+Webdisplay zeigt währenddessen ein Banner mit Höchstböe, Grenzwert und Restzeit.
+Transpondernotfälle, ausgeschaltetes Display und die eingestellte Nachtruhe
+behalten Vorrang. Normale Seiten pausieren während der Einblendung.
+
+Gespeicherte Retained-Nachrichten nach einem MQTT-Verbindungsaufbau und als DUP
+markierte Wiederholungen lösen keine Warnung aus. Reines Neuzeichnen oder das
+wiederholte Lesen derselben Meldung verlängert nichts. Ungültige, negative oder
+über 500 km/h liegende Werte werden für die Warnung verworfen. Das Topic muss
+aktuelle Böen einer Messperiode liefern; ein wiederholt veröffentlichtes
+Tagesmaximum würde die Warnung fortlaufend verlängern. Bei einem Verbindungsabbruch
+läuft eine aktive Warnung regulär aus. Es werden keine Testwerte veröffentlicht.
+
+Die Warnung kann MQTT unabhängig vom Empfang der übrigen Wetterdaten verwenden.
+Wetter-Ruheanzeige und MQTT-Wetter-Einstellung bleiben separat. Aktivierung und
+Grenzwert werden mit Konfigurationen und Betriebsprofilen gesichert. Änderungen
+an Grenzwert, Aktivierung oder Quelle warten auf eine neue gültige Live-Meldung.
 
 ### Vorausschauendes Routenladen
 

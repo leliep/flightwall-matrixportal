@@ -75,7 +75,7 @@ int main(int argc,char**argv){
   SettingsProfiles::fieldNames(d["fields"].to<JsonArray>());
   std::string out;serializeJson(d,out);std::cout<<out;return 0;
  }
- auto f=fixture();assert(SettingsProfiles::validValues(f.as<JsonVariantConst>()));
+ auto f=fixture();f["windWarning"]=false;f["windWarningThreshold"]="60";assert(SettingsProfiles::validValues(f.as<JsonVariantConst>()));
  assert(!SettingsProfiles::validValues(JsonVariantConst()));
  JsonDocument extra;extra.set(f);extra["wifiPassword"]="MUST NOT BE SAVED";assert(!SettingsProfiles::validValues(extra.as<JsonVariantConst>()));
  extra.set(f);extra.remove("radius");assert(!SettingsProfiles::validValues(extra.as<JsonVariantConst>()));
@@ -97,6 +97,11 @@ int main(int argc,char**argv){
  assert(!p.change("rename",0," ",JsonVariantConst()));assert(!p.change("overwrite",0,"",JsonVariantConst()));
  auto compact=p.encodeStorage();assert(!compact.failed()&&compact.length()<8192);SettingsProfiles loaded;
  assert(loaded.decodeStorage(compact.c_str(),compact.length()));assert(std::string(loaded.encode().c_str())==baseline.c_str());
+ JsonDocument oldWind;assert(!deserializeJson(oldWind,baseline.c_str()));
+ for(JsonObject row:oldWind.as<JsonArray>()){row["values"].remove("windWarning");row["values"].remove("windWarningThreshold");}
+ SettingsProfiles windMigrated;assert(windMigrated.assign(oldWind.as<JsonVariantConst>()));
+ assert(windMigrated.profiles()[0]["values"]["windWarning"]==false);
+ assert(windMigrated.profiles()[0]["values"]["windWarningThreshold"]=="60");
  // Older public and compact profiles lack the radius and unicorn options.
 #if FLIGHTWALL_HAS_MATRIX
  JsonDocument legacy;assert(!deserializeJson(legacy,baseline.c_str()));

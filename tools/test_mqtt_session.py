@@ -73,8 +73,8 @@ class WiFiClient:public Client {
   else if(p[0]==0xc0)rx.insert(rx.end(),{0xd0,0});
   return n;
  }
- void inject(const std::string &topic,const std::string &payload){
-  size_t n=2+topic.size()+payload.size();assert(n<128);rx.push_back(0x30);rx.push_back(n);rx.push_back(topic.size()>>8);rx.push_back(topic.size()&255);rx.insert(rx.end(),topic.begin(),topic.end());rx.insert(rx.end(),payload.begin(),payload.end());
+ void inject(const std::string &topic,const std::string &payload,uint8_t header=0x30){
+  size_t n=2+topic.size()+payload.size();assert(n<128);rx.push_back(header);rx.push_back(n);rx.push_back(topic.size()>>8);rx.push_back(topic.size()&255);rx.insert(rx.end(),topic.begin(),topic.end());rx.insert(rx.end(),payload.begin(),payload.end());
  }
  int available()override{if(scheduled && millis()>=ackAt){scheduled=false;rx.insert(rx.end(),{0x20,2,0,static_cast<uint8_t>(ackCode)});}return rx.size();}
  int read()override{if(!available())return -1;int c=rx.front();rx.pop_front();return c;}
@@ -149,6 +149,14 @@ int main(){
  dropSuback=true;assert(s.connect(id));for(unsigned i=0;i<4;++i)s.step();assert(!s.subscriptionsReady() && s.report.subscription[0]==-2);dropSuback=false;
  assert(s.connect(id));for(unsigned i=0;i<4;++i)s.step();
  for(unsigned i=0;i<4;++i){latestSocket->inject(std::to_string(i),i==0?"NW":"1.2");s.step();assert(s.report.valid[i]==1 && s.report.lastValid[i]);}
+ const auto seq=s.report.liveGustSequence;assert(seq>0);
+ latestSocket->inject("2","99",0x31);s.step();assert(s.report.liveGustSequence==seq&&s.report.values[2]==99);
+ latestSocket->inject("2","99",0x38);s.step();assert(s.report.liveGustSequence==seq);
+ latestSocket->inject("2","99");s.step();assert(s.report.liveGustSequence==seq+1);
+ s.step();assert(s.report.liveGustSequence==seq+1);
+ assert(s.connect(id));for(unsigned i=0;i<4;++i)s.step();
+ latestSocket->inject("2","99",0x31);s.step();assert(s.report.liveGustSequence==0);
+ latestSocket->inject("2","99");s.step();assert(s.report.liveGustSequence==seq+2);
  // New climate subscriptions exercise real wire ACKs and negative temperatures.
  s.settings.topics[4]="outTemp";s.settings.topics[5]="outHum";s.settings.topics[6]="pressure";s.settings.topics[7]="dewpoint";
  assert(s.connect(id));for(unsigned i=0;i<MQTT_TOPIC_COUNT;++i)s.step();assert(s.subscriptionsReady());

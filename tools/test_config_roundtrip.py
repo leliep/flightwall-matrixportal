@@ -11,6 +11,7 @@ reload=s[a:b]
 helpers='\n'.join(function(x)for x in ['bool applyActiveSiteProfile(', 'bool siteProfilesError(', 'bool prepareSiteProfilesSubmission(', 'bool validMqttClimateTopic(', 'bool validFlightWallHost(', 'bool applyWebSettings()', *(['String airportBoardCode('] if args.matrix else []), 'PsramBuffer configurationJson()'])
 code=r'''
 #include "SiteProfiles.hpp"
+#include "WindWarning.hpp"
 #include "AirportBoard.hpp"
 #include "SettingsProfiles.hpp"
 #include "SettingsProfileStorage.hpp"
@@ -35,14 +36,14 @@ struct Prefs {
  std::map<std::string,std::string> texts,blobs;std::map<std::string,double> numbers;
  size_t putBytes(const char*k,const void*p,size_t n){blobs[k].assign(static_cast<const char*>(p),n);return n;}
  size_t getBytesLength(const char*k){return blobs[k].size();}size_t getBytes(const char*k,void*p,size_t n){if(n!=blobs[k].size())return 0;memcpy(p,blobs[k].data(),n);return n;}
- void putString(const char*k,const String&v){texts[k]=v.c_str();}size_t putBool(const char*k,bool v){numbers[k]=v;return sizeof(v);}void putUChar(const char*k,int v){numbers[k]=v;}void putUShort(const char*k,int v){numbers[k]=v;}size_t putUInt(const char*k,unsigned v){numbers[k]=v;return sizeof(v);}void putInt(const char*k,int v){numbers[k]=v;}void putFloat(const char*k,float v){numbers[k]=v;}void putDouble(const char*k,double v){numbers[k]=v;}
+ void putString(const char*k,const String&v){texts[k]=v.c_str();}size_t putBool(const char*k,bool v){numbers[k]=v;return sizeof(v);}void putUChar(const char*k,int v){numbers[k]=v;}size_t putUShort(const char*k,int v){numbers[k]=v;return sizeof(uint16_t);}size_t putUInt(const char*k,unsigned v){numbers[k]=v;return sizeof(v);}void putInt(const char*k,int v){numbers[k]=v;}void putFloat(const char*k,float v){numbers[k]=v;}void putDouble(const char*k,double v){numbers[k]=v;}
  String getString(const char*k,const String&v){return texts.count(k)?texts[k].c_str():v;}
  double getDouble(const char*k,double v){return numbers.count(k)?numbers[k]:v;}float getFloat(const char*k,float v){return getDouble(k,v);}bool getBool(const char*k,bool v){return getDouble(k,v)!=0;}uint8_t getUChar(const char*k,int v){return getDouble(k,v);}uint16_t getUShort(const char*k,int v){return getDouble(k,v);}uint32_t getUInt(const char*k,unsigned v){return getDouble(k,v);}int getInt(const char*k,int v){return getDouble(k,v);}
 }preferences;
 struct Server {int status=0;std::map<std::string,String> args;bool hasArg(const String&k){return args.count(k.c_str());}String arg(const String&k){return args[k.c_str()];}void send(int n,const char*,const String&){status=n;}}webServer;
 constexpr int BRIGHTNESS_LEVEL_COUNT=7,PAGE_COUNT=8,pdTRUE=1;
 const char *uiText(const char*d,const char*){return d;}int pdMS_TO_TICKS(int n){return n;}int xSemaphoreTake(int,int){return 1;}void xSemaphoreGive(int){}void vTaskDelay(int){}uint32_t millis(){return 100;}
-int preferencesMutex=1,flightMutex=2;bool settingsWritePreparing=false,settingsWriteInProgress=false;
+int weatherMutex=3,preferencesMutex=1,flightMutex=2;bool settingsWritePreparing=false,settingsWriteInProgress=false;
 String wifiSsid="FlightWall-Demo",wifiPassword="wifi-test-pass",otaPassword="ota-test-pass",wifiSettingsError,otaSettingsError;
 bool wifiSettingsChanged=false,otaSettingsChanged=false,uiEnglish=false,displayEnabled=true,environmentIdleDisplayEnabled=false,mqttWeatherEnabled=false,quietHoursEnabled=false,automaticBrightnessEnabled=true,smoothTransitions=false;
 String mqttHost="mqtt.example",mqttUser="demo",mqttPassword="mqtt-test-pass",windDirectionTopic,windSpeedTopic,windGustTopic,rainTopic,mqttTemperatureTopic,mqttHumidityTopic,mqttPressureTopic,mqttDewPointTopic;
@@ -53,6 +54,7 @@ bool automaticAdsbFailover=false,routesEnabled=true,adsbDbFallbackEnabled=true,h
 uint32_t adsbFailoverSince=0,radarSweepStarted=0,radarSweepLastDraw=0,lastMqttAttempt=0,manualRebootAt=0,pageIntervalMs=5000;
 std::atomic<uint32_t> weatherTrendEpoch{0};
 std::atomic<bool> aircraftFinderEnabled{false};
+std::atomic<bool>windWarningEnabled{false};std::atomic<uint16_t>windWarningThreshold{60};WindWarning::State windWarningState;std::atomic<bool>windWarningResetRequested{false};
 std::atomic<bool> matrixSimplePages{false};
 std::atomic<bool> quietMatrixDim{false};
 std::atomic<uint32_t> airportBoardSetting{AirportBoard::DefaultCode};
@@ -103,6 +105,12 @@ with tempfile.TemporaryDirectory(prefix='flightwall-config-roundtrip-')as tmp:
   for n in ['display','mqttWeather','quietHours','autoLight','radarTrails','radarHideGround','routesEnabled','adsbDbFallback','hideSport','altitudeFilter','adsbFailover','matrixAutoInvert','brightnessButtonsEnabled','bootShowIp','smooth']:base[n]='1'
   for i in range(8):base['page%dOn'%i]='1';base['page%dSec'%i]=str(i+3);base['order%d'%i]=str(7-i)
   cases=[('common',base)]
+  for enabled in [True,False]:
+   v=base.copy();v.update(windWarningThreshold='75',windGustTopic='zons/weather/windGust_kph')
+   if enabled:v['windWarning']='1'
+   cases.append(('wind-on'if enabled else 'wind-off',v))
+  v=base.copy();v.update(windWarning='1',windWarningThreshold='75.0',windGustTopic='zons/weather/windGust_kph');cases.append(('wind-decimal-integer',v))
+  v=base.copy();v.update(windWarningThreshold='60',windGustTopic='zons/weather/windGust_kph');cases.append(('wind-reset',v))
   if args.matrix:
    for mode in ['simple','classic']:
     v=base.copy();v['matrixPageProfile']=mode;cases.append(('page-profile-'+mode,v))
@@ -134,6 +142,8 @@ with tempfile.TemporaryDirectory(prefix='flightwall-config-roundtrip-')as tmp:
   for (name,_),out in zip(cases,outputs):
    assert out['ok'] and not out['wifi_error'] and not out['ota_error'],(name,out)
    before=out['before_reload']['settings'];after=out['after_reload']['settings']
+   assert after['wind_warning_threshold_kph']==int(float(_.get('windWarningThreshold',before['wind_warning_threshold_kph'])))
+   if 'windWarningThreshold'in _:assert after['wind_warning_enabled']==('windWarning'in _)
    assert before==after,(name,{k:(before.get(k),after.get(k))for k in before if before.get(k)!=after.get(k)})
    if args.matrix:assert after['radar_show_radius']==('radarShowRadius' in _),(name,after)
    if args.matrix:assert after['christmas_unicorn_enabled']==('christmasUnicorn' in _)
@@ -167,6 +177,8 @@ with tempfile.TemporaryDirectory(prefix='flightwall-config-roundtrip-')as tmp:
   invalid=[]
   for field,value in [('wifiSsid',''),('wifiSsid','x'*33),('wifiPassword','short'),('otaPassword','short'),('adsbUrl1','ftp://receiver.example'),('adsbUrl2','file:///tmp/receiver'),('routeUrl','ftp://routes.example'),('mqttHost','mqtt://broker.example')]:
    v=base.copy();v[field]=value;v['radius']='47';invalid.append(v)
+  for value in ['0','301','nan','60.5','','abc','-1']:
+   v=base.copy();v.update(windWarningThreshold=value,radius='47');invalid.append(v)
   payload=[valid]+invalid
   result=subprocess.run([str(binary)],input=''.join(json.dumps({'args':v})+'\n'for v in payload),text=True,capture_output=True,check=True)
   rows=[json.loads(line)for line in result.stdout.splitlines()];baseline=rows[0]['after_reload']

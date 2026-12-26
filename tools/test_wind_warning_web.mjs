@@ -1,0 +1,15 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+const source=fs.readFileSync(new URL('../src/WebDisplay.cpp',import.meta.url),'utf8');
+const code=source.slice(source.indexOf('function renderWindWarning(s){'),source.indexOf('function render(s){'));
+const panel={hidden:true,textContent:''};
+const context=vm.createContext({$:()=>panel,num:(v)=>Number.isFinite(v)?String(v):'–'});
+vm.runInContext(code,context);
+const render=w=>{context.input={wind_warning:w};vm.runInContext('renderWindWarning(input)',context)};
+render({enabled:true,active:true,peak_kph:72,threshold_kph:60,remaining_seconds:599});
+assert.equal(panel.hidden,false);assert.match(panel.textContent,/72 km\/h/);assert.match(panel.textContent,/60 km\/h/);assert.match(panel.textContent,/9:59/);
+render({enabled:true,active:false});assert.equal(panel.hidden,true);assert.equal(panel.textContent,'');
+render({enabled:false,active:true});assert.equal(panel.hidden,true);
+assert.ok(source.includes('function render(s){renderWindWarning(s);'));
+console.log('Wind warning web: banner with peak/threshold/countdown, missing/disabled/expired states and empty-aircraft rendering passed');

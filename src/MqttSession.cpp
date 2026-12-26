@@ -95,7 +95,12 @@ void MqttSession::message(char *topic,uint8_t *payload,unsigned length) {
     if(length>48 || !length || std::memchr(payload,0,length)){++report.invalid[i];return;}
     std::memcpy(text,payload,length);text[length]=0;
     if(!validator_ || !validator_(i,text,value)){++report.invalid[i];return;}
-    ++report.valid[i];report.lastValid[i]=true;report.values[i]=value;report.updated[i]=millis();return;
+    ++report.valid[i];report.lastValid[i]=true;report.values[i]=value;report.updated[i]=millis();
+    // New deliveries only: retained replays and DUP redeliveries cannot renew warnings.
+    if(i==2 && (transport_.wire.header>>4)==3 && !(transport_.wire.header&0x09)){
+      report.liveGustSequence=++gustSequence_;report.liveGustUpdated=millis();report.liveGustKph=value;
+    }
+    return;
   }
 }
 bool MqttSession::subscriptionsReady()const {

@@ -50,6 +50,7 @@ static_assert(FLIGHTWALL_MATRIX_HEIGHT == 32 || FLIGHTWALL_MATRIX_HEIGHT == 64,
 #include <Adafruit_Protomatter.h>
 #endif
 #include "MqttSession.hpp"
+#include "WindWarning.hpp"
 #include "WeatherTrends.hpp"
 #include "WeatherFallback.hpp"
 #include "AdsbClient.hpp"
@@ -108,8 +109,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.139";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-26 predictive route prefetch";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.140";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-26 configurable wind gust warning";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -587,6 +588,11 @@ uint32_t christmasPreviewStarted = 0;
 bool christmasPreviewFromRight = false;
 #endif
 bool mqttWeatherEnabled = true;
+std::atomic<bool> windWarningEnabled{false};
+std::atomic<uint16_t> windWarningThreshold{WindWarning::DefaultThreshold};
+WindWarning::State windWarningState;
+std::atomic<bool> windWarningResetRequested{false};
+uint32_t consumedWindGustSequence=0;
 String mqttHost = DEFAULT_MQTT_HOST;
 uint16_t mqttPort = DEFAULT_MQTT_PORT;
 String mqttUser = DEFAULT_MQTT_USER;
@@ -2193,6 +2199,19 @@ String weatherCompassDirection(float degrees) {
 }
 
 
+WindWarning::Snapshot windWarningSnapshot() {
+  WindWarning::Snapshot snapshot;
+  snapshot.enabled=windWarningEnabled.load(std::memory_order_relaxed);
+  snapshot.threshold=windWarningThreshold.load(std::memory_order_relaxed);
+  if(weatherMutex && xSemaphoreTake(weatherMutex,pdMS_TO_TICKS(5))==pdTRUE){
+    if(windWarningResetRequested.exchange(false))windWarningState.reset();
+    windWarningState.configure(snapshot.enabled,snapshot.threshold);
+    snapshot=windWarningState.snapshot(millis());
+    xSemaphoreGive(weatherMutex);
+  }
+  return snapshot;
+}
+
 bool mqttWeatherAvailable() {
   if (!mqttWeatherEnabled || weatherMutex == nullptr) return false;
   bool available = false;
@@ -3502,6 +3521,46 @@ void drawSimpleMatrixPages() {
 }
 #endif
 
+#if FLIGHTWALL_HAS_MATRIX
+bool serviceWindWarning() {
+  static bool visible=false;
+  static uint32_t lastDraw=0;
+  static uint8_t savedPercent=100;
+  const uint32_t now=millis();
+  const auto w=windWarningSnapshot();
+  const bool show=!flight.emergency && WindWarning::pageVisible(w,now);
+  if(visible && uint32_t(now-lastDraw)<1000){
+    const uint32_t paused=now-lastDraw;
+    if(currentPageStarted)currentPageStarted+=paused;
+    if(simplePageCycle.active)simplePageCycle.started+=paused;
+    transitionStarted+=paused;
+  }
+  if(!show){
+    if(visible)setTransitionPercent(!flight.emergency && activeRenderedPage>=0 && transitionPhase!=TransitionPhase::Normal?savedPercent:100);
+    visible=false;return false;
+  }
+  if(!visible)savedPercent=transitionPercent;
+  visible=true;lastDraw=now;
+  setTransitionPercent(100);matrix.fillScreen(0);
+  const String gust=String(uiText("BOE ","GUST "))+String(w.peak,0)+"km/h";
+  const String limit=String(uiText("AB ","AT "))+String(w.threshold)+"km/h";
+  const String timer=String(w.remainingSeconds/60)+":"+(w.remainingSeconds%60<10?"0":"")+String(w.remainingSeconds%60);
+  const String remaining=String(uiText("NOCH ","LEFT "))+timer;
+#if FLIGHTWALL_MATRIX_HEIGHT == 64
+  simplePageText("WIND",0,orange,0,0,2);
+  simplePageText(uiText("WARNUNG","WARNING"),18,orange,0,0,2);
+  simplePageText(gust,40,yellow);
+  simplePageText(limit+" "+timer,56,white);
+#else
+  simplePageText(uiText("WINDWARNUNG","WIND WARNING"),0,orange);
+  simplePageText(gust,8,yellow);
+  simplePageText(limit,16,white);
+  simplePageText(remaining,24,white);
+#endif
+  showMatrix();return true;
+}
+#endif
+
 void drawDisplay() {
 #if FLIGHTWALL_HAS_MATRIX
   if (serviceAircraftFinder()) return;
@@ -3557,6 +3616,9 @@ void drawDisplay() {
     drawBootScreen();
     return;
   }
+#endif
+#if FLIGHTWALL_HAS_MATRIX
+  if(serviceWindWarning())return;
 #endif
   if (!aircraftIsInsideDisplayRadius()) {
     resetPageTransition();
@@ -5367,6 +5429,8 @@ PsramBuffer configurationJson() {
   settings["status_led"] = statusLedBrightnessMode;
   settings["display_enabled"] = displayEnabled;
   settings["environment_idle"] = environmentIdleDisplayEnabled;
+  settings["wind_warning_enabled"] = windWarningEnabled.load(std::memory_order_relaxed);
+  settings["wind_warning_threshold_kph"] = windWarningThreshold.load(std::memory_order_relaxed);
   settings["mqtt_enabled"] = mqttWeatherEnabled;
   settings["mqtt_host"] = mqttHost;
   settings["mqtt_port"] = mqttPort;
@@ -5563,6 +5627,13 @@ void handleConfigurationRestore() {
     webServer.send(400, "text/plain", "Invalid Matrix rotation setting"); return;
   }
 #endif
+  if(!s["wind_warning_enabled"].isUnbound() && !s["wind_warning_enabled"].is<bool>()){
+    webServer.send(400,"text/plain","Invalid wind warning setting");return;
+  }
+  if(!s["wind_warning_threshold_kph"].isUnbound() &&
+      (!s["wind_warning_threshold_kph"].is<unsigned>() || !WindWarning::validThreshold(s["wind_warning_threshold_kph"].as<unsigned>()))){
+    webServer.send(400,"text/plain","Invalid wind warning threshold (1-300 km/h)");return;
+  }
   for(const char*field:{"mqtt_temperature_topic","mqtt_humidity_topic","mqtt_pressure_topic","mqtt_dew_point_topic"})if(!s[field].isNull() &&
       (!s[field].is<const char*>() || !validMqttClimateTopic(s[field].as<String>()))){
     webServer.send(400,"text/plain","Invalid MQTT climate topic");return;
@@ -5572,6 +5643,11 @@ void handleConfigurationRestore() {
     webServer.send(400,"text/plain","Invalid MQTT station elevation");return;
   }
 
+  const bool restoredWindOn=s["wind_warning_enabled"].isUnbound()?windWarningEnabled.load(std::memory_order_relaxed):s["wind_warning_enabled"].as<bool>();
+  const String restoredGustTopic=s["wind_gust_topic"].isUnbound()?windGustTopic:s["wind_gust_topic"].as<String>();
+  if(restoredWindOn && (!restoredGustTopic.length()||!validMqttClimateTopic(restoredGustTopic))){
+    webServer.send(400,"text/plain","Wind gust topic is required and must be valid");return;
+  }
   if (!validSiteNameSetting(s["site_name"])) {
     webServer.send(400, "text/plain; charset=utf-8",
                    uiText("Standortbezeichnung ungültig (maximal 48 Zeichen).",
@@ -5669,6 +5745,11 @@ void handleConfigurationRestore() {
   if (!s["mqtt_port"].isNull()) preferences.putUShort("mqttPort", constrain(s["mqtt_port"].as<int>(), 1, 65535));
   putString("mqttUser", "mqtt_user"); putString("mqttPass", "mqtt_password");
   putString("windDirTop", "wind_direction_topic"); putString("windSpdTop", "wind_speed_topic");
+  if(!s["wind_warning_enabled"].isUnbound() || !s["wind_warning_threshold_kph"].isUnbound()){
+    const uint16_t old=preferences.getUShort("windWarnCfg",WindWarning::DefaultThreshold);
+    preferences.putUShort("windWarnCfg",WindWarning::pack(s["wind_warning_enabled"].isUnbound()?bool(old&0x8000):s["wind_warning_enabled"].as<bool>(),
+        s["wind_warning_threshold_kph"].isUnbound()?(old&0x7fff):s["wind_warning_threshold_kph"].as<unsigned>()));
+  }
   putString("windGstTop", "wind_gust_topic"); putString("rainTop", "rain_topic");
   putString("mqttTempTop", "mqtt_temperature_topic");
   putString("mqttHumTop", "mqtt_humidity_topic");
@@ -5837,6 +5918,16 @@ PsramBuffer weatherDisplayJson() {
   json += ",\"trend_storage_bytes\":" + String(weatherTrendHistory.allocatedBytes());
   json += ",\"trend_allocation_failures\":" + String(weatherTrendHistory.allocationFailures()) + "}";
   return json;
+}
+
+PsramBuffer windWarningJson() {
+  const auto w=windWarningSnapshot();
+  PsramBuffer json("{\"enabled\":");json+=w.enabled?"true":"false";
+  json+=",\"active\":";json+=w.active?"true":"false";
+  json+=",\"threshold_kph\":";json+=String(w.threshold);
+  json+=",\"peak_kph\":";json+=jsonNumberOrNull(w.peak);
+  json+=",\"gust_kph\":";json+=jsonNumberOrNull(w.gust);
+  json+=",\"remaining_seconds\":";json+=String(w.remainingSeconds);json+='}';return json;
 }
 
 String weatherTrendText(unsigned index) {
@@ -6532,7 +6623,10 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
             "<div class='buttonRow'><button type='submit' formaction='/test-emergency'>Notfallanzeige testen</button>"
             "<button type='submit' formaction='/stop-emergency-test'>Test beenden</button></div>"
             "<p class='muted'>Der Notfalltest läuft höchstens zwei Minuten und verändert keine ADS-B-Daten oder gespeicherten Einstellungen.</p></fieldset>");
-  html += F("<fieldset><legend>MQTT-Wetter</legend><div class='fieldGrid'><label class='fieldWide check'><input type='checkbox' name='mqttWeather' value='1'");
+  html += "<fieldset><legend>MQTT-Wetter</legend><div class='fieldGrid'><label class='check'><input type='checkbox' name='windWarning' value='1'";
+  html += checked(windWarningEnabled.load(std::memory_order_relaxed));
+  html += "> " + String(uiText("Windwarnung aktivieren","Enable wind warning")) + "</label><label>" + String(uiText("Böen-Grenzwert (km/h)","Gust threshold (km/h)")) + "<input type='number' name='windWarningThreshold' min='1' max='300' step='1' value='" + String(windWarningThreshold.load(std::memory_order_relaxed)) + "'></label></div><p class='muted'>" + String(uiText("Zehn Minuten ab der letzten neuen Böe am oder über dem Grenzwert. Verwendet das Windböen-Topic und die MQTT-Verbindung auch ohne Wetteranzeige. Retained-Nachrichten lösen keine Warnung aus. Das Topic muss aktuelle Böen der Messperiode liefern, kein Tagesmaximum. Nachtruhe und Transpondernotfälle behalten Vorrang.","Ten minutes from the last new gust at or above the threshold. Uses the gust topic and MQTT even without weather display. Retained messages do not trigger warnings. Supply current measurement-period gusts, not daily maxima. Quiet hours and transponder emergencies retain priority.")) + "</p>";
+  html += F("<div class='fieldGrid'><label class='fieldWide check'><input type='checkbox' name='mqttWeather' value='1'");
   html += checked(mqttWeatherEnabled);
   html += F("> Wetterseite in der Ruheanzeige aktivieren</label><label class='threeQuarter'>Mosquitto-Server<input type='text' name='mqttHost' maxlength='96' value='");
   html += htmlEscape(mqttHost);
@@ -6712,7 +6806,7 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += lastAdsbError.length() ? F("<span class='pill bad'>● ADS-B Fehler</span>") : F("<span class='pill ok'>● ADS-B OK</span>");
   if (statusFlight.emergency)
     html += F("<span class='pill bad'>● TRANSPONDER-NOTFALL</span>");
-  html += !mqttWeatherEnabled ? F("<span class='pill off'>● MQTT aus</span>") :
+  html += !(mqttWeatherEnabled||windWarningEnabled.load(std::memory_order_relaxed)) ? F("<span class='pill off'>● MQTT aus</span>") :
           (mqttConnected ? F("<span class='pill ok'>● MQTT OK</span>") : F("<span class='pill warn'>● MQTT getrennt</span>"));
 #if FLIGHTWALL_HAS_MATRIX
   html += environmentSensorAvailable && lightSensorAvailable
@@ -7119,7 +7213,7 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += environmentIdleDisplayEnabled ? "aktiv" : "aus";
 #endif
   html += F("</b><span>MQTT</span><b>");
-  html += !mqttWeatherEnabled ? "aus" : (mqttConnected ? "verbunden" : "getrennt");
+  html += !(mqttWeatherEnabled||windWarningEnabled.load(std::memory_order_relaxed)) ? "aus" : (mqttConnected ? "verbunden" : "getrennt");
   html += F("</b><span>MQTT-Server</span><b>");
   html += htmlEscape(mqttHost) + ":" + String(mqttPort);
   html += F("</b><span>MQTT Client-ID</span><b>");
@@ -7460,6 +7554,21 @@ bool applyWebSettings() {
   for(const char*field:{"mqttTemperatureTopic","mqttHumidityTopic","mqttPressureTopic","mqttDewPointTopic"})if(webServer.hasArg(field) && !validMqttClimateTopic(webServer.arg(field))){
     webServer.send(400,"text/plain; charset=utf-8","Invalid MQTT climate topic");return false;
   }
+  const bool hasWindSettings=webServer.hasArg("windWarningThreshold")||webServer.hasArg("windWarning");
+  const bool requestedWindWarning=hasWindSettings?webServer.hasArg("windWarning"):windWarningEnabled.load(std::memory_order_relaxed);
+  uint16_t requestedWindThreshold=windWarningThreshold.load(std::memory_order_relaxed);
+  if(webServer.hasArg("windWarningThreshold")){
+    const String text=webServer.arg("windWarningThreshold");char *end=nullptr;
+    const double value=strtod(text.c_str(),&end);
+    if(end==text.c_str()||*end||text[0]==' '||text[0]=='\t'||!isfinite(value)||value<1||value>300||floor(value)!=value){webServer.send(400,"text/plain","Invalid wind warning threshold (1-300 km/h)");return false;}
+    requestedWindThreshold=static_cast<uint16_t>(value);
+  }
+  if(requestedWindWarning && !validMqttClimateTopic(webServer.hasArg("windGustTopic")?webServer.arg("windGustTopic"):windGustTopic)){
+    webServer.send(400,"text/plain","Invalid wind gust topic");return false;
+  }
+  if(requestedWindWarning && !(webServer.hasArg("windGustTopic")?webServer.arg("windGustTopic"):windGustTopic).length()){
+    webServer.send(400,"text/plain","Wind gust topic is required");return false;
+  }
   float requestedMqttElevation=mqttWeatherElevationM;
   if(webServer.hasArg("mqttWeatherElevation")){
     const String text=webServer.arg("mqttWeatherElevation");char*end=nullptr;
@@ -7548,6 +7657,13 @@ bool applyWebSettings() {
     if (preferences.putBytes("siteProfiles", profileBytes.c_str(), profileBytes.length()) != profileBytes.length()) {
       xSemaphoreGive(preferencesMutex); settingsWriteInProgress = false;
       return siteProfilesError(503);
+    }
+    if(requestedWindWarning!=windWarningEnabled.load(std::memory_order_relaxed) || requestedWindThreshold!=windWarningThreshold.load(std::memory_order_relaxed)){
+      if(!preferences.putUShort("windWarnCfg",WindWarning::pack(requestedWindWarning,requestedWindThreshold))){
+        xSemaphoreGive(preferencesMutex);settingsWriteInProgress=false;webServer.send(503,"text/plain","Wind warning settings could not be stored");return false;
+      }
+      windWarningThreshold.store(requestedWindThreshold,std::memory_order_relaxed);
+      windWarningEnabled.store(requestedWindWarning,std::memory_order_relaxed);
     }
 #if FLIGHTWALL_HAS_MATRIX
     if (requestedSimplePages != matrixSimplePages.load(std::memory_order_relaxed)) {
@@ -7715,6 +7831,8 @@ bool applyWebSettings() {
         (webServer.hasArg("mqttPressureTopic") && webServer.arg("mqttPressureTopic") != mqttPressureTopic) ||
         (webServer.hasArg("mqttWeatherElevation") && requestedMqttElevation != mqttWeatherElevationM))
       weatherTrendEpoch.fetch_add(1, std::memory_order_relaxed);
+    if(requestedMqttHost!=mqttHost || constrain(webServer.arg("mqttPort").toInt(),1,65535)!=mqttPort || webServer.arg("windGustTopic")!=windGustTopic)
+      windWarningResetRequested.store(true);
     if (validFlightWallHost(requestedMqttHost)) mqttHost = requestedMqttHost;
     mqttPort = constrain(webServer.arg("mqttPort").toInt(), 1, 65535);
     mqttUser = webServer.arg("mqttUser");
@@ -8467,6 +8585,7 @@ void handleDisplayApi() {
               jsonNumberOrNull(shown.relativeBearing) + "}";
   json += ",\"weather\":";
   json += weatherDisplayJson();
+  json += ",\"wind_warning\":";json += windWarningJson();
   json += '}';
   webServer.sendHeader("Cache-Control", "no-store");
   sendPsramResponse("application/json; charset=utf-8", json);
@@ -8604,6 +8723,7 @@ void handleStatusApi() {
   json += jsonNumberOrNull(airPressureHpa);
   json += ",\"weather\":";
   json += weatherDisplayJson();
+  json += ",\"wind_warning\":";json += windWarningJson();
   json += ",\"mqtt_weather_enabled\":";
   json += String(mqttWeatherEnabled ? "true" : "false");
   json += ",\"mqtt_connected\":";
@@ -9816,6 +9936,12 @@ MqttSession *createMqttSession() {
 
 void publishMqttWeather(const MqttReport &report) {
   if (xSemaphoreTake(weatherMutex,pdMS_TO_TICKS(50))!=pdTRUE)return;
+  if(windWarningResetRequested.exchange(false))windWarningState.reset();
+  windWarningState.configure(windWarningEnabled.load(std::memory_order_relaxed),windWarningThreshold.load(std::memory_order_relaxed));
+  if(report.liveGustSequence && report.liveGustSequence!=consumedWindGustSequence){
+    consumedWindGustSequence=report.liveGustSequence;
+    windWarningState.receive(report.liveGustKph,report.liveGustUpdated,millis());
+  }
   float *values[]={&windDirectionDegrees,&windSpeedKph,&windGustKph,&rain24Mm};
   uint32_t *updated[]={&windDirectionUpdated,&windSpeedUpdated,&windGustUpdated,&rainUpdated};
   for(unsigned i=0;i<4;++i)if(report.valid[i]){
@@ -9877,15 +10003,18 @@ void mqttTask(void *) {
       ApplicationStateLock state;
       const uint32_t started=millis();
       const bool usable=mqttNetworkReady();
-      if(!runtime && mqttWeatherEnabled)runtime=createMqttSession();
+      windWarningSnapshot(); // Expire the hold timer even on headless/disconnected systems.
+      if(!runtime && (mqttWeatherEnabled||windWarningEnabled.load(std::memory_order_relaxed)))runtime=createMqttSession();
       if(runtime && loaded!=mqttConfigRevision){
         {MqttIoScope io;runtime->close();}
-        runtime->settings=storedMqttSettings();loaded=mqttConfigRevision;lastMqttAttempt=0;
+        runtime->settings=storedMqttSettings();
+        if(!mqttWeatherEnabled)for(unsigned i=0;i<MQTT_TOPIC_COUNT;++i)if(i!=2)runtime->settings.topics[i]="";
+        loaded=mqttConfigRevision;lastMqttAttempt=0;
         if(xSemaphoreTake(weatherMutex,pdMS_TO_TICKS(20))==pdTRUE){mqttClimate={};xSemaphoreGive(weatherMutex);}
       }
-      if(!usable || !mqttWeatherEnabled){
+      if(!usable || !(mqttWeatherEnabled||windWarningEnabled.load(std::memory_order_relaxed))){
         if(runtime && runtime->report.connected){MqttIoScope io;runtime->close();}
-        mqttConnected=false;mqttLastError=!mqttWeatherEnabled?"MQTT deaktiviert":"WLAN/Update nicht bereit";
+        mqttConnected=false;mqttLastError=!(mqttWeatherEnabled||windWarningEnabled.load(std::memory_order_relaxed))?"MQTT deaktiviert":"WLAN/Update nicht bereit";
       }else if(runtime){
         const uint32_t revision=mqttConfigRevision;
         if(!runtime->report.connected){
@@ -9896,7 +10025,7 @@ void mqttTask(void *) {
             Serial.printf("MQTT: %s (%d), DNS %lu ms / TCP %lu ms / CONNACK %lu ms\r\n",mqttStateText(runtime->report.code),runtime->report.code,(unsigned long)runtime->report.dnsMs,(unsigned long)runtime->report.tcpMs,(unsigned long)runtime->report.connackMs);
           }
         }else{MqttIoScope io;runtime->step();}
-        if(revision==mqttConfigRevision && mqttWeatherEnabled && mqttNetworkReady()){
+        if(revision==mqttConfigRevision && (mqttWeatherEnabled||windWarningEnabled.load(std::memory_order_relaxed)) && mqttNetworkReady()){
           mqttRuntimeReport=runtime->report;mqttConnected=runtime->report.connected;
           mqttLastError=mqttConnected?"":mqttStateText(runtime->report.code);
           if(mqttConnected){
@@ -10412,6 +10541,10 @@ void setup() {
 #else
   environmentIdleDisplayEnabled = false;
 #endif
+  const uint16_t storedWindConfig=preferences.getUShort("windWarnCfg",WindWarning::DefaultThreshold);
+  windWarningEnabled.store((storedWindConfig&0x8000)!=0,std::memory_order_relaxed);
+  const uint16_t storedWindThreshold=storedWindConfig&0x7fff;
+  windWarningThreshold.store(WindWarning::validThreshold(storedWindThreshold)?storedWindThreshold:WindWarning::DefaultThreshold,std::memory_order_relaxed);
   mqttWeatherEnabled = preferences.getBool("mqttOn", true);
   mqttHost = preferences.getString("mqttHost", DEFAULT_MQTT_HOST);
   mqttPort = preferences.getUShort("mqttPort", DEFAULT_MQTT_PORT);
