@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.6.1-dual-target.137 – 2026-12-26
+
+- Wählbares vereinfachtes Seitenprofil für beide Matrixgrößen: Beobachten, Fluginformationen und Radar. Standard bleiben die bisherigen Seiten; deren Einstellungen bleiben gespeichert.
+- Feste Bereiche für Höhe, Steig-/Sinkindikator und Blickrichtung; begrenzte Textläufe für lange Airline-, Typ- und Routennamen. Beobachtungszeit vor nahem CPA verlängert.
+- Seitenprofil in Betriebsprofilen und Konfigurationssicherungen enthalten; ältere Sicherungen behalten das bisherige Verhalten.
+- Lookup-Tabellen um WUX, URC, SIR, EUL und FSE ergänzt.
+
 ## 3.6.1-dual-target.136 – 2026-12-23
 
 - Geglättete Trendpfeile für Temperatur und Feuchte über 15 Minuten sowie Luftdruck über eine Stunde auf beiden Matrixgrößen, im Webdisplay und auf der Statusseite.

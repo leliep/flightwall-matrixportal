@@ -18,6 +18,7 @@ code=r'''
 #include "RadarIdle.hpp"
 #include "IdleRadarLabels.hpp"
 #include "LargeMatrixLayout.hpp"
+#include "SimpleMatrixPages.hpp"
 #include "AutoMatrixOrientation.hpp"
 #include <esp_heap_caps.h>
 #include <atomic>
@@ -52,6 +53,7 @@ bool automaticAdsbFailover=false,routesEnabled=true,adsbDbFallbackEnabled=true,h
 uint32_t adsbFailoverSince=0,radarSweepStarted=0,radarSweepLastDraw=0,lastMqttAttempt=0,manualRebootAt=0,pageIntervalMs=5000;
 std::atomic<uint32_t> weatherTrendEpoch{0};
 std::atomic<bool> aircraftFinderEnabled{false};
+std::atomic<bool> matrixSimplePages{false};
 std::atomic<bool> quietMatrixDim{false};
 std::atomic<uint32_t> airportBoardSetting{AirportBoard::DefaultCode};
 std::atomic<bool>radarShowRadius{true},matrixRainEnabled{false},christmasIdleEnabled{false},christmasPterosaurEnabled{false},christmasUnicornEnabled{false},bootShowIp{true},matrixRotation180{false},matrixEffectiveRotation180{false},matrixAutoInvert{false},brightnessButtonsEnabled{true},matrixReducedWidth{false},radarHideGround{false},radarIdleEnabled{true},radarSweepLine{false};
@@ -102,6 +104,9 @@ with tempfile.TemporaryDirectory(prefix='flightwall-config-roundtrip-')as tmp:
   for i in range(8):base['page%dOn'%i]='1';base['page%dSec'%i]=str(i+3);base['order%d'%i]=str(7-i)
   cases=[('common',base)]
   if args.matrix:
+   for mode in ['simple','classic']:
+    v=base.copy();v['matrixPageProfile']=mode;cases.append(('page-profile-'+mode,v))
+  if args.matrix:
    v=base.copy();v['radarShowRadius']='1';cases.append(('radius-on',v))
    cases.append(('radius-off',base.copy()))
   if args.matrix:
@@ -133,6 +138,7 @@ with tempfile.TemporaryDirectory(prefix='flightwall-config-roundtrip-')as tmp:
    if args.matrix:assert after['radar_show_radius']==('radarShowRadius' in _),(name,after)
    if args.matrix:assert after['christmas_unicorn_enabled']==('christmasUnicorn' in _)
    if args.matrix:
+    assert after['matrix_page_profile']==_.get('matrixPageProfile',before['matrix_page_profile'])
     assert after['aircraft_finder_enabled']==('aircraftFinder' in _)
     assert after['quiet_matrix_mode']==_.get('quietMatrixMode','off')
     assert after['airport_board_enabled']==('airportBoard' in _)
@@ -154,7 +160,7 @@ with tempfile.TemporaryDirectory(prefix='flightwall-config-roundtrip-')as tmp:
     assert [x['duration_ms']for x in after['pages']]==list(range(3000,11000,1000)),after['pages']
     if name not in ('common','radius-on','radius-off'):
      assert after['environment_idle']==(name=='weather') and after['matrix_rain_enabled']==(name=='rain') and after['christmas_idle_enabled']==(name=='christmas'),(name,after)
-     if args.height==64:assert after['matrix_idle_radar']==('full' if name=='radar' else 'lower' if name=='weather' else 'off'),(name,after)
+     if args.height==64:assert after['matrix_idle_radar']==_.get('matrixIdleRadar','lower'),(name,after)
      else:assert after['radar_idle_enabled']==(name=='radar'),(name,after)
   # Access-validation errors must leave the entire configuration untouched.
   valid=base.copy()

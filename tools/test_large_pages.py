@@ -24,6 +24,7 @@ if not font:font=[0x7f]*1280
 code=r'''
 #include <Arduino.h>
 #include "LargeMatrixLayout.hpp"
+#include "SimpleMatrixPages.hpp"
 #include <atomic>
 #include <cassert>
 #include <cmath>
@@ -40,6 +41,7 @@ int width=128;int16_t matrixLayoutWidth(){return width;}
 uint32_t now=1000,currentPageStarted=1000;
 uint32_t millis(){return now;}
 std::atomic<uint8_t>matrixLargeLayout{LargeMatrixLayout::Full};
+SimpleMatrixPages::Cycle simplePageCycle;
 bool largeRadarPhase=false,inside=true,radarFullHeight=false;
 int radarDrawOffsetY=0,radarCalls=0,persistentCalls=0;
 uint8_t transitionPercent=100;

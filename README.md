@@ -5,7 +5,7 @@ Der ESP32-S3 übernimmt Auswahl, CPA-Berechnung, Routenauflösung, Radar,
 Wetterdaten und Webbedienung selbstständig. Ein zusätzlicher FlightWall-Server
 ist nicht erforderlich.
 
-**Firmware: `3.6.1-dual-target.136` · Dokumentation: 23. Dezember 2026**
+**Firmware: `3.6.1-dual-target.137` · Dokumentation: 26. Dezember 2026**
 
 Drei Builds werden gemeinsam gepflegt:
 
@@ -654,6 +654,7 @@ BME280 und BH1750 werden automatisch erkannt; ihre I²C-Adressen werden nicht
 | Radar-Ruheanzeige (128×32) | Über Ruheanzeige wählen; unabhängig von der Radarseite bei Flugverkehr | Matrix 128×32 |
 | Wetter/Radar-Ruheanzeige (128×64) | Wetter oben mit Radar unten oder Radar über die volle Höhe | Matrix 128×64 |
 | Flugnummern im Vollbild-Ruheradar | Unten (Standard) oder links mit bis zu sieben Einträgen und zwei Pixel Abstand; nur ohne angezeigtes Flugzeug | Matrix 128×64 |
+| Seitenprofil | Bisherige Seiten (Standard) oder vereinfacht: Beobachten, Fluginformationen, Radar; die bisherige Auswahl bleibt gespeichert | Matrix |
 | 128×64-Anordnung | Vollbildseiten mit wechselndem Radar (Standard) oder geteilte Ansicht; nur beim 128×64-Build | Matrix 128×64 |
 | Matrixausrichtung | Automatisch / Normal / 180°; automatische Erkennung über LIS3DH | Beide Matrixgrößen |
 | Automatik invertieren | Ein / aus, standardmäßig aus; gleicht die Montage der Controllerplatine aus, wirkt nur bei Automatisch | Beide Matrixgrößen |
@@ -673,6 +674,23 @@ BME280 und BH1750 werden automatisch erkannt; ihre I²C-Adressen werden nicht
 Die Nachtruhe dimmt beim Headless-Controller die Status-LED; eine lokale
 LED-Matrix ist dort nicht vorhanden. Transpondernotfälle werden unabhängig von
 der normalen Seitenauswahl angezeigt. Die 125-Pixel-Option ändert die Webanzeige nicht.
+
+### Vereinfachtes Matrix-Seitenprofil
+
+Unter **Konfiguration → Darstellung → Bei Flugzeuganzeige → Seitenprofil**
+ist zusätzlich „Vereinfacht“ wählbar. Auf beiden Matrixgrößen nutzt es die gesamte
+Fläche: zuerst Flugnummer und Typ, Entfernung, Höhe mit Steig-/Sinkindikator,
+Blickrichtung und CPA; anschließend Airline, Typbeschreibung, Geschwindigkeit
+und Route mit Flughafennamen; danach Radar mit markiertem ausgewähltem Flugzeug.
+Beobachten dauert acht Sekunden, bei einem CPA in höchstens 30 Sekunden zwölf
+Sekunden. Fluginformationen bleiben mindestens sechs Sekunden sichtbar und
+warten längere Textläufe ab; das Radar folgt für vier Sekunden.
+
+Standard bleibt „Bisherige Seiten“. Deren Auswahl, Reihenfolge, Zeiten und
+128×64-Anordnung bleiben beim Umschalten gespeichert. Ruheanzeige, Nachtruhe,
+Notfallvorrang und der optionale Flugzeug-Finder bleiben erhalten. Die Wahl ist
+auch Bestandteil der Betriebsprofile und der Konfigurationssicherung.
+
 
 ### Tests, Pflege und Sicherung
 

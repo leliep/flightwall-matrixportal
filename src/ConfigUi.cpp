@@ -185,6 +185,11 @@ for(const names of [['adsbUrl1','adsbUrl2'],['routeUrl'],['windDirectionTopic','
 }
 // Put common idle choice first; disclose longer page/radar/mounting cards on demand.
 const displayPanel=panels.get('display'),pageCard=control('page0On')?.closest('fieldset'),radarCard=control('radarTrails')?.closest('fieldset');
+if(pageCard&&control('matrixPageProfile')){
+ take(['matrixPageProfile'],grid(pageCard));
+ const hint=make('p','muted',t('Vereinfacht: 8 s Beobachten, mindestens 6 s Fluginformationen, 4 s Radar. Bei nahem CPA bleibt Beobachten 12 s sichtbar. Beide Matrixgrößen nutzen die ganze Fläche. Bisherige Seitenwahl, Zeiten und Anordnung bleiben gespeichert.','Simplified: observe for 8 s, flight information for at least 6 s, radar for 4 s. Near CPA, observe lasts 12 s. Both matrix sizes use the full screen. Existing page choices, timings and layout stay saved.'));
+ pageCard.append(hint);
+}
 if(pageCard&&control('matrixLayout'))take(['matrixLayout'],grid(pageCard));
 if(idle&&control('matrixRadarLabels'))take(['matrixRadarLabels'],grid(idle));
 if(radarCard){
@@ -216,7 +221,7 @@ function refresh(){
  if(idleChoice){const v=control('airportBoard')?.checked?'airport-board':control('christmasIdle').checked?'christmas':control('matrixRain').checked?'rain':control('matrixIdleRadar')?(control('matrixIdleRadar').value==='off'?'empty':control('matrixIdleRadar').value==='full'||!control('environmentIdle').checked?'radar':'weather'):control('environmentIdle').checked?'weather':control('radarIdleEnabled')?.checked?'radar':'empty';idleChoice.value=v;by('configChristmasOptions').hidden=v!=='christmas';const airport=by('configAirportBoardOptions');if(airport)airport.hidden=v!=='airport-board'}
  control('maximumAltitude').closest('label').hidden=!control('altitudeFilter').checked;
  for(const n of ['radarSweepStyle','radarSweepDuration'])if(control(n))control(n).closest('label').hidden=control('radarSweepInterval').value==='0';
- if(pageList){for(let i=0;i<8;i++){const row=pageList._rows.get(Number(control('order'+i).value));if(row)pageList.append(row)}[...pageList.children].forEach((li,i)=>{const bs=li.querySelectorAll('button');bs[0].disabled=i===0;bs[1].disabled=i===7})}
+ if(pageList){const simple=control('matrixPageProfile')?.value==='simple';pageList.hidden=simple;for(const name of ['matrixLayout','smooth']){const field=control(name)?.closest('label');if(field)field.hidden=simple}for(let i=0;i<8;i++){const row=pageList._rows.get(Number(control('order'+i).value));if(row)pageList.append(row)}[...pageList.children].forEach((li,i)=>{const bs=li.querySelectorAll('button');bs[0].disabled=i===0;bs[1].disabled=i===7})}
  const changed=dirty();state.textContent=saving?t('Wird gespeichert …','Saving …'):changed?t('Ungespeicherte Änderungen','Unsaved changes'):t('Keine erkannten Änderungen','No detected changes');save.disabled=saving;discard.disabled=saving||!changed;
 }
 form.addEventListener('input',refresh);form.addEventListener('change',refresh);form.addEventListener('click',()=>setTimeout(refresh,0));

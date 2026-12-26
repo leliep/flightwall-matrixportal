@@ -1,0 +1,61 @@
+{
+  "entries": [
+    {
+      "entry": {
+        "code": "WUX",
+        "name": "Wuxi / Suzhou",
+        "latitude": 31.496952,
+        "longitude": 120.43038,
+        "elevation_ft": 24
+      },
+      "source": {
+        "url": "https://ourairports.com/airports/ZSWX/",
+        "ident": "ZSWX"
+      }
+    },
+    {
+      "entry": {
+        "code": "URC",
+        "name": "Ürümqi",
+        "latitude": 43.913584,
+        "longitude": 87.479372,
+        "elevation_ft": 2125
+      },
+      "source": {
+        "url": "https://ourairports.com/airports/ZWWW/",
+        "ident": "ZWWW"
+      }
+    },
+    {
+      "entry": {
+        "code": "SIR",
+        "name": "Sion",
+        "latitude": 46.219166,
+        "longitude": 7.326944,
+        "elevation_ft": 1582
+      },
+      "source": {
+        "url": "https://ourairports.com/airports/LSGS/",
+        "ident": "LSGS"
+      }
+    },
+    {
+      "entry": {
+        "code": "EUL",
+        "name": "Eurolink"
+      },
+      "source": {
+        "url": "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+      }
+    },
+    {
+      "entry": {
+        "code": "FSE",
+        "name": "AFS Alpine Flightservice"
+      },
+      "source": {
+        "url": "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+      }
+    }
+  ]
+}

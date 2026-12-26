@@ -50,6 +50,7 @@ bool bootScreenVisible=false;
 bool wifiSetupAccessPointActive=false,otaPreparing=false,otaInProgress=false;
 bool routeCacheWritePreparing=false,routeCacheWriteInProgress=false;
 bool settingsWritePreparing=false,settingsWriteInProgress=false,displayTestActive=false;
+std::atomic<bool> matrixSimplePages{false};
 AircraftFinder::Overlay aircraftFinderOverlay;
 std::atomic<uint32_t>airportBoardSetting{AirportBoard::DefaultCode};
 std::atomic<bool>matrixRainEnabled{false},christmasIdleEnabled{false};

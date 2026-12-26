@@ -19,6 +19,7 @@ code=r'''
 #include "RadarIdle.hpp"
 #include "IdleRadarLabels.hpp"
 #include "LargeMatrixLayout.hpp"
+#include "SimpleMatrixPages.hpp"
 #include <esp_heap_caps.h>
 #include <cassert>
 #include <atomic>
@@ -40,6 +41,7 @@ const char *uiText(const char*de,const char*){return de;}
 bool settingsWritePreparing=false,settingsWriteInProgress=false;
 std::atomic<uint32_t> weatherTrendEpoch{0};
 std::atomic<bool> aircraftFinderEnabled{false};
+std::atomic<bool> matrixSimplePages{false};
 std::atomic<bool> quietMatrixDim{false};
 std::atomic<uint32_t> airportBoardSetting{AirportBoard::DefaultCode};
 int preferencesMutex=2;uint32_t manualRebootAt=0;

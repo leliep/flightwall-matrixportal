@@ -3,6 +3,7 @@
 #include "SafeNetwork.hpp"
 #include "PsramTable.hpp"
 #include "AircraftFinder.hpp"
+#include "SimpleMatrixPages.hpp"
 #include "ManualAircraftSelection.hpp"
 #include "SiteProfiles.hpp"
 #include "QuietMatrix.hpp"
@@ -107,8 +108,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.136";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-19 taller Christmas giraffe";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.137";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-26 optional simplified matrix pages";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -826,6 +827,10 @@ std::atomic<uint8_t> matrixRadarLabels{IdleRadarLabels::Footer};
 #endif
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
 std::atomic<bool> radarIdleEnabled{true};
+#endif
+#if FLIGHTWALL_HAS_MATRIX
+std::atomic<bool> matrixSimplePages{false};
+SimpleMatrixPages::Cycle simplePageCycle;
 #endif
 std::atomic<uint8_t> matrixLargeLayout{LargeMatrixLayout::Full};
 bool largeRadarPhase = false;
@@ -3109,6 +3114,9 @@ void activatePage(uint8_t page, uint32_t now) {
 
 
 void resetPageTransition() {
+#if FLIGHTWALL_HAS_MATRIX
+  simplePageCycle.reset();
+#endif
   largeRadarPhase = false;
   transitionPhase = TransitionPhase::Normal;
   currentPageStarted = 0;
@@ -3342,6 +3350,118 @@ bool serviceAircraftFinder() {
 }
 #endif
 
+#if FLIGHTWALL_HAS_MATRIX
+// The simplified cycle is independent of every classic page selection and duration.
+String simplePageAircraft;
+void simplePageText(const String &text, uint8_t y, uint16_t color,
+                    int16_t width=0, int16_t x=0, uint8_t size=1) {
+  const String safe = limitedAirportText(text);
+  const int16_t available = width > 0 ? width : matrixLayoutWidth();
+#if FLIGHTWALL_MATRIX_HEIGHT == 64
+  drawLargeText(safe, y, size, color, 80, available, x);
+#else
+  (void)size;
+  drawAirportRegion(safe, x, y, available,
+      x + airportTextX(safe, available, millis()-currentPageStarted), color);
+#endif
+}
+String simplePageCpa() {
+  if (!isfinite(flight.cpaKm) || flight.cpaKm < 0) return "CPA --";
+  String result = "CPA " + String(flight.cpaKm, 1) + "km";
+  const int seconds = cpaCountdownSeconds(flight);
+  if (seconds >= 0) result += String(" ") + uiText("IN ", "IN ") + String(seconds) + "s";
+  else if (flight.motion != "departing" && isfinite(flight.cpaMinutes) && flight.cpaMinutes > 3)
+    result += String(" ") + String(flight.cpaMinutes, 0) + "min";
+  return result;
+}
+String simplePageRoute(bool names) {
+  String route = names ? compactLoopRouteNames() : compactLoopRouteCodes();
+  if (!route.length() && !names) route=compactRoute();
+  return route.length() ? route : String(uiText("ROUTE UNBEKANNT", "ROUTE UNKNOWN"));
+}
+String simplePageType() {
+  String type=flight.typeDescription.length()?flight.typeDescription:flight.type;
+  if (isfinite(flight.speedKmh)) type+=String("  ")+String(flight.speedKmh,0)+"km/h";
+  return type;
+}
+uint32_t simpleInformationDuration() {
+  uint32_t duration=6000;
+  for (const String &text : {flight.airline, simplePageType(),
+                            simplePageRoute(false), simplePageRoute(true)})
+    duration=max(duration,airportScrollDuration(limitedAirportText(text),matrixLayoutWidth()));
+#if FLIGHTWALL_MATRIX_HEIGHT == 32
+  duration=max(duration,airportScrollDuration(limitedAirportText(simplePageRoute(false)+"  "+simplePageRoute(true)),matrixLayoutWidth()));
+#endif
+  return duration;
+}
+void drawSimpleMatrixPages() {
+  const uint32_t now=millis();
+  const String identity=flight.hex+":"+flight.flight;
+  const bool changed=identity!=simplePageAircraft;
+  if (changed) simplePageAircraft=identity;
+  const int countdown=cpaCountdownSeconds(flight);
+  const uint32_t duration=simplePageCycle.page==0 ?
+      (countdown>=0 && countdown<=30 ? 12000U : 8000U) :
+      simplePageCycle.page==1 ? simpleInformationDuration() : 4000U;
+  if (simplePageCycle.update(now,duration,changed)) {
+    transitionPhase=TransitionPhase::Normal;
+    setTransitionPercent(100);
+    activatePage(120+simplePageCycle.page,now);
+    // The full page is redrawn into both buffers; no classic fade carries over.
+    currentPageStarted=now;
+  }
+  matrix.fillScreen(0);
+  if (simplePageCycle.page==2) {
+#if FLIGHTWALL_MATRIX_HEIGHT == 64
+    radarFullHeight=true;
+#endif
+    drawRadarPage();
+#if FLIGHTWALL_MATRIX_HEIGHT == 64
+    radarFullHeight=false;
+#endif
+    showMatrix(); return;
+  }
+  const String callsign=flight.flight.length()?flight.flight:flight.hex;
+  const String altitude=flight.onGround ? String(uiText("BODEN", "GROUND")) :
+      isfinite(flight.altitudeFt) ? String(flight.altitudeFt,0)+"ft" : String("--ft");
+  const String distance=isfinite(flight.distanceKm)?String(flight.distanceKm,1)+"km":String("--km");
+  const String direction=finderDirection(flight.relativeBearing);
+#if FLIGHTWALL_MATRIX_HEIGHT == 64
+  simplePageText(callsign,0,aircraftColor(),0,0,2);
+  if (simplePageCycle.page==0) {
+    simplePageText(flight.type,18,white);
+    simplePageText(distance,28,white,matrixLayoutWidth()/2);
+    simplePageText(altitude,28,yellow,matrixLayoutWidth()/2-9,matrixLayoutWidth()/2);
+    if (!flight.onGround) drawCompactAltitudeIndicatorAt(matrixLayoutWidth()-7,28);
+    simplePageText(direction,42,yellow,matrixLayoutWidth()-18);
+    drawFinderArrow(flight.relativeBearing,matrixLayoutWidth()-9,46,6);
+    simplePageText(simplePageCpa(),56,green);
+  } else {
+    simplePageText(flight.airline.length()?flight.airline:String("--"),20,white);
+    simplePageText(simplePageType(),32,yellow);
+    simplePageText(simplePageRoute(false),44,white);
+    simplePageText(simplePageRoute(true),56,green);
+  }
+#else
+  simplePageText(callsign,0,aircraftColor(),matrixLayoutWidth()-30);
+  simplePageText(clipped(flight.type,4),0,white,24,matrixLayoutWidth()-24);
+  if (simplePageCycle.page==0) {
+    simplePageText(distance,8,white,matrixLayoutWidth()/2);
+    simplePageText(altitude,8,yellow,matrixLayoutWidth()/2-9,matrixLayoutWidth()/2);
+    if (!flight.onGround) drawCompactAltitudeIndicatorAt(matrixLayoutWidth()-7,8);
+    simplePageText(direction,16,yellow,matrixLayoutWidth()-18);
+    drawFinderArrow(flight.relativeBearing,matrixLayoutWidth()-9,20,5);
+    simplePageText(simplePageCpa(),24,green);
+  } else {
+    simplePageText(flight.airline.length()?flight.airline:String("--"),8,white);
+    simplePageText(simplePageType(),16,yellow);
+    simplePageText(simplePageRoute(false)+"  "+simplePageRoute(true),24,green);
+  }
+#endif
+  showMatrix();
+}
+#endif
+
 void drawDisplay() {
 #if FLIGHTWALL_HAS_MATRIX
   if (serviceAircraftFinder()) return;
@@ -3432,6 +3552,14 @@ void drawDisplay() {
     setTransitionPercent(100);
   }
 
+#if FLIGHTWALL_HAS_MATRIX
+  if (matrixSimplePages.load(std::memory_order_relaxed)) {
+    drawSimpleMatrixPages(); return;
+  }
+#endif
+#if FLIGHTWALL_HAS_MATRIX
+  simplePageCycle.reset();
+#endif
   if (!selectEnabledPage()) {
     resetPageTransition();
     matrix.fillScreen(0);
@@ -5221,6 +5349,7 @@ PsramBuffer configurationJson() {
   settings["airport_board_enabled"] = (board & AirportBoard::Enabled) != 0;
   settings["airport_board_code"] = airportBoardCode(board);
   settings["christmas_unicorn_enabled"] = christmasUnicornEnabled.load(std::memory_order_relaxed);
+  settings["matrix_page_profile"] = matrixSimplePages.load(std::memory_order_relaxed) ? "simple" : "classic";
   settings["boot_show_ip"] = bootShowIp.load(std::memory_order_relaxed);
   settings["matrix_rotation_180"] = matrixRotation180.load(std::memory_order_relaxed);
   settings["matrix_orientation"] = AutoMatrixOrientation::name(matrixOrientationMode.load(std::memory_order_relaxed));
@@ -5375,6 +5504,14 @@ void handleConfigurationRestore() {
                           "Invalid site description (maximum 48 characters)."));
     return;
   }
+#if FLIGHTWALL_HAS_MATRIX
+  bool restoredSimplePages = false;
+  const bool hasPageProfile = !s["matrix_page_profile"].isNull();
+  if (hasPageProfile && (!s["matrix_page_profile"].is<const char*>() ||
+      !SimpleMatrixPages::parse(s["matrix_page_profile"].as<const char*>(), restoredSimplePages))) {
+    webServer.send(400, "text/plain", "Invalid matrix page profile"); return;
+  }
+#endif
   SiteProfiles restoredProfiles;
   if (!prepareSiteProfilesRestore(s, restoredProfiles)) { siteProfilesError(); return; }
   const PsramBuffer restoredProfileBytes = restoredProfiles.encode();
@@ -5503,6 +5640,7 @@ void handleConfigurationRestore() {
   putBool("hideSport", "hide_sport_aircraft"); putBool("altFilter", "altitude_filter");
   if (!s["maximum_altitude_ft"].isNull()) preferences.putInt("maxAltFt", constrain(s["maximum_altitude_ft"].as<int>(), 1000, 100000));
 #if FLIGHTWALL_HAS_MATRIX
+  if (hasPageProfile) preferences.putBool("simplePages", restoredSimplePages);
   putBool("bootIp", "boot_show_ip");
   putBool("matrixNarrow", "matrix_reduced_width");
   putBool("matrixRotate", "matrix_rotation_180");
@@ -6363,6 +6501,11 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += "> " + String(uiText("Radius im Radar anzeigen", "Show radius in radar")) + "</label><p class='muted'>" +
       String(uiText("Zeigt den eingestellten Suchradius klein und grau rechts unten auf der LED-Matrix, z. B. 10 km. Bei Flugnummern in der Fußzeile steht der Radius darüber.",
                     "Shows the configured search radius in small gray text at the bottom right of the LED matrix, e.g. 10 km. With callsigns in the footer, the radius sits above them.")) + "</p>";
+#endif
+#if FLIGHTWALL_HAS_MATRIX
+  html += "<label>" + String(uiText("Seitenprofil", "Page profile")) + "<select name='matrixPageProfile'>";
+  html += "<option value='classic'" + selected(!matrixSimplePages.load(std::memory_order_relaxed)) + ">" + String(uiText("Bisherige Seiten", "Existing pages")) + "</option>";
+  html += "<option value='simple'" + selected(matrixSimplePages.load(std::memory_order_relaxed)) + ">" + String(uiText("Vereinfacht: Beobachten, Informationen, Radar", "Simplified: observe, information, radar")) + "</option></select></label>";
 #endif
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
   html += "<label>" + String(uiText("128×64-Anordnung", "128×64 layout")) + "<select name='matrixLayout'>";
@@ -7229,6 +7372,11 @@ bool applyWebSettings() {
   }
 #endif
 #if FLIGHTWALL_HAS_MATRIX
+  bool requestedSimplePages = matrixSimplePages.load(std::memory_order_relaxed);
+  if (webServer.hasArg("matrixPageProfile") &&
+      !SimpleMatrixPages::parse(webServer.arg("matrixPageProfile").c_str(), requestedSimplePages)) {
+    webServer.send(400, "text/plain", "Invalid matrix page profile"); return false;
+  }
   uint8_t requestedOrientation = webServer.hasArg("matrixRotation180") ? AutoMatrixOrientation::Rotated : AutoMatrixOrientation::Normal;
   if (webServer.hasArg("matrixOrientation") &&
       !AutoMatrixOrientation::parse(webServer.arg("matrixOrientation").c_str(), requestedOrientation)) {
@@ -7328,6 +7476,13 @@ bool applyWebSettings() {
       return siteProfilesError(503);
     }
 #if FLIGHTWALL_HAS_MATRIX
+    if (requestedSimplePages != matrixSimplePages.load(std::memory_order_relaxed)) {
+      if (!preferences.putBool("simplePages", requestedSimplePages)) {
+        xSemaphoreGive(preferencesMutex); settingsWriteInProgress = false;
+        webServer.send(503, "text/plain", "Matrix page profile could not be stored"); return false;
+      }
+      matrixSimplePages.store(requestedSimplePages, std::memory_order_relaxed);
+    }
     if (requestedFinder != aircraftFinderEnabled.load(std::memory_order_relaxed)) {
       if (!preferences.putBool("aircraftFinder", requestedFinder)) {
         xSemaphoreGive(preferencesMutex);
@@ -8530,6 +8685,11 @@ void handleStatusApi() {
   json += String(viewHeading, 0);
   json += ",\"display_radius_km\":";
   json += String(displayRadiusKm, 1);
+#if FLIGHTWALL_HAS_MATRIX
+  json += ",\"matrix_page_profile\":\"";
+  json += matrixSimplePages.load(std::memory_order_relaxed) ? "simple" : "classic";
+  json += "\"";
+#endif
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 64
   json += ",\"matrix_layout\":\"";
   json += LargeMatrixLayout::name(matrixLargeLayout.load(std::memory_order_relaxed));
@@ -10240,6 +10400,7 @@ void setup() {
   radarTrailsEnabled = preferences.getBool("radarTrails", true);
   radarHideGround.store(preferences.getBool("radarHideGnd", false), std::memory_order_relaxed);
 #if FLIGHTWALL_HAS_MATRIX
+  matrixSimplePages.store(preferences.getBool("simplePages", false), std::memory_order_relaxed);
   radarShowRadius.store(preferences.getBool("radarRadius", true), std::memory_order_relaxed);
 #endif
 #if FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32
@@ -10395,6 +10556,9 @@ uint32_t displayDrawIntervalMs() {
 #endif
     return 500;
   }
+#if FLIGHTWALL_HAS_MATRIX
+  if (matrixSimplePages.load(std::memory_order_relaxed)) return 50;
+#endif
   if (currentPageSlot < PAGE_COUNT) {
     const uint8_t page = pageOrder[currentPageSlot];
     // Route-name and custom-text pages scroll pixel by pixel. The compact

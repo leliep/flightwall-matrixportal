@@ -2444,6 +2444,11 @@
     "longitude": 103.994003,
     "elevation_ft": 22
   },
+  "SIR": {
+    "latitude": 46.219166,
+    "longitude": 7.326944,
+    "elevation_ft": 1582
+  },
   "SJD": {
     "latitude": 23.151919,
     "longitude": -109.720731,
@@ -2779,6 +2784,11 @@
     "longitude": -78.354306,
     "elevation_ft": 7841
   },
+  "URC": {
+    "latitude": 43.913584,
+    "longitude": 87.479372,
+    "elevation_ft": 2125
+  },
   "URE": {
     "latitude": 58.22990036010742,
     "longitude": 22.50950050354004,
@@ -2898,6 +2908,11 @@
     "latitude": 51.103719,
     "longitude": 16.882096,
     "elevation_ft": 404
+  },
+  "WUX": {
+    "latitude": 31.496952,
+    "longitude": 120.43038,
+    "elevation_ft": 24
   },
   "WVN": {
     "latitude": 53.50222,
