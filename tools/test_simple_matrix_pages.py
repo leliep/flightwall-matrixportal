@@ -19,6 +19,8 @@ fixture=fixture.replace('void drawPixel(int x,int y,uint16_t c)', '''void drawLi
  for(;;){drawPixel(x,y,c);if(x==x1&&y==y1)break;int e=2*err;if(e>=dy){err+=dy;x+=sx;}if(e<=dx){err+=dx;y+=sy;}}
  }
  void drawPixel(int x,int y,uint16_t c)''')
+fixture=fixture.replace('String compactRoute(){return flight.origin+">"+flight.destination;}', 'String compactRoute(){if(!flight.destination.length())return flight.origin;if(!flight.origin.length())return flight.destination;return flight.origin+">"+flight.destination;}')
+fixture=fixture.replace('struct Canvas {','std::vector<std::string> printedTexts;\nstruct Canvas {').replace('void print(const String&s){','void print(const String&s){printedTexts.emplace_back(s.c_str());')
 extra=r'''
 using std::isfinite;
 constexpr float PI=3.14159265358979323846f;
@@ -44,6 +46,7 @@ int main(){
  c.reset();assert(c.update(0xfffffff0,8000));assert(!c.update(100,8000));assert(c.update(8000,8000)&&c.page==1);
  assert(c.update(8001,6000,true)&&c.page==0);
  for(int w:{125,128}){
+  flight.onGround=false;flight.altitudeFt=23375;
   width=w;simplePageCycle.reset();now=1000;drawSimpleMatrixPages();assert(activeRenderedPage==120&&indicators>0);
   assert(matrix.pixels[0][0]==cyan);assert(simplePageCycle.page==0);
   now=9000;drawSimpleMatrixPages();assert(simplePageCycle.page==1);
@@ -55,6 +58,35 @@ int main(){
   now+=4000;drawSimpleMatrixPages();assert(simplePageCycle.page==1);
   flight.hex="NEWHEX";now+=1;drawSimpleMatrixPages();assert(simplePageCycle.page==0);
   flight.hex="484ABC";flight.cpaMinutes=1;
+  // Pending/no-route frames use observation values, never an unknown-route label.
+  flight.routeCodes="";flight.routeNames="";flight.origin="";flight.destination="";
+  flight.originName="";flight.destinationName="";
+  assert(!simplePageHasRoute()&&simplePageRoute(false).isEmpty()&&simplePageRoute(true).isEmpty());
+  simplePageCycle.reset();now+=1;drawSimpleMatrixPages();now+=8000;
+  printedTexts.clear();const int oldIndicators=indicators;drawSimpleMatrixPages();
+  assert(simplePageCycle.page==1);
+  bool distanceShown=false,cpaShown=false,altitudeShown=false;
+  for(const auto&t:printedTexts){
+   assert(t.find("UNBEKANNT")==std::string::npos&&t.find("UNKNOWN")==std::string::npos);
+   distanceShown|=t.find("6.8km")!=std::string::npos;cpaShown|=t.find("CPA")!=std::string::npos;
+   altitudeShown|=t.find("23375ft")!=std::string::npos;
+  }
+  assert(distanceShown&&cpaShown);
+#if FLIGHTWALL_MATRIX_HEIGHT == 64
+  assert(altitudeShown&&indicators>oldIndicators);
+#else
+  assert(simplePageDistanceCpa().length()*6<=unsigned(width));
+#endif
+  now+=5900;drawSimpleMatrixPages();assert(simplePageCycle.page==1);
+  flight.routeCodes="AMS>BOM";flight.routeNames="Amsterdam > Mumbai";
+  printedTexts.clear();now+=1;drawSimpleMatrixPages();
+  assert(simplePageCycle.page==1&&currentPageStarted==now&&simplePageCycle.started==now);
+  bool routeShown=false;for(const auto&t:printedTexts)routeShown|=t.find("AMS>BOM")!=std::string::npos;
+  assert(routeShown);assert(simplePageRouteLine()==String("AMS>BOM  Amsterdam > Mumbai"));
+  // Partial route information is also shown without inventing placeholders.
+  flight.routeCodes="";flight.routeNames="";flight.origin="AMS";flight.originName="Amsterdam";
+  assert(simplePageHasRoute()&&simplePageRoute(false)==String("AMS")&&simplePageRoute(true)==String("Amsterdam"));
+  flight.origin="AMS";flight.destination="BOM";flight.originName="Amsterdam";flight.destinationName="Mumbai";
   // Long independent fields, NaN and ground values must stay inside their regions.
   flight.airline=String(std::string(200,'A'));flight.typeDescription=String(std::string(200,'B'));
   flight.routeCodes="AMS>FRA>JFK>BOM";flight.routeNames=String(std::string(200,'C'));

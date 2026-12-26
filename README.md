@@ -5,7 +5,7 @@ Der ESP32-S3 übernimmt Auswahl, CPA-Berechnung, Routenauflösung, Radar,
 Wetterdaten und Webbedienung selbstständig. Ein zusätzlicher FlightWall-Server
 ist nicht erforderlich.
 
-**Firmware: `3.6.1-dual-target.137` · Dokumentation: 26. Dezember 2026**
+**Firmware: `3.6.1-dual-target.138` · Dokumentation: 26. Dezember 2026**
 
 Drei Builds werden gemeinsam gepflegt:
 
@@ -682,6 +682,13 @@ ist zusätzlich „Vereinfacht“ wählbar. Auf beiden Matrixgrößen nutzt es d
 Fläche: zuerst Flugnummer und Typ, Entfernung, Höhe mit Steig-/Sinkindikator,
 Blickrichtung und CPA; anschließend Airline, Typbeschreibung, Geschwindigkeit
 und Route mit Flughafennamen; danach Radar mit markiertem ausgewähltem Flugzeug.
+Solange keine Route vorliegt, zeigt die Informationsseite stattdessen
+Entfernung/Höhe mit Steig-/Sinkindikator und einen Blickrichtungspfeil mit CPA
+(128×64) beziehungsweise Entfernung und CPA (128×32). Ein unbekanntes Routenziel
+wird dabei nicht behauptet. Eintreffende Routendaten starten ihren Textlauf neu;
+eine bereits gültige Route desselben Flugzeugs bleibt während einer erneuten
+Abfrage sichtbar.
+
 Beobachten dauert acht Sekunden, bei einem CPA in höchstens 30 Sekunden zwölf
 Sekunden. Fluginformationen bleiben mindestens sechs Sekunden sichtbar und
 warten längere Textläufe ab; das Radar folgt für vier Sekunden.

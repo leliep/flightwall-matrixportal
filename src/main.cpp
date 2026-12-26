@@ -108,8 +108,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.137";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-26 optional simplified matrix pages";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.138";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-26 route waiting display";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -3353,6 +3353,7 @@ bool serviceAircraftFinder() {
 #if FLIGHTWALL_HAS_MATRIX
 // The simplified cycle is independent of every classic page selection and duration.
 String simplePageAircraft;
+bool simplePageHadRoute=false;
 void simplePageText(const String &text, uint8_t y, uint16_t color,
                     int16_t width=0, int16_t x=0, uint8_t size=1) {
   const String safe = limitedAirportText(text);
@@ -3374,10 +3375,32 @@ String simplePageCpa() {
     result += String(" ") + String(flight.cpaMinutes, 0) + "min";
   return result;
 }
+bool simplePageHasRoute() {
+  return flight.routeCodes.length() || flight.routeNames.length() ||
+      flight.origin.length() || flight.destination.length() ||
+      flight.originName.length() || flight.destinationName.length();
+}
 String simplePageRoute(bool names) {
-  String route = names ? compactLoopRouteNames() : compactLoopRouteCodes();
-  if (!route.length() && !names) route=compactRoute();
-  return route.length() ? route : String(uiText("ROUTE UNBEKANNT", "ROUTE UNKNOWN"));
+  if (!simplePageHasRoute()) return "";
+  if (!names) return flight.routeCodes.length() ? compactLoopRouteCodes() : compactRoute();
+  if (flight.routeNames.length()) return compactLoopRouteNames();
+  if (flight.originName.length() && flight.destinationName.length())
+    return flight.originName+" > "+flight.destinationName;
+  return flight.originName.length() ? flight.originName : flight.destinationName;
+}
+String simplePageRouteLine() {
+  const String codes=simplePageRoute(false), names=simplePageRoute(true);
+  if (!codes.length()) return names;
+  if (!names.length() || names==codes) return codes;
+  return codes+"  "+names;
+}
+String simplePageDistanceCpa() {
+  String result=isfinite(flight.distanceKm)?String(flight.distanceKm,1)+"km":String("--km");
+  result+=" CPA";
+  result+=isfinite(flight.cpaKm) && flight.cpaKm>=0 ? String(flight.cpaKm,1)+"km" : String("--");
+  const int seconds=cpaCountdownSeconds(flight);
+  if (seconds>=0) result+=String(" ")+String(seconds)+"s";
+  return result;
 }
 String simplePageType() {
   String type=flight.typeDescription.length()?flight.typeDescription:flight.type;
@@ -3390,7 +3413,7 @@ uint32_t simpleInformationDuration() {
                             simplePageRoute(false), simplePageRoute(true)})
     duration=max(duration,airportScrollDuration(limitedAirportText(text),matrixLayoutWidth()));
 #if FLIGHTWALL_MATRIX_HEIGHT == 32
-  duration=max(duration,airportScrollDuration(limitedAirportText(simplePageRoute(false)+"  "+simplePageRoute(true)),matrixLayoutWidth()));
+  duration=max(duration,airportScrollDuration(limitedAirportText(simplePageRouteLine()),matrixLayoutWidth()));
 #endif
   return duration;
 }
@@ -3399,6 +3422,13 @@ void drawSimpleMatrixPages() {
   const String identity=flight.hex+":"+flight.flight;
   const bool changed=identity!=simplePageAircraft;
   if (changed) simplePageAircraft=identity;
+  const bool hasRoute=simplePageHasRoute();
+  if (simplePageCycle.active && simplePageCycle.page==1 && !changed && hasRoute!=simplePageHadRoute) {
+    // Route arrival starts a complete text cycle on the current information page.
+    simplePageCycle.started=now;
+    currentPageStarted=now;
+  }
+  simplePageHadRoute=hasRoute;
   const int countdown=cpaCountdownSeconds(flight);
   const uint32_t duration=simplePageCycle.page==0 ?
       (countdown>=0 && countdown<=30 ? 12000U : 8000U) :
@@ -3439,8 +3469,16 @@ void drawSimpleMatrixPages() {
   } else {
     simplePageText(flight.airline.length()?flight.airline:String("--"),20,white);
     simplePageText(simplePageType(),32,yellow);
-    simplePageText(simplePageRoute(false),44,white);
-    simplePageText(simplePageRoute(true),56,green);
+    if (hasRoute) {
+      simplePageText(simplePageRoute(false),44,white);
+      simplePageText(simplePageRoute(true),56,green);
+    } else {
+      simplePageText(distance,44,white,matrixLayoutWidth()/2);
+      simplePageText(altitude,44,yellow,matrixLayoutWidth()/2-9,matrixLayoutWidth()/2);
+      if (!flight.onGround) drawCompactAltitudeIndicatorAt(matrixLayoutWidth()-7,44);
+      drawFinderArrow(flight.relativeBearing,7,59,4);
+      simplePageText(simplePageCpa(),56,green,matrixLayoutWidth()-18,18);
+    }
   }
 #else
   simplePageText(callsign,0,aircraftColor(),matrixLayoutWidth()-30);
@@ -3455,7 +3493,7 @@ void drawSimpleMatrixPages() {
   } else {
     simplePageText(flight.airline.length()?flight.airline:String("--"),8,white);
     simplePageText(simplePageType(),16,yellow);
-    simplePageText(simplePageRoute(false)+"  "+simplePageRoute(true),24,green);
+    simplePageText(hasRoute ? simplePageRouteLine() : simplePageDistanceCpa(),24,green);
   }
 #endif
   showMatrix();
@@ -4781,9 +4819,12 @@ bool fetchLocalFlight() {
       }
       // Publish only after reacquiring state and checking the request revision.
       // In particular, do not overwrite a cache/config action made during IO.
+      const bool keepRouteWhilePending = pendingRoute.status == "pending" &&
+          selected.flight == routedFlight && selected.hex == networkFlight.hex &&
+          !newRouteSession && currentRoute.found();
       routedFlight = selected.flight;
       lastRouteAttempt = attemptStarted;
-      currentRoute = std::move(pendingRoute);
+      if (!keepRouteWhilePending) currentRoute = std::move(pendingRoute);
       lastRouteError = routeClient.lastError();
     }
 

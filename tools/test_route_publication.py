@@ -12,9 +12,10 @@ code=r'''
 #include <utility>
 #include <iostream>
 bool operator!=(const String &a,const String &b){return !(a==b);}
-struct RouteResult {String status="unavailable",source,error;};
+struct RouteResult {String status="unavailable",source,error,origin,destination;bool found()const{return origin.length()||destination.length();}};
 struct RouteContext {bool hasPosition=false,hasAltitude=false,hasTrack=false,hasVerticalRate=false;double latitude=0,longitude=0;float altitudeFt=0,trackDegrees=0,verticalRateFpm=0;};
-struct Selected {String flight="DLH072";bool hasPosition=true,hasAltitude=false,hasTrack=false,hasVerticalRate=false;double latitude=51,longitude=6;float altitudeFt=0,track=0,verticalRateFpm=0;} selected;
+struct Selected {String hex="ABC123",flight="DLH072";bool hasPosition=true,hasAltitude=false,hasTrack=false,hasVerticalRate=false;double latitude=51,longitude=6;float altitudeFt=0,track=0,verticalRateFpm=0;} selected;
+struct {String hex="ABC123";} networkFlight;
 RouteResult currentRoute;String routedFlight,lastRouteError;
 uint32_t lastRouteAttempt=77;
 uint32_t millis(){return 100;}
@@ -27,11 +28,11 @@ using Aircraft=Selected;
 '''+s[s.index('RouteContext routeContextForAircraft('):s.index('\n}\n',s.index('RouteContext routeContextForAircraft('))+3]+r'''
 struct Client {
  bool primaryResultReady(const String&)const{return false;}
- int calls=0;String error;
+ int calls=0;String error,nextStatus="current";
  RouteResult lookup(const String&,const RouteContext& context,uint32_t){
   ++calls;assert(context.latitude==51 && context.longitude==6);
   if(mutate){routedFlight="NEW-ACTION";currentRoute.status="not_found";currentRoute.error="fresh state";cancelled=true;}
-  RouteResult fetched;fetched.status="current";fetched.source="old query";return fetched;
+  RouteResult fetched;fetched.status=nextStatus;fetched.source="old query";if(nextStatus=="current"){fetched.origin="AMS";fetched.destination="BOM";}return fetched;
  }
  const String &lastError(){return error;}
 } routeClient;
@@ -53,6 +54,20 @@ int main(){
  manualRouteActive=false;
  selected.flight="TEST1";const int calls=routeClient.calls;assert(process());
  assert(routeClient.calls==calls && currentRoute.status==String("unavailable"));
+ // Preserve only a valid route of this same aircraft/session while refreshing.
+ selected.flight="DLH072";selected.hex="ABC123";routedFlight=selected.flight;
+ networkFlight.hex=selected.hex;retryRoute=true;routeClient.nextStatus="current";assert(process());
+ routeClient.nextStatus="pending";assert(process());
+ assert(currentRoute.found()&&currentRoute.status==String("current"));
+ networkFlight.hex="DIFFERENT";assert(process());
+ assert(!currentRoute.found()&&currentRoute.status==String("pending"));
+ networkFlight.hex=selected.hex;routeClient.nextStatus="current";assert(process());
+ newRouteSession=true;routeClient.nextStatus="pending";assert(process());
+ assert(!currentRoute.found());newRouteSession=false;
+ routeClient.nextStatus="current";assert(process());routedFlight="OLD";
+ routeClient.nextStatus="pending";assert(process());assert(!currentRoute.found());
+ routeClient.nextStatus="current";assert(process());routeClient.nextStatus="rejected";
+ assert(process());assert(!currentRoute.found()&&currentRoute.status==String("rejected"));
  std::cout<<"Actual flight-loop publication: newer config/cache state survives cancelled IO; valid and test routes commit correctly\n";
 }
 '''

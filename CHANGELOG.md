@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.6.1-dual-target.138 – 2026-12-26
+
+- Vereinfachtes Seitenprofil: fehlende Routen durch Entfernung/Höhe, Steig-/Sinkindikator, Blickrichtungspfeil und CPA auf 128×64 bzw. Entfernung/CPA auf 128×32 ersetzen. Kein „Route unbekannt“ während fehlender Routeninformationen.
+- Eintreffende Routen erhalten einen vollständigen Textlauf auf der aktuellen Informationsseite. Bereits gültige Routen desselben Flugzeugs bleiben bei einer laufenden erneuten Abfrage erhalten; Flugzeug- und Sitzungwechsel sowie verworfene Antworten übernehmen keine alte Route.
+
 ## 3.6.1-dual-target.137 – 2026-12-26
 
 - Wählbares vereinfachtes Seitenprofil für beide Matrixgrößen: Beobachten, Fluginformationen und Radar. Standard bleiben die bisherigen Seiten; deren Einstellungen bleiben gespeichert.
