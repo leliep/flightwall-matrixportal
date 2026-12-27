@@ -21,6 +21,7 @@ fixture=fixture.replace('void drawPixel(int x,int y,uint16_t c)', '''void drawLi
  void drawPixel(int x,int y,uint16_t c)''')
 fixture=fixture.replace('String compactRoute(){return flight.origin+">"+flight.destination;}', 'String compactRoute(){if(!flight.destination.length())return flight.origin;if(!flight.origin.length())return flight.destination;return flight.origin+">"+flight.destination;}')
 fixture=fixture.replace('struct Canvas {','std::vector<std::string> printedTexts;\nstruct Canvas {').replace('void print(const String&s){','void print(const String&s){printedTexts.emplace_back(s.c_str());')
+fixture=fixture.replace('red=63488;', 'red=63488,blue=31,violet=0x801f;').replace('const char*uiText(const char*a,const char*){return a;}', 'bool uiEnglish=false;const char*uiText(const char*a,const char*b){return uiEnglish?b:a;}')
 extra=r'''
 using std::isfinite;
 constexpr float PI=3.14159265358979323846f;
@@ -38,6 +39,8 @@ void drawAirportRegion(const String&t,int16_t rx,int16_t ry,int16_t w,int16_t tx
 end=s.index('\n}\n',s.index('void drawSimpleMatrixPages() {'))+3
 render=s[s.index('String simplePageAircraft;'):end]
 code=fixture+extra+function('String finderDirection(float angle)')+function('void drawFinderArrow(float angle, int x, int y, int radius)')
+icons=s[s.index('enum class CompactIconKind :'):s.index('void drawHeader()')]
+code+=icons
 code+=function('void drawLargeText(const String &text, uint8_t y, uint8_t size, uint16_t color, uint16_t pixelMs = 80, int16_t regionWidth = 0, int16_t regionX = 2)')+render+r'''
 int main(){
  bool mode=false;assert(SimpleMatrixPages::parse("simple",mode)&&mode);assert(SimpleMatrixPages::parse("classic",mode)&&!mode);
@@ -99,13 +102,47 @@ int main(){
   }
   assert(pageOrder[0]==0&&pageEnabled[7]==false&&matrixLargeLayout==LargeMatrixLayout::Full);
  }
+
+ // Real icon bitmaps remain intact beside scrolling callsigns on both data pages.
+ for(int w:{125,128})for(bool english:{false,true}){
+  width=w;uiEnglish=english;
+  const char*classes[]={"Military","German Airforce","Police","Bundespolizei","Government","Helicopter","A380","Airship","Special"};
+  const char*de[]={"MILITAER","LUFTWAFFE","POLIZEI","BUNDESPOLIZEI","REGIERUNG","HUBSCHRAUBER","A380","LUFTSCHIFF","SPECIAL"};
+  const char*en[]={"MILITARY","AIR FORCE","POLICE","FEDERAL POLICE","GOVERNMENT","HELICOPTER","A380","AIRSHIP","SPECIAL"};
+  for(int i=0;i<9;++i){
+   flight.specialType=classes[i];flight.airline=classes[i];
+   assert(simplePageSpecialClass()==String(english?en[i]:de[i]));
+   assert(simplePageAirline()==simplePageSpecialClass());
+   flight.airline="";assert(simplePageAirline()==simplePageSpecialClass());
+   flight.airline="UNKNOWN";assert(simplePageAirline()==simplePageSpecialClass());
+   flight.airline=String(std::string(120,'A'));flight.flight=String(std::string(40,'Z'));
+   assert(simplePageAirline()==simplePageSpecialClass()+" | "+flight.airline);
+   assert(simpleInformationDuration()>=airportScrollDuration(limitedAirportText(simplePageAirline()),w));
+   for(int page:{0,1})for(uint32_t elapsed:{0U,800U,4000U,7000U}){
+    simplePageAircraft=flight.hex+":"+flight.flight;simplePageHadRoute=simplePageHasRoute();
+    simplePageCycle.active=true;simplePageCycle.page=page;simplePageCycle.started=now;
+    currentPageStarted=now-elapsed;printedTexts.clear();drawSimpleMatrixPages();
+    const auto kind=compactIconKind(flight.specialType);const auto bitmap=compactIconBitmap(kind);
+#if FLIGHTWALL_MATRIX_HEIGHT == 64
+    int x=w-14,y=4;
+#else
+    int x=w-42,y=0;
+#endif
+    for(int row=0;row<7;++row)for(int col=0;col<14;++col)
+     assert(matrix.pixels[y+row][x+col]==((bitmap[row]&(1U<<(13-col)))?compactIconColor(kind):0));
+    if(page==1){bool found=false;for(const auto&t:printedTexts)found|=t==limitedAirportText(simplePageAirline()).c_str();assert(found);}
+   }
+  }
+  flight.specialType="";flight.airline="Ordinary Airline";assert(simplePageAirline()==flight.airline);
+ }
  flight.cpaKm=NAN;assert(simplePageCpa()==String("CPA --"));
- std::cout<<"Simplified pages: 32/64 rows, 125/128 columns, fixed bands, long fields, missing/ground data, cycle/wrap, CPA extension and legacy state passed\n";
+ std::cout<<"Simplified pages: 32/64 rows, 125/128 columns, fixed bands, long fields, missing/ground data, cycle/wrap, CPA extension, localized Special classes/icons and legacy state passed\n";
 }
 '''
 with tempfile.TemporaryDirectory()as tmp:
  p=Path(tmp);(p/'test.cpp').write_text(code)
  h=(root/'tools/test_support/Arduino.h').read_text().replace('  const char *c_str()', '  String(const std::string&s):value_(s) {}\n  String(float n,int places){char out[64];std::snprintf(out,sizeof(out),"%.*f",places,n);value_=out;}\n  const char *c_str()')
+ h=h.replace('  int indexOf(char value', '  int indexOf(const char*text)const{auto p=value_.find(text);return p==std::string::npos?-1:int(p);}\n  int indexOf(char value')
  (p/'Arduino.h').write_text('#include <cstdio>\n'+h)
  for h in [32,64]:
   subprocess.run(['c++','-std=c++11','-fsanitize=address,undefined','-DFLIGHTWALL_HAS_MATRIX=1',f'-DFLIGHTWALL_MATRIX_HEIGHT={h}','-I'+str(p),'-I'+str(root/'include'),'-I'+str(root/'tools/test_support'),str(p/'test.cpp'),'-o',str(p/'test')],check=True)

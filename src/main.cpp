@@ -109,8 +109,8 @@ int16_t matrixLayoutWidth() {
 #endif
 }
 constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.140";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-26 configurable wind gust warning";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.141";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-27 simplified special symbols and classes";
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -3428,9 +3428,35 @@ String simplePageType() {
   if (isfinite(flight.speedKmh)) type+=String("  ")+String(flight.speedKmh,0)+"km/h";
   return type;
 }
+String simplePageSpecialClass() {
+  String category=flight.specialType;
+  category.trim(); category.toUpperCase();
+  if (!category.length()) return "";
+  if (category.indexOf("BUNDESPOLIZEI")>=0) return uiText("BUNDESPOLIZEI","FEDERAL POLICE");
+  if (category.indexOf("AIRFORCE")>=0) return uiText("LUFTWAFFE","AIR FORCE");
+  switch (compactIconKind(category)) {
+    case CompactIconKind::Military: return uiText("MILITAER","MILITARY");
+    case CompactIconKind::Police: return uiText("POLIZEI","POLICE");
+    case CompactIconKind::Government: return uiText("REGIERUNG","GOVERNMENT");
+    case CompactIconKind::Helicopter: return uiText("HUBSCHRAUBER","HELICOPTER");
+    case CompactIconKind::Ship: return uiText("LUFTSCHIFF","AIRSHIP");
+    case CompactIconKind::A380: return "A380";
+    default: return displayAscii(category);
+  }
+}
+String simplePageAirline() {
+  const String label=simplePageSpecialClass();
+  String airline=flight.airline; airline.trim();
+  if (!label.length()) return airline.length()?airline:String("--");
+  String normalized=airline; normalized.toUpperCase();
+  String category=flight.specialType; category.trim(); category.toUpperCase();
+  if (!airline.length() || normalized=="UNKNOWN" || normalized==category || normalized==label)
+    return label;
+  return label+" | "+airline;
+}
 uint32_t simpleInformationDuration() {
   uint32_t duration=6000;
-  for (const String &text : {flight.airline, simplePageType(),
+  for (const String &text : {simplePageAirline(), simplePageType(),
                             simplePageRoute(false), simplePageRoute(true)})
     duration=max(duration,airportScrollDuration(limitedAirportText(text),matrixLayoutWidth()));
 #if FLIGHTWALL_MATRIX_HEIGHT == 32
@@ -3478,7 +3504,8 @@ void drawSimpleMatrixPages() {
   const String distance=isfinite(flight.distanceKm)?String(flight.distanceKm,1)+"km":String("--km");
   const String direction=finderDirection(flight.relativeBearing);
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
-  simplePageText(callsign,0,aircraftColor(),0,0,2);
+  simplePageText(callsign,0,aircraftColor(),flight.specialType.length()?matrixLayoutWidth()-18:matrixLayoutWidth(),0,2);
+  drawCurrentSpecialIcon(matrixLayoutWidth()-14,4);
   if (simplePageCycle.page==0) {
     simplePageText(flight.type,18,white);
     simplePageText(distance,28,white,matrixLayoutWidth()/2);
@@ -3488,7 +3515,7 @@ void drawSimpleMatrixPages() {
     drawFinderArrow(flight.relativeBearing,matrixLayoutWidth()-9,46,6);
     simplePageText(simplePageCpa(),56,green);
   } else {
-    simplePageText(flight.airline.length()?flight.airline:String("--"),20,white);
+    simplePageText(simplePageAirline(),20,white);
     simplePageText(simplePageType(),32,yellow);
     if (hasRoute) {
       simplePageText(simplePageRoute(false),44,white);
@@ -3502,7 +3529,8 @@ void drawSimpleMatrixPages() {
     }
   }
 #else
-  simplePageText(callsign,0,aircraftColor(),matrixLayoutWidth()-30);
+  simplePageText(callsign,0,aircraftColor(),matrixLayoutWidth()-(flight.specialType.length()?46:30));
+  drawCurrentSpecialIcon(matrixLayoutWidth()-42,0);
   simplePageText(clipped(flight.type,4),0,white,24,matrixLayoutWidth()-24);
   if (simplePageCycle.page==0) {
     simplePageText(distance,8,white,matrixLayoutWidth()/2);
@@ -3512,7 +3540,7 @@ void drawSimpleMatrixPages() {
     drawFinderArrow(flight.relativeBearing,matrixLayoutWidth()-9,20,5);
     simplePageText(simplePageCpa(),24,green);
   } else {
-    simplePageText(flight.airline.length()?flight.airline:String("--"),8,white);
+    simplePageText(simplePageAirline(),8,white);
     simplePageText(simplePageType(),16,yellow);
     simplePageText(hasRoute ? simplePageRouteLine() : simplePageDistanceCpa(),24,green);
   }

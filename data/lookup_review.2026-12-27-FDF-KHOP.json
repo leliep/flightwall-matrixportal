@@ -1,0 +1,43 @@
+{
+  "entries": [
+    {
+      "entry": {
+        "code": "FDF",
+        "name": "Fort-de-France",
+        "latitude": 14.591,
+        "longitude": -61.003201,
+        "elevation_ft": 16
+      },
+      "source": {
+        "url": "https://ourairports.com/airports/TFFF/",
+        "ident": "TFFF"
+      }
+    },
+    {
+      "entry": {
+        "code": "KHOP",
+        "name": "Fort Campbell",
+        "latitude": 36.674154,
+        "longitude": -87.48974,
+        "elevation_ft": 573
+      },
+      "source": {
+        "url": "https://ourairports.com/airports/KHOP/",
+        "ident": "KHOP"
+      }
+    },
+    {
+      "entry": {
+        "code": "HOP",
+        "name": "Fort Campbell",
+        "latitude": 36.674154,
+        "longitude": -87.48974,
+        "elevation_ft": 573
+      },
+      "source": {
+        "url": "https://ourairports.com/airports/KHOP/",
+        "ident": "KHOP"
+      }
+    }
+  ]
+}

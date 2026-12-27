@@ -1059,6 +1059,11 @@
     "longitude": 12.251998,
     "elevation_ft": 13
   },
+  "FDF": {
+    "latitude": 14.591,
+    "longitude": -61.003201,
+    "elevation_ft": 16
+  },
   "FDH": {
     "latitude": 47.671299,
     "longitude": 9.51149,
@@ -1254,6 +1259,11 @@
     "longitude": 139.786958,
     "elevation_ft": 35
   },
+  "HOP": {
+    "latitude": 36.674154,
+    "longitude": -87.48974,
+    "elevation_ft": 573
+  },
   "HPN": {
     "latitude": 41.067001,
     "longitude": -73.707603,
@@ -1448,6 +1458,11 @@
     "latitude": 28.864815,
     "longitude": 115.90271,
     "elevation_ft": 143
+  },
+  "KHOP": {
+    "latitude": 36.674154,
+    "longitude": -87.48974,
+    "elevation_ft": 573
   },
   "KIR": {
     "latitude": 52.180901,

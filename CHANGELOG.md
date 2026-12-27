@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.6.1-dual-target.141 – 2026-12-27
+
+- Vereinfachtes Profil beider Matrixgrößen: Special-Symbol neben der Flugnummer auf beiden Datenseiten und lokalisierte Klassenbezeichnung bei der Airline auf der Informationsseite. Reservierte Bereiche verhindern Überlagerungen; die Seitenzeit berücksichtigt den kombinierten Text.
+- Bisherige Layouts und alle Einstellungen unverändert. Flughafen-Lookups um FDF sowie KHOP/HOP ergänzt.
+
 ## 3.6.1-dual-target.140 – 2026-12-26
 
 - Optionale Windwarnung für beide Matrixgrößen und das Webdisplay, standardmäßig aus. Einstellbarer Böen-Grenzwert (1–300 km/h, Anfangswert 60 km/h), zehn Minuten Haltezeit ab der letzten neuen Meldung am oder über dem Grenzwert.
