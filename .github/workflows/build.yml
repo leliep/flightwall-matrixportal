@@ -65,6 +65,15 @@ jobs:
           python3 tools/test_crash_diagnostics.py
       - name: Build 128x64 MatrixPortal firmware
         run: pio run -e adafruit_matrixportal_esp32s3_128x64
+      - name: Test four-bitplane scan timing on both matrix sizes
+        run: |
+          python3 tools/test_bitplane_builds.py
+          python3 tools/test_matrix_timing.py
+          python3 tools/test_fast_matrix_timer.py
+          python3 tools/test_dma_preparation.py --height 32 --guard-us 13
+          python3 tools/test_dma_preparation.py --height 64 --guard-us 13
+          python3 tools/check_matrix_timing.py --environment adafruit_matrixportal_esp32s3
+          python3 tools/check_matrix_timing.py --environment adafruit_matrixportal_esp32s3_128x64
       - name: Test temporary PSRAM buffers and TLS cleanup
         run: |
           python3 tools/test_site_profiles.py
@@ -80,6 +89,13 @@ jobs:
           python3 tools/test_route_prefetch.py
           python3 tools/test_callsign_classifier.py
           python3 tools/test_route_validation.py
+          python3 tools/test_flight_tracking_api.py
+          python3 tools/test_tracking_navigation.py
+          python3 tools/test_flight_tracking.py
+          python3 tools/test_flight_regions.py
+          node tools/test_flight_tracking_ui.mjs
+          python3 tools/test_adsb_pacing.py
+          python3 tools/test_adsb_source_policy.py
           python3 tools/test_adsb_background_io.py
           python3 tools/test_background_jobs.py
           python3 tools/test_route_publication.py
@@ -126,7 +142,7 @@ jobs:
       - name: Validate release tag
         shell: bash
         run: |
-          VERSION=$(sed -n 's/constexpr char APP_VERSION\[\] = "\([^"]*\)";/\1/p' src/main.cpp)
+          VERSION=$(sed -n 's/constexpr char APP_VERSION\[\] = "\([^"]*\)";/\1/p' src/main.cpp | head -n 1)
           test -n "$VERSION"
           test "$GITHUB_REF_NAME" = "v$VERSION"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
@@ -135,6 +151,11 @@ jobs:
         with:
           name: flightwall-matrixportal-s3
           path: release/matrixportal
+      - name: Download 128x64 MatrixPortal image
+        uses: actions/download-artifact@v5
+        with:
+          name: flightwall-matrixportal-s3-128x64
+          path: release/matrixportal128x64
       - name: Download headless image
         uses: actions/download-artifact@v5
         with:
@@ -144,13 +165,17 @@ jobs:
         shell: bash
         run: |
           mv release/matrixportal/firmware.bin "release/flightwall-matrixportal-$VERSION.bin"
+          mv release/matrixportal128x64/firmware.bin "release/flightwall-matrixportal-128x64-$VERSION.bin"
           mv release/headless/firmware.bin "release/flightwall-headless-$VERSION.bin"
           cd release
           sha256sum "flightwall-matrixportal-$VERSION.bin" \
+                    "flightwall-matrixportal-128x64-$VERSION.bin" \
                     "flightwall-headless-$VERSION.bin" > SHA256SUMS.txt
-          MATRIX_SHA=$(awk '/matrixportal/{print $1}' SHA256SUMS.txt)
+          MATRIX_SHA=$(awk '$2 !~ /128x64/ && $2 ~ /matrixportal/ {print $1}' SHA256SUMS.txt)
+          LARGE_SHA=$(awk '/matrixportal-128x64/{print $1}' SHA256SUMS.txt)
           HEADLESS_SHA=$(awk '/headless/{print $1}' SHA256SUMS.txt)
           MATRIX_SIZE=$(stat -c%s "flightwall-matrixportal-$VERSION.bin")
+          LARGE_SIZE=$(stat -c%s "flightwall-matrixportal-128x64-$VERSION.bin")
           HEADLESS_SIZE=$(stat -c%s "flightwall-headless-$VERSION.bin")
           jq -n \
             --arg version "$VERSION" \
@@ -159,11 +184,15 @@ jobs:
             --arg matrix_file "flightwall-matrixportal-$VERSION.bin" \
             --arg matrix_sha256 "$MATRIX_SHA" \
             --argjson matrix_size "$MATRIX_SIZE" \
+            --arg large_file "flightwall-matrixportal-128x64-$VERSION.bin" \
+            --arg large_sha256 "$LARGE_SHA" \
+            --argjson large_size "$LARGE_SIZE" \
             --arg headless_file "flightwall-headless-$VERSION.bin" \
             --arg headless_sha256 "$HEADLESS_SHA" \
             --argjson headless_size "$HEADLESS_SIZE" \
             '{version:$version,tag:$tag,commit:$commit,firmware:[
               {variant:"matrixportal_s3",file:$matrix_file,sha256:$matrix_sha256,size_bytes:$matrix_size},
+              {variant:"matrixportal_s3_128x64",file:$large_file,sha256:$large_sha256,size_bytes:$large_size},
               {variant:"esp32s3_n16r8_headless",file:$headless_file,sha256:$headless_sha256,size_bytes:$headless_size}
             ]}' > firmware-manifest.json
       - name: Publish GitHub Release
@@ -172,6 +201,7 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             release/flightwall-matrixportal-$VERSION.bin \
+            release/flightwall-matrixportal-128x64-$VERSION.bin \
             release/flightwall-headless-$VERSION.bin \
             release/SHA256SUMS.txt \
             release/firmware-manifest.json \

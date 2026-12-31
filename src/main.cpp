@@ -1,4 +1,13 @@
+#include "TrackingNavigation.hpp"
+#include "TrackingDestination.hpp"
+#include "FlightTrackingUi.hpp"
+#include "FlightTracking.hpp"
+#include "FlightRegions.hpp"
+#include "AirportCoordinates.hpp"
 #include "TemporaryPsram.hpp"
+#ifdef FLIGHTWALL_TIMING_DIAG
+#include "MatrixTimingDiagnostics.hpp"
+#endif
 #include "CrashDiagnostics.hpp"
 #include "SafeNetwork.hpp"
 #include "PsramTable.hpp"
@@ -54,6 +63,7 @@ static_assert(FLIGHTWALL_MATRIX_HEIGHT == 32 || FLIGHTWALL_MATRIX_HEIGHT == 64,
 #include "WeatherTrends.hpp"
 #include "WeatherFallback.hpp"
 #include "AdsbClient.hpp"
+#include "AdsbPeerPacing.hpp"
 #include "AircraftProcessor.hpp"
 #include "AirlineNames.hpp"
 #include "CallsignClassifier.hpp"
@@ -108,9 +118,51 @@ int16_t matrixLayoutWidth() {
   return MATRIX_WIDTH;
 #endif
 }
-constexpr uint8_t BIT_DEPTH = 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.141";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-27 simplified special symbols and classes";
+#if defined(FLIGHTWALL_SMALL_MATRIX_TIMING_TEST)
+static_assert(FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32,
+              "Small matrix timing test requires the 128x32 matrix");
+#endif
+#if !defined(FLIGHTWALL_FOUR_BITPLANE_TEST)
+constexpr uint8_t BIT_DEPTH = FLIGHTWALL_HAS_MATRIX ? 4 : 3;
+constexpr char APP_VERSION[] = "3.6.1-dual-target.149";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-31 four-bitplane matrix with prepared DMA and 13us timer";
+#else
+static_assert(FLIGHTWALL_HAS_MATRIX &&
+                  (FLIGHTWALL_MATRIX_HEIGHT == 64 ||
+#if defined(FLIGHTWALL_SMALL_MATRIX_TIMING_TEST)
+                   FLIGHTWALL_MATRIX_HEIGHT == 32
+#else
+                   false
+#endif
+                  ),
+              "Four-bitplane experiment is only for the 128x64 matrix or explicit 128x32 test");
+constexpr uint8_t BIT_DEPTH = 4;
+#if defined(FLIGHTWALL_S3_TIMER_13US)
+constexpr char APP_VERSION[] = "3.6.1-dual-target.148-b4-dmaprep13";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-29 prepared DMA with 13us PWM floor";
+#elif defined(FLIGHTWALL_S3_TIMER_14US)
+constexpr char APP_VERSION[] = "3.6.1-dual-target.148-b4-dmaprep14";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-29 prepared DMA with 14us PWM floor";
+#elif defined(FLIGHTWALL_S3_TIMER_15US)
+constexpr char APP_VERSION[] = "3.6.1-dual-target.148-b4-dmaprep15";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-29 prepared DMA with 15us PWM floor";
+#elif defined(FLIGHTWALL_S3_TIMER_16US)
+constexpr char APP_VERSION[] = "3.6.1-dual-target.148-b4-dmaprep16";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-29 prepared DMA with 16us PWM floor";
+#elif defined(FLIGHTWALL_S3_PREPARE_BEFORE_TIMER)
+constexpr char APP_VERSION[] = "3.6.1-dual-target.148-b4-dmaprep1";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-29 DMA preparation before PWM timer";
+#elif defined(FLIGHTWALL_S3_FAST_TIMER)
+constexpr char APP_VERSION[] = "3.6.1-dual-target.148-b4-timerfast1";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-29 deterministic ESP32-S3 fast timer";
+#elif defined(FLIGHTWALL_TIMING_DIAG)
+constexpr char APP_VERSION[] = "3.6.1-dual-target.148-b4-timing1";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-29 sampled bitplane timer and DMA diagnostics";
+#else
+constexpr char APP_VERSION[] = "3.6.1-dual-target.148-b4-test";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-29 full FlightWall four-bitplane experiment";
+#endif
+#endif
 #if FLIGHTWALL_HAS_MATRIX
 constexpr char DEVICE_NAME[] = "FlightWall MatrixPortal";
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
@@ -197,8 +249,8 @@ constexpr int DEFAULT_MAXIMUM_ALTITUDE_FT = 15000;
 constexpr char LOCAL_TIME_ZONE[] = "CET-1CEST,M3.5.0,M10.5.0/3";
 constexpr char NTP_SERVER_PRIMARY[] = "pool.ntp.org";
 constexpr char NTP_SERVER_SECONDARY[] = "time.cloudflare.com";
-// Seven native non-zero PWM levels are available at 3-bit color depth.
-// Keeping the values aligned to those native steps avoids temporal dithering.
+// Preserve the seven existing brightness presets and saved indices.
+// Color channels are quantized into the four available matrix bitplanes.
 constexpr uint8_t BRIGHTNESS_LEVELS[] = {14, 29, 43, 57, 71, 86, 100};
 constexpr uint8_t BRIGHTNESS_LEVEL_COUNT =
     sizeof(BRIGHTNESS_LEVELS) / sizeof(BRIGHTNESS_LEVELS[0]);
@@ -244,6 +296,7 @@ TwoWire environmentWire(1);
 Adafruit_BME280 environmentSensor;
 
 struct FlightData {
+  bool tracked = false;
   uint32_t finderSelectionRevision = 0;
   uint32_t finderRequestedAt = 0;
   bool available = false;
@@ -276,12 +329,33 @@ struct FlightData {
   float verticalRateFpm = NAN;
   float bearing = NAN;
   float relativeBearing = NAN;
+  float courseDegrees = NAN;
   uint8_t emergencyCount = 0;
   uint8_t emergencyIndex = 0;
 };
 
 FlightData flight;
 FlightData networkFlight;
+struct TrackingView {
+  bool active=false,seen=false;uint32_t seenAt=0;
+  FlightTracking::Phase phase=FlightTracking::Phase::Unknown;
+  char callsign[13]={},airport[8]={};FlightRegions::Place place;
+  TrackingNavigation::Values navigation;
+  TrackingDestination::Value destination;
+};
+TrackingView networkTrackingView,displayTrackingView;
+#ifdef FLIGHTWALL_TIMING_DIAG
+PsramTable<FwTimingSnapshot,1> matrixTimingWebSnapshot,matrixTimingDisplaySnapshot;
+#endif
+FlightTracking::Tracker flightTracker;
+PsramTable<Aircraft,1> trackedAircraft;
+TrackingNavigation::Cache trackingNavigationCache;
+FlightRegions::Place trackingPlace;
+char trackingAirport[8]={};
+uint32_t trackingLocalSeen=0,trackingLastQuery=0;
+bool trackingAlternate=false;int trackingHttp=0;
+String trackingError,trackingSource;
+
 
 struct RadarPoint {
   float distanceKm = 0.0F;
@@ -647,6 +721,9 @@ uint8_t currentAdsbSource = 0;
 bool automaticAdsbFailover = true;
 uint32_t adsbFailoverSince = 0;
 uint32_t lastPreferredAdsbProbe = 0;
+bool adsbPollDeferred=false;
+uint32_t adsbDeferredMs=100;
+AdsbSourcePolicy::Record adsbSourceDiagnostics[3];
 String routeUrl = DEFAULT_ROUTE_URL;
 String siteName;
 SiteProfiles &siteProfiles() { static SiteProfiles profiles; return profiles; }
@@ -2172,6 +2249,7 @@ void drawEmergencyPage() {
 
 bool aircraftIsInsideDisplayRadius() {
   if (flight.available && flight.emergency) return true;
+  if(flight.tracked)return displayTrackingView.active && displayTrackingView.seen && uint32_t(millis()-displayTrackingView.seenAt)<=FlightTracking::FreshMs;
   const float allowedRadius = flight.specialType.length()
                                   ? displayRadiusKm * 2.0f
                                   : displayRadiusKm;
@@ -3387,6 +3465,120 @@ void simplePageText(const String &text, uint8_t y, uint16_t color,
       x + airportTextX(safe, available, millis()-currentPageStarted), color);
 #endif
 }
+// Render the degree symbol ourselves: classic GFX fonts and ASCII cleanup do
+// not reliably provide U+00B0. Reserve one character cell and draw a 3x3 ring.
+void drawTrackingText(const String &text, int16_t y, uint8_t size, uint16_t color,
+                      int16_t regionWidth=0, int16_t regionX=0) {
+  if(!size||y<0||y>=FLIGHTWALL_MATRIX_HEIGHT||!airportTextCanvas.getBuffer())return;
+  String safe;safe.reserve(text.length());uint16_t degrees[16];uint8_t degreeCount=0;
+  unsigned start=0;
+  for(;;){
+    const int next=text.indexOf("°",start);
+    if(next<0){safe+=displayAscii(text.substring(start,text.length()));break;}
+    safe+=displayAscii(text.substring(start,next));
+    if(degreeCount<16 && safe.length()<128)degrees[degreeCount++]=safe.length();
+    safe+=" ";start=next+2;
+  }
+  if(safe.length()>128)safe=safe.substring(0,128);
+  if(!safe.length())return;
+  airportTextCanvas.fillScreen(0);airportTextCanvas.setFont(nullptr);
+  airportTextCanvas.setTextWrap(false);airportTextCanvas.setTextSize(1);
+  airportTextCanvas.setTextColor(1);airportTextCanvas.setCursor(0,0);
+  airportTextCanvas.print(safe);
+  for(uint8_t i=0;i<degreeCount;++i){
+    const int16_t x=degrees[i]*6;
+    airportTextCanvas.fillRect(x,0,6,8,0);
+    for(int8_t dy=0;dy<3;++dy)for(int8_t dx=0;dx<3;++dx)
+      if(dx!=1||dy!=1)airportTextCanvas.drawPixel(x+1+dx,dy,1);
+  }
+  const int16_t width=regionWidth>0?regionWidth:matrixLayoutWidth()-regionX;
+  if(width<=0)return;
+  const int16_t offset=LargeMatrixLayout::offset(safe.length(),width,size,millis()-currentPageStarted);
+  const int16_t left=std::max<int16_t>(0,regionX),right=std::min<int16_t>(matrixLayoutWidth(),regionX+width);
+  for(int16_t x=left;x<right;++x){
+    const int16_t shifted=x-regionX-offset;
+    if(shifted<0)continue;
+    const int16_t sourceX=shifted/size;
+    if(sourceX>=AIRPORT_TEXT_CANVAS_WIDTH)continue;
+    for(int16_t dy=0;dy<8*size && y+dy<FLIGHTWALL_MATRIX_HEIGHT;++dy)
+      if(airportTextCanvas.getPixel(sourceX,dy/size))matrix.drawPixel(x,y+dy,color);
+  }
+}
+String trackingDegrees(float value,bool signedValue=false) {
+  if(!isfinite(value))return "--";
+  const int degrees=signedValue?static_cast<int>(roundf(value)):static_cast<int>(roundf(value))%360;
+  return String(signedValue&&degrees>0?"+":"")+String(degrees)+"°";
+}
+String trackingTargetLine(const TrackingNavigation::Values&nav,bool compact) {
+  if(!isfinite(nav.bearing))return uiText("ZIEL --","TARGET --");
+  String result=String(TrackingNavigation::compass(nav.bearing,uiEnglish));
+  if(compact && isfinite(nav.relative))return result+" "+TrackingNavigation::relativeText(nav.relative,uiEnglish)+" "+trackingDegrees(nav.relative,true);
+  return String(uiText("ZIEL ","TARGET "))+result+" "+trackingDegrees(nav.bearing);
+}
+String trackingCourseLine(const TrackingNavigation::Values&nav) {
+  return String(uiText("KURS ","COURSE "))+(isfinite(nav.course)?String(TrackingNavigation::compass(nav.course,uiEnglish))+" "+trackingDegrees(nav.course):String("--"));
+}
+void drawFlightTrackingPage(bool fresh) {
+  const uint32_t now=millis();const auto&v=displayTrackingView;
+  static String previousCall;static bool previousFresh=false;static uint32_t started=0;
+  if(activeRenderedPage!=119||previousCall!=v.callsign||previousFresh!=fresh){
+    resetPageTransition();activatePage(119,now);started=now;previousCall=v.callsign;previousFresh=fresh;
+  }
+  matrix.fillScreen(0);
+  const int16_t width=matrixLayoutWidth();
+  const String state=fresh?String(FlightTracking::text(v.phase,uiEnglish)):String(v.seen?uiText("SIGNAL VERLOREN","SIGNAL LOST"):uiText("WARTE AUF POSITION","WAITING FOR POSITION"));
+  if(!fresh){
+    drawTrackingText(String(v.callsign)+" TRK",0,1,white);
+    drawTrackingText(state,FLIGHTWALL_MATRIX_HEIGHT==64?16:8,1,yellow);
+    drawTrackingText(uiText("KEINE AKTUELLE POSITION","NO CURRENT POSITION"),FLIGHTWALL_MATRIX_HEIGHT==64?32:16,1,cyan);
+    drawTrackingText(v.seen?String(uint32_t(now-v.seenAt)/1000)+"s":String(""),FLIGHTWALL_MATRIX_HEIGHT==64?48:24,1,white);
+    showMatrix();return;
+  }
+  const uint32_t elapsed=uint32_t(now-started);
+  const uint8_t page=(elapsed/8000U)%2;
+  currentPageStarted=started+(elapsed/8000U)*8000U;
+  const String geography=v.place.name[0]?String("~ ")+v.place.name:uiText("ORT UNBEKANNT","LOCATION UNKNOWN");
+#if FLIGHTWALL_MATRIX_HEIGHT == 64
+  drawTrackingText(v.callsign,0,1,white,width-28,2);
+  drawTrackingText(page?"2/2":"1/2",0,1,cyan,18,width-20);
+  if(!page){
+    drawTrackingText(uiText("ENTFERNUNG","DISTANCE"),11,1,cyan,80,2);
+    const String distance=isfinite(v.navigation.distanceKm)?String(v.navigation.distanceKm,v.navigation.distanceKm>=100?0:1)+"km":String("--km");
+    drawTrackingText(distance,21,2,white,80,2);
+    if(isfinite(v.navigation.relative))drawFinderArrow(v.navigation.relative,width-20,27,14);
+    else drawTrackingText("?",21,2,yellow,24,width-28);
+    const String direction=isfinite(v.navigation.relative)?finderDirection(v.navigation.relative)+" "+trackingDegrees(v.navigation.relative,true):uiText("RICHTUNG UNBEKANNT","DIRECTION UNKNOWN");
+    drawTrackingText(direction,44,1,yellow,width-4,2);
+    drawTrackingText(trackingCourseLine(v.navigation),56,1,cyan,width-4,2);
+  }else{
+    const bool hasDestination=v.destination.code[0];
+    drawTrackingText(state,hasDestination?12:14,1,yellow,width-4,2);
+    if(hasDestination){
+      String target=String(uiText("ZIEL ","DEST "))+v.destination.code;
+      if(v.destination.name[0] && String(v.destination.name)!=String(v.destination.code))target+=String(" ")+v.destination.name;
+      drawTrackingText(target,22,1,white,width-4,2);
+    }
+    drawTrackingText(geography,hasDestination?32:28,1,cyan,width-4,2);
+    drawTrackingText(uiText("HOEHE ft","ALT ft"),v.destination.code[0]?42:40,1,cyan,68,2);
+    drawTrackingText("km/h",v.destination.code[0]?42:40,1,cyan,width-78,76);
+    drawTrackingText(isfinite(flight.altitudeFt)?String(flight.altitudeFt,0):String("--"),v.destination.code[0]?50:48,2,white,68,2);
+    drawTrackingText(isfinite(flight.speedKmh)?String(flight.speedKmh,0):String("--"),v.destination.code[0]?50:48,2,white,width-78,76);
+  }
+#else
+  const String distance=String(uiText("ENTF ","DIST "))+(isfinite(v.navigation.distanceKm)?String(v.navigation.distanceKm,1)+"km":String("--"));
+  const String metrics=(isfinite(flight.altitudeFt)?String(flight.altitudeFt,0)+"ft":"--ft")+String(" ")+(isfinite(flight.speedKmh)?String(flight.speedKmh,0)+"km/h":"--km/h");
+  drawTrackingText(String(v.callsign)+(page?" 2/2":" 1/2"),0,1,white);
+  if(!page){drawTrackingText(distance,8,1,white);drawTrackingText(trackingTargetLine(v.navigation,true),16,1,yellow);drawTrackingText(trackingCourseLine(v.navigation),24,1,cyan);}
+  else{
+    drawTrackingText(state,8,1,yellow);
+    const bool showDestination=v.destination.code[0] && (elapsed%8000U)<4000U;
+    drawTrackingText(showDestination?String(uiText("ZIEL ","DEST "))+v.destination.code:geography,16,1,cyan);
+    drawTrackingText(metrics,24,1,white);
+  }
+#endif
+  showMatrix();
+}
+
 String simplePageCpa() {
   if (!isfinite(flight.cpaKm) || flight.cpaKm < 0) return "CPA --";
   String result = "CPA " + String(flight.cpaKm, 1) + "km";
@@ -3649,6 +3841,9 @@ void drawDisplay() {
   if(serviceWindWarning())return;
 #endif
   if (!aircraftIsInsideDisplayRadius()) {
+#if FLIGHTWALL_HAS_MATRIX
+    if(displayTrackingView.active){drawFlightTrackingPage(false);return;}
+#endif
     resetPageTransition();
     drawIdleDisplay();
     return;
@@ -3657,7 +3852,7 @@ void drawDisplay() {
   matrixRainAnimation.reset();
   christmasIdleAnimation.reset();
 #endif
-  if (lastSuccessfulPoll == 0 || millis() - lastSuccessfulPoll > STALE_AFTER_MS) {
+  if (lastSuccessfulPoll == 0 || millis() - lastSuccessfulPoll > (flight.tracked?FlightTracking::FreshMs:STALE_AFTER_MS)) {
     resetPageTransition();
     drawStatus(uiText("DATEN VERALTET", "STALE DATA"), lastError);
     return;
@@ -3683,6 +3878,7 @@ void drawDisplay() {
   }
 
 #if FLIGHTWALL_HAS_MATRIX
+  if(flight.tracked && !flight.emergency){drawFlightTrackingPage(true);return;}
   if (matrixSimplePages.load(std::memory_order_relaxed)) {
     drawSimpleMatrixPages(); return;
   }
@@ -4158,6 +4354,7 @@ void syncNetworkState() {
       setTransitionPercent(100);
     }
     flight = networkFlight;
+    displayTrackingView=networkTrackingView;
     displayedRadarTrailsEnabled = radarTrailsEnabled;
     radarPointCount = min(networkRadarPointCount, RADAR_POINT_LIMIT);
     for (size_t index = 0; index < radarPointCount; ++index)
@@ -4165,7 +4362,7 @@ void syncNetworkState() {
 #if FLIGHTWALL_HAS_MATRIX
     if (radarTrailStorage) radarTrailStorage->publish(radarPointCount);
 #endif
-    lastSuccessfulPoll = networkLastSuccessfulPoll;
+    lastSuccessfulPoll = networkFlight.tracked ? networkTrackingView.seenAt : networkLastSuccessfulPoll;
     lastError = networkLastError;
     xSemaphoreGive(flightMutex);
   }
@@ -4766,9 +4963,129 @@ RouteContext routeContextForPrefetch(const RoutePrefetch::Target &target) {
   return context;
 }
 
+// Accessed under applicationStateMutex; the matrix receives a POD snapshot.
+TrackingNavigation::Values currentTrackingNavigation() {
+  if(!flightTracker.seen()||!trackedAircraft.available())return {};
+  return trackingNavigationCache.get(trackedAircraft[0],siteLatitude,siteLongitude,viewHeading);
+}
+TrackingDestination::Value currentTrackingDestination() {
+  TrackingDestination::Value result;
+  if(!flightTracker.fresh(millis()))return result;
+  if(xSemaphoreTake(flightMutex,pdMS_TO_TICKS(100))==pdTRUE){
+    result=TrackingDestination::resolve(flightTracker.callsign(),flightTracker.hex(),
+        networkFlight.flight.c_str(),networkFlight.hex.c_str(),networkFlight.tracked,
+        networkFlight.available,networkFlight.routeCodes.c_str(),networkFlight.origin.c_str(),
+        networkFlight.destination.c_str(),networkFlight.destinationName.c_str());
+    xSemaphoreGive(flightMutex);
+  }
+  return result;
+}
+void publishTrackingView() {
+  TrackingView view;
+  const uint32_t now=millis();view.active=flightTracker.active(now);view.seen=flightTracker.seen();
+  view.seenAt=flightTracker.seenAt();view.phase=flightTracker.phase(now);
+  snprintf(view.callsign,sizeof(view.callsign),"%s",flightTracker.callsign());
+  if(flightTracker.fresh(now)){view.navigation=currentTrackingNavigation();view.destination=currentTrackingDestination();}
+  view.place=trackingPlace;snprintf(view.airport,sizeof(view.airport),"%s",trackingAirport);
+  if(xSemaphoreTake(flightMutex,pdMS_TO_TICKS(100))==pdTRUE){networkTrackingView=view;xSemaphoreGive(flightMutex);}
+}
+void stopFlightTracking() {
+  flightTracker.stop();publishTrackingView();
+  if(xSemaphoreTake(flightMutex,pdMS_TO_TICKS(100))==pdTRUE){if(networkFlight.tracked)networkFlight={};xSemaphoreGive(flightMutex);}
+  pollRequested=true;
+}
+bool acceptTrackedAircraft(const Aircraft &a,bool local,uint32_t feedEpoch) {
+  const uint32_t now=millis();const time_t utc=time(nullptr);
+  // Old snapshots must not manufacture a new observation after a connection gap.
+  if(!a.hasPosition || !feedEpoch || (utc>1700000000 && (double(utc)-feedEpoch>45 || double(feedEpoch)-utc>60)))return false;
+  FlightTracking::Sample sample;
+  sample.latitude=a.latitude;sample.longitude=a.longitude;sample.positionEpoch=a.positionEpoch;
+  const uint32_t reference=utc>1700000000?uint32_t(utc):feedEpoch;
+  if(a.positionEpoch && reference>a.positionEpoch)sample.positionAgeMs=min(60000U,(reference-a.positionEpoch)*1000U);
+  sample.groundKnown=a.groundKnown;sample.onGround=a.onGround;
+  if(a.hasAltitude)sample.altitudeFt=a.altitudeFt;
+  if(a.hasSpeed)sample.speedKn=a.speedKn;
+  if(a.hasVerticalRate)sample.verticalFpm=a.verticalRateFpm;
+  if(a.hasAltitude && a.altitudeFt<12000){
+    float nearest=40;
+    for(size_t i=0;i<airportCoordinateCount();++i){
+      const char*code=airportCoordinateCodeAt(i);AirportCoordinates c;
+      if(!airportCoordinates(code,c))continue;
+      const float d=distanceKm(a.latitude,a.longitude,c.latitude,c.longitude);
+      if(d<nearest){nearest=d;sample.airportKm=d;sample.airportElevationFt=c.hasElevation?c.elevationFt:NAN;snprintf(sample.airport,sizeof(sample.airport),"%s",code);}
+    }
+  }
+  if(!trackedAircraft.available() || !flightTracker.observe(a.flight.c_str(),a.hex.c_str(),sample,now))return false;
+  trackedAircraft[0]=a;trackingPlace=FlightRegions::locate(a.latitude,a.longitude,uiEnglish);
+  snprintf(trackingAirport,sizeof(trackingAirport),"%s",sample.airport);
+  trackingSource=local?"area":"adsb.fi callsign";trackingError="";
+  if(local)trackingLocalSeen=now;
+  publishTrackingView();return true;
+}
+bool acceptTrackingResult(const AdsbResult &result,bool local) {
+  if(!flightTracker.hex()[0] && result.tracked.size()>1 && result.tracked[0].hex!=result.tracked[1].hex){
+    trackingError=uiText("Mehrere Flugzeuge mit gleichem Rufzeichen; Auswahl nicht eindeutig","Multiple aircraft share this callsign; selection is ambiguous");return false;
+  }
+  for(const auto&a:result.tracked)if(acceptTrackedAircraft(a,local,result.feedTimestamp))return true;
+  return false;
+}
+// Global target lookup uses exactly the same peer slot and HTTP-429 pause as
+// area requests. It replaces a slot rather than adding an independent timer.
+void serviceFlightTracking() {
+  const uint32_t now=millis();
+  if(flightTracker.expire(now)){stopFlightTracking();return;}
+  if(!flightTracker.active(now)||!trackedAircraft.available())return;
+  publishTrackingView();
+  if((trackingLocalSeen && now-trackingLocalSeen<15000) ||
+      (trackingLastQuery && now-trackingLastQuery<30000) || !AdsbPeerPacing::acquire())return;
+  operationRevision=applicationRevision;trackingLastQuery=now;
+  String query=flightTracker.callsign();
+  // Numeric airline callsigns may differ only by leading zeroes.
+  if(trackingAlternate && query.length()>4){
+    String canonical=query.substring(0,3);size_t i=3;
+    while(i+1<query.length()&&query[i]=='0')++i;
+    canonical+=query.substring(i);
+    if(routeCallsignMatches(query.c_str(),canonical.c_str()))query=canonical;
+  }
+  trackingAlternate=!trackingAlternate;
+  ProcessingConfig config;config.latitude=siteLatitude;config.longitude=siteLongitude;
+  config.trackedCallsign=flightTracker.callsign();config.candidateRadiusKm=40050;
+  AdsbClient target(String("https://opendata.adsb.fi/api/v2/callsign/")+query);
+  AdsbResult result;
+  {NetworkPhaseScope phase(NetworkPhase::Adsb);result=target.fetch(config);}
+  if(networkOperationCancelled())return;
+  trackingHttp=result.httpStatus;
+  if(result.httpStatus==429)AdsbPeerPacing::limited(result.retryAfterSeconds);
+  else if(result.ok)AdsbPeerPacing::success();
+  if(result.httpResponded)networkRecovery.progress();
+  trackingError=result.ok?String(""):result.error;
+  acceptTrackingResult(result,false);
+  // Publish a fresh target even if the configured area feed is unavailable.
+  // Never replace an active emergency with an ordinary tracked aircraft.
+  if(flightTracker.fresh(millis()) && xSemaphoreTake(flightMutex,pdMS_TO_TICKS(100))==pdTRUE){
+    if(!networkFlight.emergency){
+      const Aircraft&a=trackedAircraft[0];
+      const auto nav=currentTrackingNavigation();
+      if(networkFlight.hex!=a.hex)networkFlight={};
+      networkFlight.available=true;networkFlight.tracked=true;networkFlight.emergency=a.emergency;
+      networkFlight.flight=a.flight;networkFlight.hex=a.hex;networkFlight.squawk=a.squawk;
+      networkFlight.hasPosition=a.hasPosition;networkFlight.onGround=a.onGround;
+      networkFlight.type=a.type;networkFlight.typeDescription=a.description;networkFlight.airline=a.airline;
+      networkFlight.specialType=a.specialTypes.empty()?String(""):a.specialTypes.front();
+      networkFlight.distanceKm=nav.distanceKm;networkFlight.altitudeFt=a.hasAltitude?a.altitudeFt:NAN;
+      networkFlight.speedKmh=a.hasSpeed?a.speedKn*1.852f:NAN;networkFlight.verticalRateFpm=a.hasVerticalRate?a.verticalRateFpm:NAN;
+      networkFlight.bearing=nav.bearing;networkFlight.relativeBearing=nav.relative;networkFlight.courseDegrees=nav.course;networkFlight.direction=TrackingNavigation::compass(nav.bearing,uiEnglish);
+      networkFlight.cpaKm=a.hasCpa?a.cpaKm:NAN;networkFlight.cpaMinutes=a.hasCpaMinutes?a.cpaMinutes:NAN;
+      networkFlight.cpaReferenceMs=flightTracker.seenAt();networkFlight.motion=a.motion;
+      networkFlight.verticalMotion=verticalMotion(a);networkFlight.selectionReason=uiText("Flugverfolgung","Flight tracking");
+    }
+    xSemaphoreGive(flightMutex);
+  }
+}
+
 bool fetchLocalFlight() {
   operationRevision = applicationRevision;
-  lastAdsbAttempt = millis();
+  adsbPollDeferred=false; adsbDeferredMs=5000;
   if (WiFi.status() != WL_CONNECTED) {
     lastAdsbError = "WLAN GETRENNT";
     setNetworkError("WLAN GETRENNT");
@@ -4777,6 +5094,7 @@ bool fetchLocalFlight() {
   }
 
   ProcessingConfig config;
+  config.trackedCallsign=flightTracker.active(millis())?flightTracker.callsign():nullptr;
   config.latitude = siteLatitude;
   config.longitude = siteLongitude;
   config.maxPositionAgeSeconds = 15.0f;
@@ -4798,20 +5116,55 @@ bool fetchLocalFlight() {
   if (automaticAdsbFailover && currentAdsbSource != activeAdsbSource &&
       fetchStarted - lastPreferredAdsbProbe >= ADSB_PREFERRED_RETRY_MS) {
     attemptedSource = activeAdsbSource;
-    lastPreferredAdsbProbe = fetchStarted;
+
   }
-  bool allTransportFailed = true;
+  bool allTransportFailed = true,anyAttempt=false,anyDeferred=false,slotOnlyWait=false;
   auto fetchSource = [&](uint8_t source) {
+    if (source==2 && !AdsbPeerPacing::acquire()) {
+      AdsbResult waiting;waiting.deferred=true;
+      const auto pacing=AdsbPeerPacing::snapshot();
+      slotOnlyWait=pacing.wait!=AdsbPacing::Wait::RateLimit;
+      waiting.error=pacing.wait==AdsbPacing::Wait::RateLimit
+          ? "adsb.fi: Pause nach HTTP 429" : "adsb.fi: wartet auf Abfragezeitfenster";
+      anyDeferred=true;adsbDeferredMs=min(adsbDeferredMs,max(50U,pacing.waitMs));
+      return waiting;
+    }
+    const auto &prior=adsbSourceDiagnostics[source];
+    const uint32_t sinceStart=uint32_t(millis()-prior.lastAttemptMs)+prior.durationMs;
+    if(source!=2 && prior.attempts && sinceStart<POLL_INTERVAL_MS){
+      AdsbResult waiting;waiting.deferred=true;anyDeferred=true;
+      adsbDeferredMs=min(adsbDeferredMs,max(50U,POLL_INTERVAL_MS-sinceStart));
+      waiting.error=prior.accepted?String("ADS-B: wartet auf lokalen Abfragetakt"):String(prior.lastError);return waiting;
+    }
+    anyAttempt=true;lastAdsbAttempt=millis();
+    if(source==activeAdsbSource && currentAdsbSource!=activeAdsbSource)lastPreferredAdsbProbe=millis();
     adsbClient.setUrl(adsbUrlForSource(source));
     NetworkPhaseScope phase(NetworkPhase::Adsb);
+    const uint32_t started=millis();
     AdsbResult fetched = adsbClient.fetch(config);
     if (networkOperationCancelled()) return fetched;
+    if(source==2){
+      if(fetched.httpStatus==429)AdsbPeerPacing::limited(fetched.retryAfterSeconds);
+      else if(fetched.ok)AdsbPeerPacing::success();
+    }
     allTransportFailed = allTransportFailed && fetched.transportFailed;
     if (fetched.httpResponded) networkRecovery.progress();
+    const bool rejected = fetched.ok && !AdsbSourcePolicy::usable(
+        source==activeAdsbSource, source==2, fetched.coverage);
+    if (rejected) {
+      fetched.ok=false;
+      fetched.error=fetched.coverage.freshPositions
+          ? "Ersatzquelle verworfen: keine frische Position im Radar-Erfassungsbereich"
+          : "Ersatzquelle verworfen: geografische Abdeckung nicht nachweisbar";
+    }
+    adsbSourceDiagnostics[source].finish(millis(),millis()-started,fetched.httpStatus,
+        fetched.ok,rejected,fetched.error.c_str(),fetched.coverage,
+        config.latitude,config.longitude,config.candidateRadiusKm);
     return fetched;
   };
   result = fetchSource(attemptedSource);
   if (networkOperationCancelled()) return false;
+  if(result.deferred && ((attemptedSource!=2 && adsbSourceDiagnostics[attemptedSource].accepted) || (attemptedSource==2 && slotOnlyWait && currentAdsbSource==2))){adsbPollDeferred=true;return false;}
   uint8_t successfulSource = attemptedSource;
   if (!result.ok && automaticAdsbFailover) {
     const uint8_t alternatives[] = {activeAdsbSource, 0, 1, 2};
@@ -4834,7 +5187,9 @@ bool fetchLocalFlight() {
       result.error = combinedError;
     }
   }
-  if (allTransportFailed) networkRecovery.transportFailure(millis());
+  adsbPollDeferred=anyDeferred;
+  if(adsbPollDeferred && !anyAttempt)return false;
+  if (anyAttempt && allTransportFailed) networkRecovery.transportFailure(millis());
   if (result.ok) {
     if (successfulSource != activeAdsbSource) {
       if (!adsbFailoverSince) adsbFailoverSince = millis();
@@ -4861,6 +5216,7 @@ bool fetchLocalFlight() {
     Serial.printf("ADS-B error: %s\r\n", result.error.c_str());
     return false;
   }
+  acceptTrackingResult(result,true);
   for (const Aircraft &aircraft : result.candidates)
     routeClient.refreshPending(aircraft.flight, routeContextForAircraft(aircraft));
   for(size_t i=0;i<result.routeTargets.count;++i) {
@@ -4891,6 +5247,8 @@ bool fetchLocalFlight() {
   const Aircraft *manual = manualAircraftSelection.resolve(result.candidates, now,
       hasSelection && selected.emergency, aircraftIdentity);
   if (manual) { selected = *manual; hasSelection = true; }
+  const bool trackingSelected=flightTracker.fresh(now) && trackedAircraft.available() && !(hasSelection && selected.emergency);
+  if(trackingSelected){selected=trackedAircraft[0];TrackingNavigation::reproject(selected,siteLatitude,siteLongitude,viewHeading);hasSelection=true;next.tracked=true;}
   if (hasSelection) {
     if (selected.emergency) {
       if (emergencyCount <= 1 || !emergencySelectionStarted ||
@@ -5002,13 +5360,15 @@ bool fetchLocalFlight() {
                               ? millis() : 0;
     next.verticalRateFpm = selected.hasVerticalRate
                                ? selected.verticalRateFpm : NAN;
+    next.courseDegrees=TrackingNavigation::reportedCourse(selected);
     next.bearing = selected.hasPosition ? selected.bearing : NAN;
     next.relativeBearing = selected.hasPosition
                                ? relativeBearing(selected.bearing, viewHeading)
                                : NAN;
     next.selectionReason = aircraftSelectionReason(
         selected, result.candidates, config, emergencyCount, emergencyIndex);
-    if (manual) next.selectionReason = uiText("Manuelle Radar-Auswahl", "Manual radar selection");
+    if(trackingSelected)next.selectionReason=uiText("Flugverfolgung","Flight tracking");
+    if (manual && !trackingSelected) next.selectionReason = uiText("Manuelle Radar-Auswahl", "Manual radar selection");
     if (selected.emergency || !selected.specialTypes.empty())
       markSpecialChronicleDisplayed(selected, next);
     updateDailyJournal(selected, next);
@@ -5137,6 +5497,7 @@ bool fetchLocalFlight() {
     networkLastError = "";
     xSemaphoreGive(flightMutex);
   }
+  publishTrackingView();
   lastAdsbSuccess = millis();
   lastAdsbError = "";
   Serial.printf("ADS-B: %u aircraft, %u candidates, selection %s\r\n",
@@ -5266,6 +5627,39 @@ String jsonEscape(String value) {
   return value;
 }
 
+
+String jsonNumberOrNull(float value, uint8_t decimals=1);
+void appendFlightTrackingJson(PsramBuffer &json) {
+ const uint32_t now=millis();const bool fresh=flightTracker.fresh(now);
+ json+="{\"active\":";json+=flightTracker.active(now)?"true":"false";
+ json+=",\"callsign\":\"";json+=jsonEscape(flightTracker.callsign());
+ json+="\",\"hex\":\"";json+=jsonEscape(flightTracker.hex());
+ json+="\",\"state\":\"";json+=flightTracker.state(now);
+ json+="\",\"fresh\":";json+=fresh?"true":"false";
+ json+=",\"age_seconds\":";json+=flightTracker.seen()?String(flightTracker.age(now)/1000):String("null");
+ json+=",\"remaining_seconds\":";json+=String((flightTracker.remainingMs(now)+999)/1000);
+ json+=",\"phase\":\"";json+=fresh?FlightTracking::code(flightTracker.phase(now)):"unknown";
+ json+="\",\"phase_text\":\"";json+=jsonEscape(fresh?FlightTracking::text(flightTracker.phase(now),uiEnglish):uiText("Keine aktuelle Flugphase","No current flight phase"));
+ json+="\",\"geographic_text\":\"";json+=jsonEscape(fresh?trackingPlace.name:"");
+ json+="\",\"geographic_code\":\"";json+=jsonEscape(fresh?trackingPlace.code:"");
+ json+="\",\"geographic_approximate\":true,\"near_airport\":\"";json+=jsonEscape(fresh?trackingAirport:"");
+ json+="\",\"source\":\"";json+=jsonEscape(trackingSource);
+ json+="\",\"error\":\"";json+=jsonEscape(trackingError);
+ json+="\",\"http_status\":";json+=String(trackingHttp);
+ const auto nav=fresh?currentTrackingNavigation():TrackingNavigation::Values{};
+ json+=",\"distance_km\":";json+=jsonNumberOrNull(nav.distanceKm);
+ json+=",\"bearing_degrees\":";json+=jsonNumberOrNull(nav.bearing);
+ json+=",\"bearing_compass\":\"";json+=TrackingNavigation::compass(nav.bearing,uiEnglish);json+="\"";
+ json+=",\"relative_bearing\":";json+=jsonNumberOrNull(nav.relative);
+ json+=",\"look_direction\":\"";json+=TrackingNavigation::relativeText(nav.relative,uiEnglish);json+="\"";
+ json+=",\"course_degrees\":";json+=jsonNumberOrNull(nav.course);
+ json+=",\"course_compass\":\"";json+=TrackingNavigation::compass(nav.course,uiEnglish);json+="\"";
+ const auto destination=currentTrackingDestination();
+ json+=",\"destination\":\"";json+=jsonEscape(destination.code);json+="\"";
+ json+=",\"destination_name\":\"";json+=jsonEscape(destination.name);json+="\"";
+ json+=",\"samples\":";json+=String(flightTracker.samples());
+ json+=",\"psram_bytes\":";json+=String(trackedAircraft.allocatedBytes());json+="}";
+}
 
 void sendPsramResponse(const char *type, const PsramBuffer &body,
                        size_t offset=0, size_t count=SIZE_MAX, int statusCode=200) {
@@ -5897,7 +6291,7 @@ String numberOrDash(float value, uint8_t decimals = 1) {
 }
 
 
-String jsonNumberOrNull(float value, uint8_t decimals = 1) {
+String jsonNumberOrNull(float value, uint8_t decimals) {
   if (isnan(value)) return "null";
   String text(value, static_cast<unsigned int>(decimals));
   text.trim();
@@ -6403,6 +6797,98 @@ void appendLookupStatusHtml(PsramBuffer &html) {
       uiText("Lookup-Datei verwalten", "Manage lookup file") + "</a></section>";
 }
 
+const char* adsbPacingState(AdsbPacing::Wait state) {
+  switch(state){
+    case AdsbPacing::Wait::Ready:return "ready";
+    case AdsbPacing::Wait::Offline:return "offline";
+    case AdsbPacing::Wait::Clock:return "clock";
+    case AdsbPacing::Wait::Settling:return "synchronizing";
+    case AdsbPacing::Wait::Slot:return "time_slot";
+    case AdsbPacing::Wait::RateLimit:return "rate_limit";
+    default:return "capacity";
+  }
+}
+void appendAdsbPacingJson(PsramBuffer &json) {
+  const auto p=AdsbPeerPacing::snapshot();
+  json+="{\"state\":\""+String(adsbPacingState(p.wait))+"\",\"peer_count\":"+String(p.peers)+",\"slot\":"+String(p.slot+1);
+  json+=",\"interval_ms\":"+String(p.intervalMs)+",\"wait_ms\":"+String(p.waitMs)+",\"pause_ms\":"+String(p.pauseMs)+",\"backoff_level\":"+String(p.level);
+  json+=",\"group\":"+String(p.group)+",\"grants\":"+String(p.grants)+",\"rate_limit_responses\":"+String(p.limited)+",\"shared_pauses\":"+String(p.sharedPauses);
+  json+=",\"coordination_stack_free_bytes\":"+String(AdsbPeerPacing::stackFreeBytes())+"}";
+}
+void appendAdsbPacingHtml(PsramBuffer &html) {
+  const auto p=AdsbPeerPacing::snapshot();
+  html+="<div class='status'><span>"+String(uiText("adsb.fi-Abfragetakt","adsb.fi request pacing"))+"</span><b>"+
+      String(p.peers)+uiText(" Controller · eigenes Zeitfenster "," controllers · own slot ")+String(p.slot+1)+" · "+String(p.intervalMs/1000.0F,1)+" s</b><span>"+
+      uiText("Abfragestatus","Request state")+"</span><b>";
+  switch(p.wait){
+    case AdsbPacing::Wait::RateLimit:html+=uiText("Pause nach HTTP 429: ","Pause after HTTP 429: ")+String((p.pauseMs+999)/1000)+" s";break;
+    case AdsbPacing::Wait::Clock:html+=uiText("Wartet auf gültige Uhrzeit","Waiting for valid clock");break;
+    case AdsbPacing::Wait::Settling:html+=uiText("Controller stimmen sich ab","Controllers synchronizing");break;
+    case AdsbPacing::Wait::Offline:html+=uiText("Lokale Abstimmung nicht erreichbar","Local coordination unavailable");break;
+    case AdsbPacing::Wait::Capacity:html+=uiText("Zu viele Controller in der Abfragegruppe","Too many controllers in request group");break;
+    default:html+=uiText("Zeitfenster in ","Time slot in ")+String(p.waitMs/1000.0F,1)+" s";
+  }
+  html+="</b><span>"+String(uiText("Eigene 429 / übernommene Pausen","Own 429 / shared pauses"))+"</span><b>"+String(p.limited)+" / "+String(p.sharedPauses)+"</b></div>";
+}
+
+void appendAdsbSourceDiagnosticsJson(PsramBuffer &json) {
+  const uint32_t now=millis();
+  json += "[";
+  for (uint8_t source=0;source<3;++source) {
+    const auto &d=adsbSourceDiagnostics[source];
+    if (source) json += ",";
+    json += "{\"source\":"+String(source+1)+",\"name\":\""+jsonEscape(adsbSourceName(source))+"\"";
+    json += ",\"configured\":"; json += adsbSourceConfigured(source)?"true":"false";
+    json += ",\"attempts\":"+String(d.attempts)+",\"successes\":"+String(d.successes)+",\"failures\":"+String(d.failures);
+    json += ",\"last_attempt_age_seconds\":"; json += d.attempts?String(uint32_t(now-d.lastAttemptMs)/1000):String("null");
+    json += ",\"last_success_age_seconds\":"; json += d.successes?String(uint32_t(now-d.lastSuccessMs)/1000):String("null");
+    json += ",\"duration_ms\":"+String(d.durationMs)+",\"http_status\":"+String(d.httpStatus);
+    json += ",\"accepted\":"; json += d.accepted?"true":"false";
+    json += ",\"geographic_rejection\":"; json += d.geographicRejection?"true":"false";
+    json += ",\"fresh_positions\":"+String(d.coverage.freshPositions)+",\"positions_in_range\":"+String(d.coverage.positionsInRange);
+    json += ",\"nearest_position_km\":"; json += isfinite(d.coverage.nearestKm)?String(d.coverage.nearestKm,1):String("null");
+    json += ",\"latitude\":"+String(d.latitude,6)+",\"longitude\":"+String(d.longitude,6)+",\"coverage_radius_km\":"+String(d.radiusKm,1);
+    json += ",\"last_error\":";
+    if (!d.failures) json += "null";
+    else {
+      json += "{\"text\":\""+jsonEscape(String(d.lastError))+"\",\"age_seconds\":"+String(uint32_t(now-d.lastErrorMs)/1000);
+      json += ",\"http_status\":"+String(d.errorHttpStatus)+",\"geographic_rejection\":";
+      json += d.errorGeographic?"true":"false";
+      json += ",\"latitude\":"+String(d.errorLatitude,6)+",\"longitude\":"+String(d.errorLongitude,6)+"}";
+    }
+    json += "}";
+  }
+  json += "]";
+}
+
+void appendAdsbSourceDiagnosticsHtml(PsramBuffer &html) {
+  html += "<details id='adsbSourceDiagnosis' class='statusCard wide'><summary>"+
+      String(uiText("ADS-B-Quellendiagnose","ADS-B source diagnostics"))+"</summary>";
+  appendAdsbPacingHtml(html);
+  for (uint8_t source=0;source<3;++source) {
+    const auto &d=adsbSourceDiagnostics[source];
+    html += "<h4>"+htmlEscape(adsbSourceName(source))+"</h4><div class='status'><span>"+
+        uiText("Letzter Abruf","Last request")+"</span><b>";
+    html += !adsbSourceConfigured(source)?String(uiText("nicht konfiguriert","not configured")):
+        !d.attempts?String(uiText("noch nicht abgefragt","not queried yet")):
+        String(d.accepted?uiText("verwendbar","usable"):uiText("fehlgeschlagen / verworfen","failed / rejected"))+" · "+ageText(d.lastAttemptMs)+" · HTTP "+String(d.httpStatus);
+    html += "</b><span>"+String(uiText("Abrufe / Erfolge / Fehler","Requests / successes / failures"))+"</span><b>"+
+        String(d.attempts)+" / "+String(d.successes)+" / "+String(d.failures)+"</b><span>"+
+        uiText("Frische Positionen / im Erfassungsbereich","Fresh positions / in coverage area")+"</span><b>"+
+        String(d.coverage.freshPositions)+" / "+String(d.coverage.positionsInRange)+"</b><span>"+
+        uiText("Nächste Position / Erfassungsradius","Nearest position / coverage radius")+"</span><b>"+
+        (isfinite(d.coverage.nearestKm)?String(d.coverage.nearestKm,1):String("--"))+" / "+String(d.radiusKm,1)+" km</b><span>"+
+        uiText("Letzter gespeicherter Fehler","Last recorded error")+"</span><b>";
+    if (!d.failures) html += uiText("keiner","none");
+    else html += htmlEscape(String(d.lastError))+" · "+ageText(d.lastErrorMs)+" · HTTP "+String(d.errorHttpStatus)+
+        "<br>"+uiText("Standort: ","Site: ")+String(d.errorLatitude,6)+" / "+String(d.errorLongitude,6);
+    html += "</b></div>";
+  }
+  html += "<p class='muted'>"+String(uiText(
+      "Fehler bleiben auch nach erfolgreichen Abrufen bis zum Neustart oder nächsten Fehler derselben Quelle erhalten. Lokale Ersatzquellen benötigen eine frische Position im Radar-Erfassungsbereich vor den Anzeige-Filtern; ohne Nachweis wird die Antwort verworfen. Ein leerer Feed der bevorzugten Quelle und standortgebundene adsb.fi-Abfragen bleiben zulässig.",
+      "Errors survive successful requests until reboot or the next error from the same source. Local fallback feeds need a fresh position in the radar coverage area before display filters; without evidence the response is rejected. Empty preferred feeds and site-scoped adsb.fi queries remain valid."))+"</p></details>";
+}
+
 void appendRouteDiagnosticsHtml(PsramBuffer &html) {
   const auto &diagnostics = routeClient.diagnostics();
   html += "<details id='routeDiagnosis' class='statusCard wide'><summary>" +
@@ -6487,6 +6973,7 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += F(">Status</a><a href='/config'");
   if (configurationPage) html += F(" class='active'");
   html += F(">Konfiguration</a><a href='/display'>FlightWall</a><a href='/update'>Firmware-Update</a></nav>");
+  html += flightTrackingUi(uiEnglish);
   if (configurationPage) {
     html += F("<form method='post' action='/save'>");
     html += settingsProfilesUi(uiEnglish);
@@ -7134,6 +7621,7 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += F("</b><span>Letzter Erfolg</span><b>");
   html += ageText(lastAdsbSuccess);
   html += F("</b></div></section>");
+  appendAdsbSourceDiagnosticsHtml(html);
   appendRouteDiagnosticsHtml(html);
   appendLookupStatusHtml(html);
   html += F("<section class='statusCard'><h3>Konfiguration</h3><div class='status'><span>Standort / Blickrichtung</span><b>");
@@ -7289,6 +7777,9 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
   html += String(BIT_DEPTH) + " Bit";
   html += F("</b><span>Matrix-Refresh</span><b>");
   html += String(matrixRefreshHz) + " Hz";
+#ifdef FLIGHTWALL_TIMING_DIAG
+  html += "</b><span>Matrix-Timing</span><b><a href='/matrix-timing'>Timing-Diagnose</a>";
+#endif
   html += F("</b><span>Bildübergabe</span><b>");
   html += String(matrixShowLastUs) + " / max. " +
           String(matrixShowMaxUs) + " µs";
@@ -8424,6 +8915,7 @@ void runManualNetworkJob() {
     if (!runRouteTestJob()) return;
   } else {
     const bool success = fetchLocalFlight();
+    if(!success && adsbPollDeferred)return;
     manualNetworkJob.page = "<!doctype html><html><meta name='viewport' content='width=device-width'><body><h1>ADS-B-Test</h1><p>";
     manualNetworkJob.page += success ? uiText("Verbindung erfolgreich.", "Connection successful.")
                                     : uiText("Verbindung fehlgeschlagen oder durch neuere Einstellungen abgebrochen.", "Connection failed or superseded by newer settings.");
@@ -8445,6 +8937,33 @@ void handleWebDisplay() {
 }
 
 
+void handleFlightTracking() {
+ webServer.sendHeader("Cache-Control","no-store");
+ if(webServer.method()==HTTP_POST){
+  if(!otaAuthenticated())return;
+  if(webServer.header("X-FlightWall-Tracking")!="1"){webServer.send(403,"application/json","{\"error\":\"Request header missing\"}");return;}
+  const String action=webServer.arg("action");
+  if(action=="stop"){stopFlightTracking();manualAircraftSelection.clear();noteWebMutation();}
+  else if(action=="start"||action=="current"){
+   String call=webServer.arg("callsign"),minutes=webServer.arg("minutes");
+   if(action=="current"){
+    if(xSemaphoreTake(flightMutex,pdMS_TO_TICKS(100))==pdTRUE){call=networkFlight.available&&networkFlight.flight!=networkFlight.hex?networkFlight.flight:String("");xSemaphoreGive(flightMutex);}
+    else{webServer.send(503,"application/json","{\"error\":\"Current aircraft unavailable\"}");return;}
+   }
+   bool valid=minutes.length()>0&&minutes.length()<=4;
+   for(size_t i=0;i<minutes.length();++i)valid=valid&&isDigit(minutes[i]);
+   char normalized[13];
+   if(!valid||minutes.toInt()>1440||!FlightTracking::normalize(call.c_str(),normalized,sizeof(normalized))){webServer.send(400,"application/json","{\"error\":\"ADS-B callsign (3-12 letters/digits) and duration 0-1440 min required\"}");return;}
+   if(!trackedAircraft.available()){webServer.send(503,"application/json","{\"error\":\"Tracking PSRAM unavailable\"}");return;}
+   stopFlightTracking();flightTracker.start(normalized,millis(),minutes.toInt());
+   trackedAircraft[0]={};trackingPlace={};trackingAirport[0]=0;trackingLocalSeen=trackingLastQuery=0;
+   trackingAlternate=false;trackingHttp=0;trackingSource="";trackingError="";
+   manualAircraftSelection.clear();publishTrackingView();noteWebMutation();
+  }else{webServer.send(400,"application/json","{\"error\":\"Unknown tracking action\"}");return;}
+ }
+ PsramBuffer json;appendFlightTrackingJson(json);sendPsramResponse("application/json",json);
+}
+
 void handleRadarSelection() {
   webServer.sendHeader("Cache-Control", "no-store");
   if (!webServer.hasArg("id")) {
@@ -8452,6 +8971,7 @@ void handleRadarSelection() {
   }
   const String id = webServer.arg("id");
   if (!id.length()) {
+    stopFlightTracking();
     manualAircraftSelection.clear();
 #if FLIGHTWALL_HAS_MATRIX
     finderRequestRevision.fetch_add(1, std::memory_order_release);
@@ -8472,6 +8992,7 @@ void handleRadarSelection() {
     xSemaphoreGive(flightMutex);
   }
   if (!found) { webServer.send(409, "application/json", "{\"ok\":false}"); return; }
+  stopFlightTracking();
   manualAircraftSelection.select(identity, millis());
 #if FLIGHTWALL_HAS_MATRIX
   finderRequestedAt.store(millis(), std::memory_order_relaxed);
@@ -8495,8 +9016,13 @@ void handleDisplayApi() {
       webRadarPoints[index] = networkRadarPoints[index];
     if (radarTrailStorage) radarTrailStorage->publishWeb(webRadarPointCount);
     error = networkLastError;
-    updated = networkLastSuccessfulPoll;
+    updated = shown.tracked?networkTrackingView.seenAt:networkLastSuccessfulPoll;
     xSemaphoreGive(flightMutex);
+  }
+  if(shown.tracked && !flightTracker.fresh(millis()))shown.available=false;
+  if(shown.tracked && shown.available){
+    const auto nav=currentTrackingNavigation();shown.distanceKm=nav.distanceKm;shown.bearing=nav.bearing;
+    shown.relativeBearing=nav.relative;shown.courseDegrees=nav.course;shown.direction=TrackingNavigation::compass(nav.bearing,uiEnglish);
   }
   PsramBuffer json;
   json.reserve(25000);
@@ -8609,11 +9135,14 @@ void handleDisplayApi() {
           ",\"vertical_rate_fpm\":" +
               jsonNumberOrNull(shown.verticalRateFpm, 0) +
           ",\"bearing\":" + jsonNumberOrNull(shown.bearing, 0) +
+          ",\"course_degrees\":" + jsonNumberOrNull(shown.courseDegrees,0) +
+          ",\"course_compass\":\"" + TrackingNavigation::compass(shown.courseDegrees,uiEnglish) + "\"" +
           ",\"relative_bearing\":" +
               jsonNumberOrNull(shown.relativeBearing) + "}";
   json += ",\"weather\":";
   json += weatherDisplayJson();
   json += ",\"wind_warning\":";json += windWarningJson();
+  json += ",\"flight_tracking\":";appendFlightTrackingJson(json);
   json += '}';
   webServer.sendHeader("Cache-Control", "no-store");
   sendPsramResponse("application/json; charset=utf-8", json);
@@ -8621,6 +9150,19 @@ void handleDisplayApi() {
 
 
 PsramBuffer wifiScanDiagnosticJson();
+
+#ifdef FLIGHTWALL_TIMING_DIAG
+void handleMatrixTimingApi() {
+  webServer.sendHeader("Cache-Control","no-store");
+  if(!matrixTimingWebSnapshot.available()||!_PM_timingSnapshot(&matrixTimingWebSnapshot[0])){
+    webServer.send(503,"application/json","{\"error\":\"Timing snapshot unavailable\"}");return;
+  }
+  PsramBuffer json;
+  appendMatrixTimingJson(json,matrixTimingWebSnapshot[0],ESP.getCpuFreqMHz(),matrixRefreshHz,
+      BRIGHTNESS_LEVELS[quietMatrixDimming()?0:brightnessIndex],FLIGHTWALL_MATRIX_HEIGHT);
+  sendPsramResponse("application/json; charset=utf-8",json);
+}
+#endif
 
 void handleStatusApi() {
   const RouteMemorySnapshot statusMemory = routeMemorySnapshot();
@@ -8863,6 +9405,9 @@ void handleStatusApi() {
   json += String(BIT_DEPTH);
   json += ",\"matrix_refresh_hz\":";
   json += String(matrixRefreshHz);
+#ifdef FLIGHTWALL_TIMING_DIAG
+  json += ",\"matrix_timing_diagnostic\":true";
+#endif
   json += ",\"matrix_show_count\":";
   json += String(matrixShowCount);
   json += ",\"matrix_show_last_us\":";
@@ -8896,6 +9441,10 @@ void handleStatusApi() {
   json += String(automaticAdsbFailover ? "true" : "false");
   json += ",\"adsb_failover_active\":";
   json += String(currentAdsbSource != activeAdsbSource ? "true" : "false");
+  json += ",\"adsb_pacing\":";
+  appendAdsbPacingJson(json);
+  json += ",\"adsb_sources\":";
+  appendAdsbSourceDiagnosticsJson(json);
   json += ",\"site_name\":\"";
   json += jsonEscape(siteName);
   json += "\"";
@@ -9212,6 +9761,7 @@ void handleStatusApi() {
   json += ",\"allocated_bytes\":"; json += String(statisticsTableBytes());
   json += ",\"allocation_failures\":"; json += String(statisticsTableFailures());
   json += "}";
+  json += ",\"flight_tracking\":";appendFlightTrackingJson(json);
   json += ",\"persistent_text_memory\":";
   appendPersistentTextMemoryJson(json);
   json += ",\"temporary_memory\":";
@@ -10099,8 +10649,8 @@ void mqttTask(void *) {
 void startWebServer() {
   if (webServerStarted) return;
   if (!webServerConfigured) {
-    const char* lookupHeaders[] = {"X-FlightWall-Lookup", "X-FlightWall-Profiles", "X-FlightWall-Config"};
-    webServer.collectHeaders(lookupHeaders, 3);
+    const char* lookupHeaders[] = {"X-FlightWall-Lookup", "X-FlightWall-Profiles", "X-FlightWall-Config", "X-FlightWall-Tracking"};
+    webServer.collectHeaders(lookupHeaders, 4);
     webServer.on("/lookups", HTTP_GET, handleLookupPage);
     webServer.on("/lookups/upload", HTTP_POST, finishLookupUpload, handleLookupUpload);
     webServer.on("/lookups/initialize", HTTP_POST, handleLookupInitialize);
@@ -10113,6 +10663,10 @@ void startWebServer() {
                            true);
       webServer.send(302, "text/plain; charset=utf-8", "FlightWall");
     });
+#ifdef FLIGHTWALL_TIMING_DIAG
+    webServer.on("/api/matrix-timing",HTTP_GET,handleMatrixTimingApi);
+    webServer.on("/matrix-timing",HTTP_GET,[](){webServer.send_P(200,"text/html; charset=utf-8",matrixTimingPage);});
+#endif
     webServer.on("/status", HTTP_GET, []() {
       pulseWebActivity();
       webServer.sendHeader("Cache-Control", "no-store");
@@ -10127,6 +10681,8 @@ void startWebServer() {
       pulseWebActivity();
       handleWebDisplay();
     });
+    webServer.on("/api/flight-tracking", HTTP_GET, handleFlightTracking);
+    webServer.on("/api/flight-tracking", HTTP_POST, handleFlightTracking);
     webServer.on("/api/display", HTTP_GET, handleDisplayApi);
     webServer.on("/api/site-airports", HTTP_GET, handleSiteAirports);
     webServer.on("/api/radar-selection", HTTP_POST, handleRadarSelection);
@@ -10379,7 +10935,7 @@ void networkTask(void *) {
       wifiWasConnected = true;
       startWebServer();
       fetchLocalFlight();
-      lastPoll = millis();
+      lastPoll = millis() - (adsbPollDeferred?POLL_INTERVAL_MS-min(POLL_INTERVAL_MS,adsbDeferredMs):0);
     } else {
       startSetupAccessPoint();
     }
@@ -10422,17 +10978,20 @@ void networkTask(void *) {
         connectWiFi(10000);
       }
       if (manualAircraftSelection.expire(now)) pollRequested = true;
+      if(flightTracker.expire(now))stopFlightTracking();
       if (wifiConnected && !otaPreparing && !otaInProgress && !otaRebootAt && !manualRebootAt) {
         if (manualNetworkJob.queued && manualNetworkJob.kind != ManualJobKind::Mqtt &&
             (!manualNetworkJob.running || uint32_t(now - manualNetworkJob.lastStepMs) >= 250U)) {
           manualNetworkJob.lastStepMs = now;
           runManualNetworkJob();
         }
+        if(!manualNetworkJob.running)serviceFlightTracking();
         if ((!manualNetworkJob.running || manualNetworkJob.kind == ManualJobKind::Route) &&
             (pollRequested || now - lastPoll >= POLL_INTERVAL_MS)) {
           pollRequested = false;
           lastPoll = now;
           fetchLocalFlight();
+          if(adsbPollDeferred)lastPoll=millis()-POLL_INTERVAL_MS+min(POLL_INTERVAL_MS,adsbDeferredMs);
         }
       }
       {
@@ -10467,6 +11026,10 @@ void setup() {
       statisticsReady ? "ready" : "UNAVAILABLE - collection disabled",
       static_cast<unsigned>(statisticsTableBytes()),
       static_cast<unsigned>(statisticsTableFailures()));
+  trackedAircraft.allocate();
+#ifdef FLIGHTWALL_TIMING_DIAG
+  matrixTimingWebSnapshot.allocate();matrixTimingDisplaySnapshot.allocate();
+#endif
   weatherTrendHistory.allocate();
   displayTaskHandle = xTaskGetCurrentTaskHandle();
   initializeLookupOverrides();
@@ -10729,6 +11292,7 @@ void setup() {
       String(uiText("Standort nicht benannt", "Site not named")));
   drawStatus("FLIGHTWALL", uiText("VERBINDET...", "CONNECTING..."));
 #endif
+  if(!AdsbPeerPacing::begin())Serial.println("ADS-B coordination unavailable");
   if (xTaskCreatePinnedToCore(mqttTask,"mqtt",8192,nullptr,tskIDLE_PRIORITY,&mqttTaskHandle,0)!=pdPASS) {
     Serial.println("Cannot create MQTT task");while(true)delay(1000);
   }
@@ -10760,6 +11324,21 @@ void serviceMatrixDiagnostics(uint32_t now) {
       (static_cast<uint64_t>(frameCount) * 1000ULL) /
       elapsed);
   lastSample = now;
+#ifdef FLIGHTWALL_TIMING_DIAG
+  static uint32_t lastTimingLog=0;
+  if(now-lastTimingLog>=30000 && matrixTimingDisplaySnapshot.available() &&
+      _PM_timingSnapshot(&matrixTimingDisplaySnapshot[0])){
+    lastTimingLog=now;const auto&snapshot=matrixTimingDisplaySnapshot[0];const unsigned mhz=ESP.getCpuFreqMHz();
+    for(unsigned p=0;p<FW_TIMING_PLANES;++p)
+      Serial.printf("Matrix timing P%u n=%lu T0=%.3fus period=%.3fus irq=%.3fus OE=%.3fus stop/start=%.3f/%.3fus DMA prep/observed=%.3f/%.3fus counter=%.3fus\r\n",
+          p,static_cast<unsigned long>(snapshot.plane[p][FW_IRQ_INTERVAL].count),
+          matrixTimingMean(snapshot,p,FW_BASE_BEFORE,mhz),matrixTimingMean(snapshot,p,FW_REQUESTED_PERIOD,mhz),
+          matrixTimingMean(snapshot,p,FW_IRQ_INTERVAL,mhz),matrixTimingMean(snapshot,p,FW_OE_WINDOW,mhz),
+          matrixTimingMean(snapshot,p,FW_TIMER_STOP,mhz),matrixTimingMean(snapshot,p,FW_TIMER_START,mhz),
+          matrixTimingMean(snapshot,p,FW_DMA_PREPARE,mhz),matrixTimingMean(snapshot,p,FW_DMA_OBSERVED,mhz),
+          matrixTimingMean(snapshot,p,FW_STOPPED_COUNTER,mhz));
+  }
+#endif
 }
 
 

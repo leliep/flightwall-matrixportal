@@ -5,6 +5,7 @@
 #include "Aircraft.hpp"
 
 struct ProcessingConfig {
+  const char* trackedCallsign = nullptr;
   double latitude = 0.0;
   double longitude = 0.0;
   float maxPositionAgeSeconds = 15.0F;

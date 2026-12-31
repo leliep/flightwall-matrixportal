@@ -1,0 +1,28 @@
+{
+  "license": "public domain",
+  "terms": "https://www.naturalearthdata.com/about/terms-of-use/",
+  "data": [
+    {
+      "url": "https://naturalearth.s3.amazonaws.com/10m_cultural/ne_10m_admin_0_map_subunits.zip",
+      "sha256": "c2fd677e0ef254d7d6d37c92f9779a0ff69c2ab66f503dbe2a6f0cf4bbd8a199",
+      "version": "5.1.1"
+    },
+    {
+      "url": "https://naturalearth.s3.amazonaws.com/110m_cultural/ne_110m_admin_0_countries.zip",
+      "sha256": "0f243aeac8ac6cf26f0417285b0bd33ac47f1b5bdb719fd3e0df37d03ea37110",
+      "version": "5.1.1"
+    },
+    {
+      "url": "https://naturalearth.s3.amazonaws.com/10m_physical/ne_10m_geography_marine_polys.zip",
+      "sha256": "a2d3395904c41e718e02c3ec5bc988712164c524c236fad32d95d282ca303b2a",
+      "version": "5.1.0"
+    }
+  ],
+  "quantization_degrees": 0.01,
+  "simplification_degrees": {
+    "countries": 0.08,
+    "uk_subdivisions": 0.035,
+    "marine": 0.12
+  },
+  "caution": "Coarse situational labels only; not navigation or legal boundaries."
+}

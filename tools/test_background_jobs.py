@@ -33,8 +33,12 @@ void noteWebMutation(){++applicationRevision;}
 String networkLastError;
 uint32_t manualRebootAt=0;bool requireRestart=false;
 int applyCalls=0;bool applyWebSettings(){++applyCalls;if(requireRestart)manualRebootAt=500;return true;}
+using std::min;
+uint32_t fakeNow=0;uint32_t millis(){return fakeNow;}
+bool deferredFetch=false,adsbPollDeferred=false;uint32_t adsbDeferredMs=250;
+void serviceFlightTracking(){}
 int adsbCalls=0;
-bool fetchLocalFlight(){++adsbCalls;return true;}
+bool fetchLocalFlight(){++adsbCalls;adsbPollDeferred=deferredFetch;return !deferredFetch;}
 struct Server {
  String id;int status=0;std::string body;size_t contentLength=0;std::map<std::string,std::string> headers;
  String arg(const char*){return id;}
@@ -54,7 +58,7 @@ bool runRouteTestJob(){
 '''+''.join(function(f) for f in ['bool prepareManualNetworkJob(', 'void redirectToManualNetworkJob(', 'void handleManualNetworkJobResult(', 'void runManualNetworkJob(', 'void handleAdsbTest('])+r'''
 bool wifiConnected=true,otaPreparing=false,otaInProgress=false,pollRequested=false;
 uint32_t otaRebootAt=0,lastPoll=0;constexpr uint32_t POLL_INTERVAL_MS=500;
-void networkCycle(uint32_t now){
+void networkCycle(uint32_t now){fakeNow=now;
 '''+scheduler+r'''
 }
 
@@ -95,6 +99,11 @@ int main(){
  auto before=adsbCalls;networkCycle(1000);
  assert(manualNetworkJob.running && manualNetworkJob.queued && adsbCalls==before+1);
  networkCycle(1500);assert(adsbCalls==before+2); // waiting test never starves ADS-B
+ // Waiting for an upstream slot/cooldown keeps the manual test queued and pollable.
+ manualNetworkJob={};deferredFetch=true;assert(prepareManualNetworkJob(ManualJobKind::Adsb));
+ runManualNetworkJob();assert(manualNetworkJob.running&&manualNetworkJob.queued&&!manualNetworkJob.done);
+ webServer.id=String(manualNetworkJob.id);handleManualNetworkJobResult();assert(webServer.status==202);
+ deferredFetch=false;runManualNetworkJob();assert(manualNetworkJob.done&&!manualNetworkJob.running);
  manualNetworkJob={};assert(temporaryPsramStats().allocatedBytes==0);
  std::cout<<"Background jobs: bounded slot, running/queued conflict, concurrent polling, result HTTP status, expiry, replacement, wrap and PSRAM cleanup passed\n";
 }

@@ -1,7 +1,12 @@
+#include "RouteCallsign.hpp"
 #include "TemporaryPsram.hpp"
 #include "AdsbClient.hpp"
 #include "NetworkRecovery.hpp"
 #include "NetworkIo.hpp"
+#include "Geo.hpp"
+#include "AdsbPacing.hpp"
+#include <ctime>
+#include <cmath>
 
 #include <ArduinoJson.h>
 #include <HTTPClient.h>
@@ -41,9 +46,13 @@ AdsbResult AdsbClient::fetch(const ProcessingConfig& config) {
   http.addHeader("User-Agent",
                  "FlightWall-MatrixPortal/3 (+https://github.com/leliep/flightwall-matrixportal)");
 
+  const char*responseHeaders[]={"Retry-After"};
+  http.collectHeaders(responseHeaders,1);
   int status;
   { NetworkIoScope io; status = http.GET(); }
   if (networkOperationCancelled()) { { NetworkIoScope io; http.end(); } return result; }
+  result.httpStatus = status;
+  if(status==429)result.retryAfterSeconds=AdsbPacing::retryAfter(http.header("Retry-After").c_str(),uint64_t(time(nullptr)));
   result.transportFailed = NetworkRecovery::isTransportFailure(status);
   result.httpResponded = status > 0;
   if (status != HTTP_CODE_OK) {
@@ -107,10 +116,39 @@ AdsbResult AdsbClient::fetch(const ProcessingConfig& config) {
   result.candidates.reserve(std::min<size_t>(rawAircraft.size(), 64));
   for (JsonObjectConst raw : rawAircraft) {
     const bool fresh = raw["seen"].isNull() ||
-        raw["seen"].as<float>() <= config.maxPositionAgeSeconds;
+        (std::isfinite(raw["seen"].as<float>()) && raw["seen"].as<float>() >= 0 &&
+         raw["seen"].as<float>() <= config.maxPositionAgeSeconds);
     if (fresh) {
       const uint64_t identity = aircraftIdentityFromJson(raw);
       if (identity) result.observedAircraftIdentities.push_back(identity);
+    }
+    const bool positionFresh = raw["seen_pos"].isNull() ||
+        (std::isfinite(raw["seen_pos"].as<float>()) && raw["seen_pos"].as<float>() >= 0 &&
+         raw["seen_pos"].as<float>() <= config.maxPositionAgeSeconds);
+    if (fresh && positionFresh && raw["lat"].is<double>() && raw["lon"].is<double>()) {
+      const double lat=raw["lat"].as<double>(), lon=raw["lon"].as<double>();
+      if (std::isfinite(lat) && std::isfinite(lon) && std::abs(lat)<=90 && std::abs(lon)<=180) {
+        result.coverage.observe(distanceKm(config.latitude,config.longitude,lat,lon),
+            config.candidateRadiusKm>0 ? config.candidateRadiusKm : config.radiusKm*2);
+      }
+    }
+    if (config.trackedCallsign && fresh && positionFresh && !raw["seen_pos"].isNull() && result.tracked.size()<2 &&
+        raw["lat"].is<double>() && raw["lon"].is<double>() &&
+        std::isfinite(raw["lat"].as<double>()) && std::isfinite(raw["lon"].as<double>()) &&
+        std::abs(raw["lat"].as<double>())<=90 && std::abs(raw["lon"].as<double>())<=180) {
+      String call=raw["flight"] | "";call.trim();call.toUpperCase();
+      if(routeCallsignMatches(config.trackedCallsign,call.c_str())) {
+        ProcessingConfig tracking=config;tracking.candidateRadiusKm=40050;
+        tracking.maximumAltitudeFt=0;tracking.hideSportAircraft=false;
+        Aircraft target;
+        if(aircraftFromJson(raw,tracking,target) && target.hasPosition &&
+           std::isfinite(target.latitude) && std::isfinite(target.longitude) &&
+           std::abs(target.latitude)<=90 && std::abs(target.longitude)<=180) {
+          const float age=raw["seen_pos"] | 0.0f;
+          target.positionEpoch=result.feedTimestamp>age ? result.feedTimestamp-static_cast<uint32_t>(age):0;
+          result.tracked.push_back(std::move(target));
+        }
+      }
     }
     Aircraft aircraft;
     ProcessingConfig acquisition=config;

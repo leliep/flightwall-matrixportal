@@ -77,7 +77,10 @@ pio device monitor -b 115200
   weiterhin interne Speicherreserven. Die Statusseite zeigt freien internen
   RAM, größten freien Block, Stackreserven und TLS-Messungen nach Freigabe.
 
-Die Matrix arbeitet mit 3 Bit je Farbkanal und sieben Helligkeitsstufen.
+Die Matrix arbeitet ab .149 mit 4 Bit je Farbkanal (4096 RGB-Farben) und
+sieben Helligkeitsstufen. Vorbereitete DMA-Transfers und eine Mindestperiode
+von 13 µs erhöhen die Refresh-Rate; Pixeltakt und DMA-Sicherheitszeiten
+bleiben erhalten. Die Timing-Diagnose ist in beiden Matrix-Builds enthalten.
 128×64 hat gegenüber 128×32 einen höheren Bedarf für Canvas und Ansteuerung;
 dafür gibt es ein separates Buildziel. Drehung und Animationen verwenden
 keinen zusätzlichen vollständigen Bildpuffer.

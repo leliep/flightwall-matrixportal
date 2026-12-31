@@ -21,7 +21,8 @@ uint64_t identify(const Candidate &p){return p.id;}
 uint32_t clockMs=1000;uint32_t millis(){return clockMs;}
 ManualAircraftSelection manualAircraftSelection;
 std::atomic<uint32_t>finderRequestRevision{0},finderRequestedAt{0};
-int revision=0;void noteWebMutation(){++revision;}
+int revision=0;void stopFlightTracking(){}
+void noteWebMutation(){++revision;}
 struct Server {String id;bool has=true;int code=0;
  bool hasArg(const char*){return has;}String arg(const char*){return id;}
  void sendHeader(const char*,const char*){}void send(int n,const char*,const char*){code=n;}

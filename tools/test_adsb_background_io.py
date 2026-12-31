@@ -9,8 +9,8 @@ fake=r'''
 #include <istream>
 #include <streambuf>
 #include <string>
-extern int blockAt,endCalls;
-extern std::string aircraftBody;
+extern int blockAt,endCalls,httpCode;
+extern std::string aircraftBody,retryHeader;
 void awaitWeb(int);
 class WiFiClient {};
 class WiFiClientSecure {public:void setInsecure(){}};
@@ -26,11 +26,12 @@ struct Buffer:std::streambuf {
 class HTTPClient {
  Buffer buffer;std::istream stream{&buffer};
  public:
+ void collectHeaders(const char**,size_t){} String header(const char*){return String(retryHeader.c_str());}
  void useHTTP10(bool){} void setConnectTimeout(int){} void setTimeout(int){}
  bool begin(WiFiClient&,const String&){return true;}
  bool begin(WiFiClientSecure&,const String&){return true;}
  void addHeader(const char*,const char*){}
- int GET(){awaitWeb(1);return 200;}
+ int GET(){awaitWeb(1);return httpCode;}
  std::istream &getStream(){return stream;}
  void end(){++endCalls;}
 };
@@ -50,7 +51,8 @@ code=r'''
 #include <chrono>
 #include <iostream>
 std::string aircraftBody=R"({"now":123,"aircraft":[{"hex":"abc123","flight":"DLH072","seen":0}]})";
-int blockAt=0,endCalls=0,conversions=0;
+std::string retryHeader="";
+int blockAt=0,endCalls=0,conversions=0,httpCode=200;
 std::timed_mutex state;
 std::atomic<bool> entered(false),finish(false);
 bool cancelled=false;
@@ -96,7 +98,43 @@ int main(){
  config.routePrefetch=true;auto ahead=forecast.fetch(config);
  assert(ahead.candidates.size()==1&&ahead.candidates[0].flight==String("NEAR"));
  assert(ahead.routeTargets.count==1&&!std::strcmp(ahead.routeTargets.entries[0].callsign,"INBOUND"));
- std::cout<<"Real ADS-B fetch: web access during HTTP and JSON stream stalls, cancellation before conversion/publication, cleanup and successful completion passed\n";
+ // Geographic evidence comes from raw, fresh, valid coordinates before converter filters.
+ config.routePrefetch=false;config.latitude=50.026706;config.longitude=8.558350;config.candidateRadiusKm=48;
+ aircraftBody=R"({"now":123,"aircraft":[
+  {"lat":50.026706,"lon":8.558350,"seen":0,"seen_pos":0},
+  {"lat":51.1225,"lon":6.839444,"seen":0,"seen_pos":0},
+  {"lat":50.026706,"lon":8.558350,"seen":100,"seen_pos":0},
+  {"lat":50.026706,"lon":8.558350,"seen":0,"seen_pos":100},
+  {"lat":999,"lon":8.558350,"seen":0},
+  {"lat":50.026706,"lon":999,"seen":0},
+  {"lat":"50.026706","lon":8.558350,"seen":0},
+  {"lat":50.026706,"seen":0},
+  {"lat":null,"lon":8.558350,"seen":0},
+  {"lat":50.026706,"lon":8.558350,"seen":-1},
+  {"lat":50.026706,"lon":8.558350,"seen_pos":-1}]})";
+ auto evidence=forecast.fetch(config);
+ assert(evidence.ok&&evidence.httpStatus==200&&evidence.coverage.freshPositions==2);
+ assert(evidence.coverage.positionsInRange==1&&evidence.coverage.nearestKm<0.01f);
+ aircraftBody=R"({"now":123,"ac":[{"lat":50.026706,"lon":8.558350,"seen":0,"seen_pos":0}]})";
+ auto scoped=forecast.fetch(config);assert(scoped.ok&&scoped.coverage.positionsInRange==1);
+ aircraftBody=R"({"now":123,"ac":[]})";auto empty=forecast.fetch(config);
+ assert(empty.ok&&empty.coverage.freshPositions==0);
+ // Explicit tracking survives radius/altitude filters but rejects old/invalid positions.
+ config.trackedCallsign="DLH072";config.maximumAltitudeFt=100;
+ aircraftBody=R"({"now":1800000000123,"ac":[
+  {"flight":"DLH072 ","lat":51,"lon":6,"seen":0,"seen_pos":2,"alt_baro":35000},
+  {"flight":"DLH072","lat":51,"lon":6,"seen":100,"seen_pos":0},
+  {"flight":"DLH072","lat":51,"lon":6,"seen_pos":100},
+  {"flight":"DLH072","lat":999,"lon":6,"seen":0},
+  {"flight":"OTHER","lat":51,"lon":6,"seen":0}]})";
+ auto tracked=forecast.fetch(config);assert(tracked.tracked.size()==1);
+ assert(tracked.tracked[0].positionEpoch==1799999998);
+ config.trackedCallsign=nullptr;assert(forecast.fetch(config).tracked.empty());
+ retryHeader="120";httpCode=429;auto limited=forecast.fetch(config);assert(limited.httpStatus==429&&limited.retryAfterSeconds==120);
+ httpCode=403;auto forbidden=forecast.fetch(config);assert(!forbidden.ok&&forbidden.httpStatus==403&&forbidden.httpResponded);
+ httpCode=-11;auto timeout=forecast.fetch(config);assert(!timeout.ok&&timeout.httpStatus==-11&&timeout.transportFailed);
+ httpCode=200;aircraftBody="{}";auto malformed=forecast.fetch(config);assert(!malformed.ok&&malformed.httpStatus==200);
+ std::cout<<"Real ADS-B fetch: web access during HTTP and JSON stream stalls, cancellation before conversion/publication, cleanup, raw geographic evidence, stale/invalid coordinates, HTTP errors and successful completion passed\n";
 }
 '''
 with tempfile.TemporaryDirectory(prefix='flightwall-adsb-io-') as folder:
@@ -107,5 +145,5 @@ with tempfile.TemporaryDirectory(prefix='flightwall-adsb-io-') as folder:
   subprocess.run(['c++','-std=c++11','-pthread','-Wall','-Wextra','-pedantic','-fsanitize=address,undefined',f'-DFLIGHTWALL_HAS_MATRIX={variant}',
    '-DARDUINOJSON_ENABLE_ARDUINO_STRING=0','-DARDUINOJSON_ENABLE_ARDUINO_STREAM=0','-DARDUINOJSON_ENABLE_ARDUINO_PRINT=0',
    '-I'+str(p),'-I'+str(root/'tools/test_support'),'-I'+str(root/'include'),'-I'+str(root/'.pio/libdeps/adafruit_matrixportal_esp32s3/ArduinoJson/src'),
-   str(p/'test.cpp'),str(root/'src/AdsbClient.cpp'),str(root/'src/TemporaryPsram.cpp'),str(root/'src/NetworkIo.cpp'),'-o',str(binary)],check=True)
+   str(p/'test.cpp'),str(root/'src/AdsbClient.cpp'),str(root/'src/TemporaryPsram.cpp'),str(root/'src/NetworkIo.cpp'),str(root/'src/Geo.cpp'),'-o',str(binary)],check=True)
   subprocess.run([str(binary)],check=True)

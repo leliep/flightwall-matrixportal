@@ -5,7 +5,7 @@ Der ESP32-S3 übernimmt Auswahl, CPA-Berechnung, Routenauflösung, Radar,
 Wetterdaten und Webbedienung selbstständig. Ein zusätzlicher FlightWall-Server
 ist nicht erforderlich.
 
-**Firmware: `3.6.1-dual-target.141` · Dokumentation: 27. Dezember 2026**
+**Firmware: `3.6.1-dual-target.149` · Dokumentation: 31. Dezember 2026**
 
 Drei Builds werden gemeinsam gepflegt:
 
@@ -15,8 +15,9 @@ Drei Builds werden gemeinsam gepflegt:
 | MatrixPortal S3, unterstütztes 128×64-Panel | 128×64 Pixel und Webdisplay | `adafruit_matrixportal_esp32s3_128x64` |
 | ESP32-S3-DevKitC-1 N16R8 | Webdisplay, ohne LED-Matrix | `esp32s3_n16r8_headless` |
 
-Die Images sind **nicht austauschbar**. Beide Matrixgrößen verwenden drei Bit
-Farbtiefe je Farbkanal. Die Bedienoberfläche ist auf Deutsch und Englisch verfügbar.
+Die Images sind **nicht austauschbar**. Beide Matrixgrößen verwenden vier Bit
+Farbtiefe je Farbkanal (4096 RGB-Farben), einen vorbereiteten DMA-Transfer
+und den optimierten 13-µs-Timerpfad. Die Bedienoberfläche ist auf Deutsch und Englisch verfügbar.
 
 ![FlightWall-Webdisplay mit Flugzeugtyp, Route und CPA](docs/images/flightwall-web-display-2026-11-16.png)
 
@@ -155,9 +156,40 @@ rot bei Abruffehlern. Bei Nachtruhe oder ausgeschaltetem Display bleibt er aus.
 
 ### ADS-B-Quellen und Auswahl
 
+Lokale Ersatzquellen werden nur übernommen, wenn ihre Antwort mindestens eine
+frische Position im Radar-Erfassungsbereich des aktuellen Standorts enthält.
+Diese Prüfung erfolgt vor Sportflugzeug-, Höhen- und Bodenfiltern. Ein leerer
+lokaler Ersatzfeed gilt als nicht nachgewiesen geeignet; die bevorzugte Quelle
+und die standortgebundenen adsb.fi-Abfragen dürfen gültig leer sein. Bei einem
+Fehler ohne geeigneten Ersatz werden alte Ziele nur innerhalb der bestehenden
+Alterungsgrenzen weitergeführt; es werden keine entfernten Daten als Erfolg
+veröffentlicht.
+
+Die **ADS-B-Quellendiagnose** auf `/status` und `adsb_sources` in `/api/status`
+zeigen Abrufe, HTTP-/Transportstatus, geografische Prüfung und den letzten
+Fehler jeder Quelle. Erfolge löschen diese Fehler nicht. Sie bleiben bis zum
+Neustart oder nächsten Fehler derselben Quelle erhalten; Fehlerstandort und
+Alter sind angegeben. Die Diagnose schreibt keine zusätzlichen Flashdaten.
+
 Zur Wahl stehen zwei frei konfigurierbare lokale Quellen im readsb-/dump1090-
-Format sowie die externe [adsb.fi-API](https://adsb.fi/). Die Firmware fragt
-regulär alle fünf Sekunden ab. Für adsb.fi wird die URL aus Standort und Radius
+Format sowie die externe [adsb.fi-API](https://adsb.fi/). Lokale Empfänger werden
+regulär alle fünf Sekunden abgefragt. Für adsb.fi stimmen sich bis zu acht
+FlightWall-Controller im selben lokalen Netz automatisch über Zeitfenster ab:
+zwei Sekunden Abstand zwischen den Fenstern, bei vier Controllern ein eigener
+Takt von acht Sekunden. Die Abstimmung benötigt eine gültige Uhrzeit und
+lokale UDP-Broadcasts auf Port 47753; unterschiedliche Standorte sind möglich.
+Während der Abstimmung wartet die externe Abfrage, ohne einen Quellenfehler zu
+erzeugen. Die Statusseite zeigt Gruppe, Zeitfenster und Wartezeit.
+
+HTTP 429 pausiert weitere adsb.fi-Abfragen für 30, 60, 120, 240 und höchstens
+300 Sekunden bei Wiederholung. Ein längeres gültiges `Retry-After` wird bis
+maximal 24 Stunden berücksichtigt. Pausen werden im lokalen Netz geteilt;
+erfolgreiche Abrufe nach Ablauf setzen die Wiederholungsstufe zurück. Lokale
+Ersatzquellen bleiben unter dem geografischen Schutz verfügbar. Einzelne
+Controller können ebenfalls pausieren und versetzt starten; über getrennte
+LAN-Segmente ist keine gemeinsame Zeitfensterabstimmung garantiert.
+
+Für adsb.fi wird die URL aus Standort und Radius
 gebildet. Optionales Failover wechselt bei Fehlern auf eine andere konfigurierte
 Quelle und prüft die bevorzugte Quelle regelmäßig erneut.
 
@@ -197,6 +229,66 @@ und [AircraftProcessor.cpp](src/AircraftProcessor.cpp).
 Notfälle umgehen Radius-, Höhen- und Kleinflugzeugfilter. Eine eigene Alarmseite
 bleibt unabhängig von der normalen Seitenauswahl verfügbar. Bei mehreren Notfällen
 wechselt die Auswahl alle zehn Sekunden; Matrix und Webdisplay verwenden dieselbe Auswahl.
+
+### Flugverfolgung mit Flugphasen
+
+Auf `/display`, `/config` und `/status` gibt es eine eigene **Flugverfolgung**.
+Sie ist nach dem Start ausgeschaltet. Ein ADS-B-Rufzeichen wie `DLH123`
+eingeben oder **Aktuellen Flug verfolgen** wählen; eine kommerzielle Flugnummer
+wie `LH123` wird nicht automatisch in ein ADS-B-Rufzeichen übersetzt.
+Als Dauer stehen 15 Minuten, 60 Minuten, 3 Stunden, 24 Stunden oder bis zum
+Beenden zur Wahl. **Beenden**, ein Radar-Klick, Ablauf oder Neustart führen
+zur normalen Auswahl zurück. Gespeicherte Einstellungen und Profile bleiben
+unverändert; ein aktiver Transponder-Notfall hat Vorrang.
+
+Das Ziel wird auch außerhalb des Suchradius ausgewählt. Fehlt es im frischen
+Gebietsfeed, erfolgt ungefähr alle 30 Sekunden eine gezielte
+[adsb.fi-Rufzeichenabfrage](https://github.com/adsbfi/opendata/blob/main/README.md).
+Sie benutzt die gemeinsamen Zeitfenster und 429-Pausen und erzeugt keinen
+unabhängigen Abfragetakt. Datenquelle und Fehler sind im Verfolgungsstatus sichtbar.
+Nach 45 Sekunden ohne neue Position erscheint **Signal verloren**; eine nicht
+gefundene Maschine bleibt **Warte auf Position**. Empfangslücken werden nicht
+als Landung interpretiert. Das Rufzeichen wird nach dem ersten Fund an die
+Transponderkennung gebunden; mehrere gleichzeitig gefundene Kennungen werden
+als uneindeutig gemeldet.
+
+Der erste Fund zeigt zunächst den sicheren Grundzustand, etwa **In der Luft**
+oder **Rollt**. Mehrere aufeinanderfolgende Meldungen ergeben Steigflug,
+Reiseflug oder Sinkflug. **Ist gestartet / Ist gelandet** erfordert einen
+beobachteten Boden-Luft-Wechsel. **Startet vermutlich**, **Landeanflug vermutl.**
+und **Landet vermutlich** bleiben ausdrücklich Schätzungen anhand von Bewegung,
+Flughafennähe und Höhe. Es handelt sich nicht um bestätigte Betriebsdaten eines
+Flughafens. Länder, britische Landesteile und Meeresgebiete werden offline aus
+vereinfachten [Natural-Earth-Karten](https://www.naturalearthdata.com/about/terms-of-use/)
+bestimmt und mit einer Näherungskennzeichnung angezeigt; Küsten und Grenzen
+sind keine Navigationsdaten. Quelldateien und Herkunft stehen unter
+`data/flight_regions.json` und `data/flight_regions.sources.json`.
+
+Die Verfolgung zeigt **Entfernung**, **Richtung zum Flugzeug** (Peilung/Himmelsrichtung
+und Winkel relativ zur eingestellten Blickrichtung) sowie **Flugrichtung über Grund**
+(gemeldeter Kurs und Himmelsrichtung). Die Peilung wird aus der letzten frischen
+Position und dem **aktiven Standortprofil** berechnet; ein Standort- oder
+Blickrichtungswechsel benötigt keine neue ADS-B-Position. Der Flugkurs stammt
+unabhängig davon aus `track`; bei fehlendem Kurs oder stehendem Bodenverkehr
+bleibt er unbekannt. Bei Signalverlust werden alle Navigationswerte ausgeblendet.
+
+Beide Matrixgrößen wechseln alle acht Sekunden zwischen **Suchseite** und
+**Statusseite**. Auf **128×64** zeigt die Suchseite die Entfernung groß, daneben
+einen deutlichen Richtungspfeil und darunter die relative Zielrichtung sowie den
+kleineren Flugkurs. Die absolute Peilung bleibt im Web. Die Statusseite zeigt
+Flugphase, verfügbares Ziel mit Code/Name, Region und groß dargestellte Höhe/Geschwindigkeit. **128×32** behält
+seine beiden kompakten Verfolgungsseiten; auf der Statusseite wechseln Zielcode
+und Region alle vier Sekunden, sofern ein Ziel verfügbar ist. Gradzeichen werden auf beiden Größen
+als kleine Pixelringe gezeichnet; sie hängen nicht vom Zeichensatz ab.
+Im Web steht das verfügbare Ziel in einer eigenen Zeile. Fehlende, verworfene oder
+nicht eindeutig einem aktiven Streckenabschnitt zuordenbare Mehrstopp-Routen
+erzeugen keine Zielangabe. Bei Signalverlust wird sie ausgeblendet.
+Im Web stehen dieselben drei Navigationswerte im Bereich Flugverfolgung; im Webdisplay ist
+der Flugkurs zusätzlich beim Flugverlauf beschriftet. Die bestehenden Layouts
+bleiben bei ausgeschalteter Verfolgung erhalten. API: `GET /api/flight-tracking`, geschütztes `POST` mit
+`action=start|current|stop`, `callsign`, `minutes=0..1440` und
+`X-FlightWall-Tracking: 1`. `/api/status` und `/api/display` liefern dasselbe
+Objekt unter `flight_tracking`. Tracking schreibt keine Einstellungen in NVS.
 
 ### Routen und Cache
 
@@ -584,7 +676,7 @@ oder in zusammengefassten Auswahlen angeordnet.
 |---|---|---|
 | Aktive ADS-B-Quelle | Lokale Quelle 1, lokale Quelle 2 oder adsb.fi | Alle |
 | ADS-B-Adresse Quelle 1 / 2 | HTTP-/HTTPS-Adresse, jeweils bis zu 180 Zeichen; Quelle 2 darf leer bleiben | Alle |
-| Automatisches Failover | Bei Fehlern andere konfigurierte Quelle versuchen; bevorzugte Quelle jede Minute erneut prüfen | Alle |
+| Automatisches Failover | Bei Fehlern andere konfigurierte Quelle versuchen; bevorzugte Quelle jede Minute erneut prüfen; lokale Ersatzquellen nur mit geografischem Nachweis | Alle |
 | Routen über adsb.im ergänzen | Ein / aus | Alle |
 | ADSBDB bei fehlender Route verwenden | Ein / aus | Alle |
 | Routen-Dienst | HTTP-/HTTPS-Adresse, bis zu 180 Zeichen; adsb.im-Adressen werden beim Abruf gemäß Dienstvorgaben behandelt | Alle |
@@ -1050,6 +1142,12 @@ entsprechend gekennzeichnet. Die Diagnose ersetzt keinen vollständigen Hardware
 
 ## Entwicklung und Projektstruktur
 
+Für einen zeitweiligen Farbtiefenvergleich am großen Panel gibt es eine
+[eigenständige Diagnoseanwendung](docs/COLOR_DIAGNOSTIC.md). Sie ist kein
+reguläres FlightWall-Update und verwendet gespeicherte Einstellungen nur lesend.
+Die [Timing-Diagnose](docs/MATRIX_TIMING.md) liefert in beiden regulären
+Matrix-Builds Messwerte für Bitplanes, Timer und DMA.
+
 Änderungen am aktuellen `main` vornehmen, Zugangsdaten aus Git heraushalten und
 alle drei Varianten gemeinsam prüfen. Die vollständige Prüf- und Buildreihenfolge
 steht im [GitHub-Workflow](.github/workflows/build.yml); lokale Abläufe stehen in
@@ -1071,6 +1169,7 @@ physischen Stromausfalltest am Gerät.
 |---|---|
 | `src/main.cpp` | Matrix, Webserver, Sensorik, Konfiguration und Laufzeitlogik |
 | `src/AdsbClient.cpp` | ADS-B-Abruf und JSON-Parsing |
+| `include/AdsbPacing.hpp`, `src/AdsbPeerPacing.cpp` | LAN-Zeitfenster und gemeinsame HTTP-429-Pausen |
 | `src/AircraftProcessor.cpp` | Filter, Auswahl, CPA und Klassifizierung |
 | `include/CallsignClassifier.hpp` | gezielte Betreiber-/Einsatzrufzeichenregeln |
 | `src/RouteClient.cpp` | Routendienste und RAM-/NVS-Routencache |

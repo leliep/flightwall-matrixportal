@@ -45,6 +45,7 @@ class String {
   const char *c_str() const { return value.c_str(); }
 };
 using PsramBuffer=String;
+void appendFlightTrackingJson(PsramBuffer &json){json+="{}";}
 struct TemporaryPsramStats {size_t allocatedBytes=0,peakBytes=0;uint32_t allocationFailures=0;};
 const TemporaryPsramStats &temporaryPsramStats(){static TemporaryPsramStats stats;return stats;}
 uint32_t millis() { return 10000; }

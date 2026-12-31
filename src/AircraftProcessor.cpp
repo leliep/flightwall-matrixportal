@@ -191,6 +191,7 @@ bool aircraftFromJson(JsonObjectConst raw, const ProcessingConfig& config,
 
   aircraft.hasAltitude =
       readAltitude(raw, aircraft.altitudeFt, aircraft.onGround);
+  aircraft.groundKnown = aircraft.hasAltitude || raw["ground"].is<bool>() || raw["on_ground"].is<bool>() || aircraft.onGround;
   if (!aircraft.emergency && config.maximumAltitudeFt > 0 && aircraft.hasAltitude &&
       aircraft.altitudeFt > config.maximumAltitudeFt)
     return false;

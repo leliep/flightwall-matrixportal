@@ -1,5 +1,57 @@
 # Changelog
 
+## 3.6.1-dual-target.149 – 2026-12-31
+
+- Beide Matrixvarianten übernehmen den auf .188, .196 und .105 geprüften Vier-Bitplane-Pfad mit 13 µs Mindestperiode und Gewichten 1:2:4:8. Kleine und große Pinbelegung bleiben unverändert.
+- Deterministischer ESP32-S3-Timerstart mit zurückgesetztem Zähler; DMA-Vorbereitung vor dem Timerstart. Pixeltakt, FIFO-/Dummy-Konfiguration, Transferabschluss und Sicherheitszeiten bleiben erhalten.
+- Die softwareseitige Refresh-Schätzung ist für 128×32 so angepasst, dass die 13 µs tatsächlich wirksam sind. Im bestätigten Test etwa 248 Hz auf 128×32 und 123 Hz auf 128×64; Timing-Diagnose und Alarmzähler bleiben verfügbar.
+- Geräteunabhängige Timing-Seite mit korrekter Displayhöhe und Zeilenpaarzahl; Stichprobenmessung, keine optische Pulsmessung. Native Tests und Binärprüfungen für beide Größen im Workflow.
+- GitHub Releases enthalten jetzt alle drei Firmwarevarianten einschließlich 128×64 im Manifest und in SHA256SUMS. Headless-Verhalten, Konfigurationen, Profile und Lookups bleiben erhalten.
+
+## 3.6.1-dual-target.148 – 2026-12-29
+
+- Flugverfolgung: Zielcode und verfügbarer Flughafenname in eigener Webzeile und auf der 128×64-Statusseite. 128×32 wechselt auf der Statusseite zwischen Zielcode und Region.
+- Nur frische, zum verfolgten Flug und Transponder passende Routen; keine Zielangabe bei fehlender/verwerfener Route oder mehrdeutiger Mehrstopp-Route. Keine zusätzlichen Routenabfragen.
+- Konfigurationen, Profile und Lookups bleiben unverändert.
+
+## 3.6.1-dual-target.147 – 2026-12-29
+
+- 128×64-Verfolgung: zwei klare Seiten statt acht dicht belegter Zeilen. Suchseite mit großer Entfernung, Richtungspfeil, relativer Zielrichtung und kleinerem Kurs; Statusseite mit Flugphase, Region, Höhe und Geschwindigkeit. Wechsel alle acht Sekunden.
+- Echtes Gradzeichen als gezeichneter Pixelring auf beiden Matrixgrößen; kein ASCII-„d“ mehr. Webwerte und absolute Peilung bleiben erhalten.
+- Pixeltests für Gradzeichen bei einfacher/doppelter Größe, Seitenwechsel, Pfeilgrenzen und Beschnitt; Vorschauen aus dem tatsächlichen Renderer. Konfigurationen, Profile und Lookups unverändert.
+
+## 3.6.1-dual-target.146 – 2026-12-27
+
+- Flugverfolgung: Entfernung vom aktiven Standort, Peilung und relative Blickrichtung zum Flugzeug sowie unabhängiger gemeldeter Flugkurs auf Matrix und Web. Standort-/Blickrichtungswechsel projizieren die frische Zielposition neu.
+- 128×64: gemeinsame Seite mit allen Werten; 128×32: Such- und Statusseite wechseln alle acht Sekunden. Fehlende/veraltete Positionen und fehlender Kurs werden ausdrücklich behandelt.
+- Keine neuen gespeicherten Einstellungen und keine Änderungen an Profilen oder Lookups.
+
+## 3.6.1-dual-target.145 – 2026-12-27
+
+- Flugverfolgung: deutsche Phasenanzeige in Matrix und Web von „Landeanflug vermutlich“ auf „Landeanflug vermutl.“ gekürzt.
+- Keine Änderungen an Konfigurationen, Profilen oder Lookups.
+
+## 3.6.1-dual-target.144 – 2026-12-28
+
+- Optionale zeitlich begrenzte Flugverfolgung per Rufzeichen oder aktuellem Flug auf Matrix und Webdisplay, standardmäßig aus; Beenden und Radar-Klick kehren zur Automatik zurück. Keine Änderungen an gespeicherten Einstellungen, Profilen und Lookups.
+- Globale adsb.fi-Rufzeichenabfragen teilen den bestehenden LAN-Takt und die 429-Pausen. Frische Positionen vor Radius-/Höhenfiltern, Bindung an Transponderkennung, ausdrückliche Warte-/Signalverlustanzeige.
+- Flugphasen aus mehreren Beobachtungen, bestätigte Start-/Landeereignisse nur nach beobachtetem Bodenwechsel; Anflug-/Startvermutungen gekennzeichnet.
+- Geografische Statusangaben aus kompakten, öffentlichen Natural-Earth-Polygonen für Länder, britische Landesteile und Meeresgebiete. Herkunft und reproduzierbarer Generator mitgeliefert.
+- Native Phasen-, Geografie-, API-, Bedienungs- und Matrixgrenztests für alle Varianten.
+
+## 3.6.1-dual-target.143 – 2026-12-27
+
+- LAN-weit abgestimmte adsb.fi-Zeitfenster für bis zu acht Controller, mit gemeinsamer UTC-Zeit und stabilisierter Teilnehmerliste. Lokale Empfänger behalten fünf Sekunden Abstand.
+- HTTP 429 löst steigende Pausen von 30 bis 300 Sekunden aus; gültiges längeres Retry-After (Sekunden oder HTTP-Datum) wird bis 24 Stunden berücksichtigt. Pausen werden im LAN geteilt.
+- Zeitfenster, Teilnehmer, Pausen und Ressourcenreserve in der ADS-B-Quellendiagnose und API. Normales Warten gilt nicht als Abruffehler; manuelle Tests umgehen die Pausen nicht.
+- Bestehende Konfigurationen, Profile und Lookup-Ergänzungen unverändert.
+
+## 3.6.1-dual-target.142 – 2026-12-27
+
+- Letzter Fehler je ADS-B-Quelle bleibt nach erfolgreichen Abrufen erhalten, mit HTTP-/Transportstatus, Alter, Standort und geografischer Prüfung auf Statusseite und Status-API. Speicherung seit Neustart ohne zusätzliche Flashschreibvorgänge.
+- Lokale Ersatzquellen werden nur mit frischen Positionen im aktuellen Radar-Erfassungsbereich übernommen, unabhängig von Anzeige-Filtern. Gültige leere bevorzugte Feeds und standortgebundene adsb.fi-Abfragen bleiben zulässig. Keine geografisch unpassenden Erfolgsmeldungen oder Radarüberschreibungen.
+- Keine Änderungen an Konfigurationen, Profilen oder Lookups.
+
 ## 3.6.1-dual-target.141 – 2026-12-27
 
 - Vereinfachtes Profil beider Matrixgrößen: Special-Symbol neben der Flugnummer auf beiden Datenseiten und lokalisierte Klassenbezeichnung bei der Airline auf der Informationsseite. Reservierte Bereiche verhindern Überlagerungen; die Seitenzeit berücksichtigt den kombinierten Text.

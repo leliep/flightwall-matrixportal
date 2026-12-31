@@ -73,3 +73,11 @@ for(const line of [false,true])for(const duration of [800,1500,4000]){
   state.radar_sweep_interval_seconds=0;draw();assert(!draws.some(p=>p.color===color));
 }
 console.log('Web sweep duration passed: 0.8/1.5/4s, independent interval, complete continuous sweep and off');
+// The text and arrow use the same eight sectors as the matrix finder.
+for(const [a,text,arrow]of [[0,'vorne','↑'],[45,'rechts vorne','↗'],[90,'rechts','→'],[135,'rechts hinten','↘'],[180,'hinten','↓'],[-135,'links hinten','↙'],[-90,'links','←'],[-45,'links vorne','↖']]){
+ sandbox.a=a;assert.equal(vm.runInContext('look(a)',sandbox),text);assert.equal(vm.runInContext('arrow(a)',sandbox),arrow);
+}
+elements.content={innerHTML:''};elements.siteName={};sandbox.navigationState={flight:{available:true,flight:'DLH123',course_degrees:274,course_compass:'W',relative_bearing:45,direction:'NE'}};
+vm.runInContext('render(navigationState)',sandbox);
+assert.match(elements.content.innerHTML,/Richtung zum Flugzeug/);assert.match(elements.content.innerHTML,/Flugrichtung über Grund: W · 274°/);
+console.log('Web navigation: eight matching direction/arrow sectors and separately labelled ground track passed');

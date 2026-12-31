@@ -25,6 +25,8 @@ struct Aircraft {
   bool hasAltitude = false;
   int altitudeFt = 0;
   bool onGround = false;
+  bool groundKnown = false;
+  uint32_t positionEpoch = 0;
   bool hasSpeed = false;
   float speedKn = 0.0F;
   bool hasTrack = false;
