@@ -73,7 +73,7 @@ int main(){
 '''
 with tempfile.TemporaryDirectory()as d:
  p=Path(d);(p/'test.cpp').write_text(code)
- h=(root/'tools/test_support/Arduino.h').read_text().replace('  const char *c_str()', '  String(float n,int places){char out[64];std::snprintf(out,sizeof(out),"%.*f",places,n);value_=out;}\n  const char *c_str()');(p/'Arduino.h').write_text('#include <cstdio>\n'+h)
+ h=(root/'tools/test_support/Arduino.h').read_text().replace('  const char *c_str()', '  String(float n,int places){char out[64];std::snprintf(out,sizeof(out),"%.*f",places,n);value_=out;}\n  const char *c_str()');(p/'Arduino.h').write_text('#include <cstdio>\n#include <cmath>\nusing std::isnan;\n'+h)
  subprocess.run(['c++','-std=c++17','-I'+str(p),'-I'+str(root/'tools/test_support'),'-I'+str(root/'include'),str(p/'test.cpp'),str(root/'src/Geo.cpp'),'-o',str(p/'test')],check=True)
  rows=[json.loads(line)for line in subprocess.check_output([str(p/'test')],text=True).splitlines()]
  assert [x['state']for x in rows]==['off','waiting','tracking','lost','off']
