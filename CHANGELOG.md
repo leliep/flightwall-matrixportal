@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.6.1-dual-target.150 – 2026-12-31
+
+- Windwarnung für beide Matrixgrößen und Webdisplay um die aktuelle Windrichtung ergänzt: meteorologisch „aus“, mit Kompasskürzel und auf 128×64/Web zusätzlich echtem Gradzeichen. Null Grad wird als Nord erkannt; Rundung am Nordübergang zeigt 0° statt 360°.
+- Fehlende, zuletzt ungültige oder über 15 Minuten alte Richtungswerte zeigen „Richtung unbekannt“. Die Warnung bleibt unabhängig davon aktiv; Richtungsänderungen verlängern die Böen-Haltezeit nicht und werden nicht als Richtung der Höchstböe ausgegeben.
+- Bei alleiniger Windwarnung werden Böen und Windrichtung abonniert. Nach Wechsel der MQTT-Konfiguration wird bis zur nächsten gültigen Meldung keine alte Richtung übernommen. Keine neuen gespeicherten Einstellungen; Konfigurationen, Profile und Lookups bleiben erhalten.
+- Tests der tatsächlichen Snapshot-/MQTT-/JSON-/Matrixpfade für beide Größen, 125/128 Pixel und beide Sprachen sowie Webbanner, ungültige/stale Werte und Zeitüberlauf.
+
 ## 3.6.1-dual-target.149 – 2026-12-31
 
 - Beide Matrixvarianten übernehmen den auf .188, .196 und .105 geprüften Vier-Bitplane-Pfad mit 13 µs Mindestperiode und Gewichten 1:2:4:8. Kleine und große Pinbelegung bleiben unverändert.

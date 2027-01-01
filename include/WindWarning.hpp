@@ -7,11 +7,17 @@ constexpr uint16_t DefaultThreshold=60;
 constexpr uint32_t HoldMs=600000, CycleMs=20000, PageMs=4000;
 inline bool validThreshold(unsigned value){return value>=1 && value<=300;}
 inline uint16_t pack(bool enabled,uint16_t threshold){return threshold|(enabled?0x8000:0);}
+// Direction is the current weather observation, never the direction of peak gust.
+inline float freshDirection(float degrees,uint32_t updated,uint32_t now,uint32_t maximumAge){
+ if(!updated || uint32_t(now-updated)>maximumAge || !std::isfinite(degrees) || degrees<0 || degrees>=360)return NAN;
+ return degrees;
+}
+inline bool topicRequired(bool weatherEnabled,unsigned index){return weatherEnabled || index==0 || index==2;}
 struct Snapshot {
  bool enabled=false,active=false;
  uint16_t threshold=DefaultThreshold;
  uint32_t remainingSeconds=0,startedMs=0;
- float gust=NAN,peak=NAN;
+ float gust=NAN,peak=NAN,direction=NAN;
 };
 class State {
  bool enabled_=false,triggered_=false;

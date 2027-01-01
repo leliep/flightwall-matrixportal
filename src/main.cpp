@@ -124,8 +124,8 @@ static_assert(FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32,
 #endif
 #if !defined(FLIGHTWALL_FOUR_BITPLANE_TEST)
 constexpr uint8_t BIT_DEPTH = FLIGHTWALL_HAS_MATRIX ? 4 : 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.149";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-31 four-bitplane matrix with prepared DMA and 13us timer";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.150";
+constexpr char BUILD_TIMESTAMP[] = "2026-12-31 current wind direction in gust warning";
 #else
 static_assert(FLIGHTWALL_HAS_MATRIX &&
                   (FLIGHTWALL_MATRIX_HEIGHT == 64 ||
@@ -698,6 +698,7 @@ class MqttIoScope {
   MqttIoScope &operator=(const MqttIoScope&) = delete;
 };
 float windDirectionDegrees = NAN;
+bool windWarningDirectionValid = false; // Protected by weatherMutex.
 float windSpeedKph = NAN;
 float windGustKph = NAN;
 float rain24Mm = NAN;
@@ -2284,7 +2285,10 @@ WindWarning::Snapshot windWarningSnapshot() {
   if(weatherMutex && xSemaphoreTake(weatherMutex,pdMS_TO_TICKS(5))==pdTRUE){
     if(windWarningResetRequested.exchange(false))windWarningState.reset();
     windWarningState.configure(snapshot.enabled,snapshot.threshold);
-    snapshot=windWarningState.snapshot(millis());
+    const uint32_t now=millis();
+    snapshot=windWarningState.snapshot(now);
+    if(windWarningDirectionValid)
+      snapshot.direction=WindWarning::freshDirection(windDirectionDegrees,windDirectionUpdated,now,MQTT_VALUE_STALE_MS);
     xSemaphoreGive(weatherMutex);
   }
   return snapshot;
@@ -3762,20 +3766,24 @@ bool serviceWindWarning() {
   if(!visible)savedPercent=transitionPercent;
   visible=true;lastDraw=now;
   setTransitionPercent(100);matrix.fillScreen(0);
+  const bool hasDirection=isfinite(w.direction);
   const String gust=String(uiText("BOE ","GUST "))+String(w.peak,0)+"km/h";
   const String limit=String(uiText("AB ","AT "))+String(w.threshold)+"km/h";
   const String timer=String(w.remainingSeconds/60)+":"+(w.remainingSeconds%60<10?"0":"")+String(w.remainingSeconds%60);
-  const String remaining=String(uiText("NOCH ","LEFT "))+timer;
+  const String direction=hasDirection
+      ? String(uiText("AKT. AUS ","NOW FROM "))+weatherCompassDirection(w.direction)
+      : String(uiText("RICHTUNG UNBEKANNT","DIRECTION UNKNOWN"));
 #if FLIGHTWALL_MATRIX_HEIGHT == 64
-  simplePageText("WIND",0,orange,0,0,2);
-  simplePageText(uiText("WARNUNG","WARNING"),18,orange,0,0,2);
-  simplePageText(gust,40,yellow);
+  simplePageText(uiText("WINDWARNUNG","WIND WARNING"),0,orange);
+  simplePageText(uiText("BOE BIS","GUST UP TO"),8,yellow);
+  simplePageText(String(w.peak,0)+"km/h",16,yellow,0,0,2);
+  drawTrackingText(direction+(hasDirection?String(" ")+trackingDegrees(w.direction):String("")),38,1,white);
   simplePageText(limit+" "+timer,56,white);
 #else
   simplePageText(uiText("WINDWARNUNG","WIND WARNING"),0,orange);
   simplePageText(gust,8,yellow);
-  simplePageText(limit,16,white);
-  simplePageText(remaining,24,white);
+  simplePageText(direction,16,white);
+  simplePageText(limit+" "+timer,24,white);
 #endif
   showMatrix();return true;
 }
@@ -6349,6 +6357,8 @@ PsramBuffer windWarningJson() {
   json+=",\"threshold_kph\":";json+=String(w.threshold);
   json+=",\"peak_kph\":";json+=jsonNumberOrNull(w.peak);
   json+=",\"gust_kph\":";json+=jsonNumberOrNull(w.gust);
+  json+=",\"direction_degrees\":";if(isfinite(w.direction))json+=String(static_cast<unsigned>(roundf(w.direction))%360);else json+="null";
+  json+=",\"direction_compass\":\"";if(isfinite(w.direction))json+=weatherCompassDirection(w.direction);json+='"';
   json+=",\"remaining_seconds\":";json+=String(w.remainingSeconds);json+='}';return json;
 }
 
@@ -7140,7 +7150,7 @@ PsramBuffer webPage(bool configurationPage = false, bool includeRouteCache = tru
             "<p class='muted'>Der Notfalltest läuft höchstens zwei Minuten und verändert keine ADS-B-Daten oder gespeicherten Einstellungen.</p></fieldset>");
   html += "<fieldset><legend>MQTT-Wetter</legend><div class='fieldGrid'><label class='check'><input type='checkbox' name='windWarning' value='1'";
   html += checked(windWarningEnabled.load(std::memory_order_relaxed));
-  html += "> " + String(uiText("Windwarnung aktivieren","Enable wind warning")) + "</label><label>" + String(uiText("Böen-Grenzwert (km/h)","Gust threshold (km/h)")) + "<input type='number' name='windWarningThreshold' min='1' max='300' step='1' value='" + String(windWarningThreshold.load(std::memory_order_relaxed)) + "'></label></div><p class='muted'>" + String(uiText("Zehn Minuten ab der letzten neuen Böe am oder über dem Grenzwert. Verwendet das Windböen-Topic und die MQTT-Verbindung auch ohne Wetteranzeige. Retained-Nachrichten lösen keine Warnung aus. Das Topic muss aktuelle Böen der Messperiode liefern, kein Tagesmaximum. Nachtruhe und Transpondernotfälle behalten Vorrang.","Ten minutes from the last new gust at or above the threshold. Uses the gust topic and MQTT even without weather display. Retained messages do not trigger warnings. Supply current measurement-period gusts, not daily maxima. Quiet hours and transponder emergencies retain priority.")) + "</p>";
+  html += "> " + String(uiText("Windwarnung aktivieren","Enable wind warning")) + "</label><label>" + String(uiText("Böen-Grenzwert (km/h)","Gust threshold (km/h)")) + "<input type='number' name='windWarningThreshold' min='1' max='300' step='1' value='" + String(windWarningThreshold.load(std::memory_order_relaxed)) + "'></label></div><p class='muted'>" + String(uiText("Zehn Minuten ab der letzten neuen Böe am oder über dem Grenzwert. Verwendet die Topics für Windböen und Windrichtung auch ohne Wetteranzeige. Die Richtung ist aktuell, nicht zwingend die der Höchstböe; nach 15 Minuten ohne gültigen Wert wird sie als unbekannt angezeigt. Retained-Nachrichten lösen keine Warnung aus. Das Topic muss aktuelle Böen der Messperiode liefern, kein Tagesmaximum. Nachtruhe und Transpondernotfälle behalten Vorrang.","Ten minutes from the last new gust at or above the threshold. Uses gust and wind direction topics even without weather display. Direction is current, not necessarily that of the peak gust; after 15 minutes without a valid value it is shown as unknown. Retained messages do not trigger warnings. Supply current measurement-period gusts, not daily maxima. Quiet hours and transponder emergencies retain priority.")) + "</p>";
   html += F("<div class='fieldGrid'><label class='fieldWide check'><input type='checkbox' name='mqttWeather' value='1'");
   html += checked(mqttWeatherEnabled);
   html += F("> Wetterseite in der Ruheanzeige aktivieren</label><label class='threeQuarter'>Mosquitto-Server<input type='text' name='mqttHost' maxlength='96' value='");
@@ -10520,6 +10530,7 @@ void publishMqttWeather(const MqttReport &report) {
     consumedWindGustSequence=report.liveGustSequence;
     windWarningState.receive(report.liveGustKph,report.liveGustUpdated,millis());
   }
+  windWarningDirectionValid=report.valid[0] && report.lastValid[0];
   float *values[]={&windDirectionDegrees,&windSpeedKph,&windGustKph,&rain24Mm};
   uint32_t *updated[]={&windDirectionUpdated,&windSpeedUpdated,&windGustUpdated,&rainUpdated};
   for(unsigned i=0;i<4;++i)if(report.valid[i]){
@@ -10586,9 +10597,9 @@ void mqttTask(void *) {
       if(runtime && loaded!=mqttConfigRevision){
         {MqttIoScope io;runtime->close();}
         runtime->settings=storedMqttSettings();
-        if(!mqttWeatherEnabled)for(unsigned i=0;i<MQTT_TOPIC_COUNT;++i)if(i!=2)runtime->settings.topics[i]="";
+        if(!mqttWeatherEnabled)for(unsigned i=0;i<MQTT_TOPIC_COUNT;++i)if(!WindWarning::topicRequired(false,i))runtime->settings.topics[i]="";
         loaded=mqttConfigRevision;lastMqttAttempt=0;
-        if(xSemaphoreTake(weatherMutex,pdMS_TO_TICKS(20))==pdTRUE){mqttClimate={};xSemaphoreGive(weatherMutex);}
+        if(xSemaphoreTake(weatherMutex,pdMS_TO_TICKS(20))==pdTRUE){mqttClimate={};windWarningDirectionValid=false;xSemaphoreGive(weatherMutex);}
       }
       if(!usable || !(mqttWeatherEnabled||windWarningEnabled.load(std::memory_order_relaxed))){
         if(runtime && runtime->report.connected){MqttIoScope io;runtime->close();}

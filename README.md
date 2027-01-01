@@ -5,7 +5,7 @@ Der ESP32-S3 übernimmt Auswahl, CPA-Berechnung, Routenauflösung, Radar,
 Wetterdaten und Webbedienung selbstständig. Ein zusätzlicher FlightWall-Server
 ist nicht erforderlich.
 
-**Firmware: `3.6.1-dual-target.149` · Dokumentation: 31. Dezember 2026**
+**Firmware: `3.6.1-dual-target.150` · Dokumentation: 31. Dezember 2026**
 
 Drei Builds werden gemeinsam gepflegt:
 
@@ -780,7 +780,14 @@ Eine gültige neue Böe am oder über dem Grenzwert hält die Warnung zehn Minut
 aktiv. Jede weitere entsprechende Meldung verlängert sie um zehn Minuten ab
 dieser Meldung; niedrigere Werte beenden sie nicht vorzeitig. Die Matrix blendet
 vier Sekunden alle zwanzig Sekunden eine Warnseite ein, auch im Ruhebild. Das
-Webdisplay zeigt währenddessen ein Banner mit Höchstböe, Grenzwert und Restzeit.
+Webdisplay zeigt währenddessen ein Banner mit Höchstböe, aktueller Windrichtung,
+Grenzwert und Restzeit. Die Matrix ergänzt die aktuelle Richtung als
+Kompasskürzel; 128×64 und Web zeigen außerdem den Gradwert. „Aus SW“ bedeutet,
+dass der Wind aus Südwesten kommt, nicht wohin er weht. Die Richtung gehört
+zur aktuellen Beobachtung und nicht zwingend zur gespeicherten Höchstböe.
+Nach mehr als 15 Minuten ohne gültigen Wert oder nach einer ungültigen letzten
+Richtungsmeldung erscheint „Richtung unbekannt“. Die Böenwarnung bleibt aktiv;
+Richtungsmeldungen verlängern ihre Haltezeit nicht.
 Transpondernotfälle, ausgeschaltetes Display und die eingestellte Nachtruhe
 behalten Vorrang. Normale Seiten pausieren während der Einblendung.
 
@@ -793,6 +800,9 @@ Tagesmaximum würde die Warnung fortlaufend verlängern. Bei einem Verbindungsab
 läuft eine aktive Warnung regulär aus. Es werden keine Testwerte veröffentlicht.
 
 Die Warnung kann MQTT unabhängig vom Empfang der übrigen Wetterdaten verwenden.
+Dafür werden Böen- und Windrichtungs-Topic abonniert, standardmäßig
+`zons/weather/windGust_kph` und `zons/weather/windDir`. Ein leeres
+Windrichtungs-Topic verhindert die Böenwarnung nicht.
 Wetter-Ruheanzeige und MQTT-Wetter-Einstellung bleiben separat. Aktivierung und
 Grenzwert werden mit Konfigurationen und Betriebsprofilen gesichert. Änderungen
 an Grenzwert, Aktivierung oder Quelle warten auf eine neue gültige Live-Meldung.
