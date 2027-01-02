@@ -124,8 +124,8 @@ static_assert(FLIGHTWALL_HAS_MATRIX && FLIGHTWALL_MATRIX_HEIGHT == 32,
 #endif
 #if !defined(FLIGHTWALL_FOUR_BITPLANE_TEST)
 constexpr uint8_t BIT_DEPTH = FLIGHTWALL_HAS_MATRIX ? 4 : 3;
-constexpr char APP_VERSION[] = "3.6.1-dual-target.150";
-constexpr char BUILD_TIMESTAMP[] = "2026-12-31 current wind direction in gust warning";
+constexpr char APP_VERSION[] = "3.6.1-dual-target.151";
+constexpr char BUILD_TIMESTAMP[] = "2027-01-02 Dubai and Abu Dhabi site templates";
 #else
 static_assert(FLIGHTWALL_HAS_MATRIX &&
                   (FLIGHTWALL_MATRIX_HEIGHT == 64 ||

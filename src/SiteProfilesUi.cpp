@@ -17,6 +17,9 @@ const english=document.documentElement.lang==='en',text=(de,en)=>english?en:de;
 const confirmChange=message=>window.flightwallConfirm?window.flightwallConfirm(message):Promise.resolve(confirm(message));
 let model=JSON.parse(hidden.value),airports=JSON.parse(document.getElementById('siteAirportsData').value),request=0;
 const zonsAirports=JSON.parse(document.getElementById('siteZonsAirportsData')?.textContent??'[]');
+// Additional templates are not part of the 1,000 km Zons catalogue.
+// OurAirports: https://ourairports.com/airports/OMDB/ and /OMAA/.
+const additionalAirports=[{"code":"DXB","name":"Dubai International","latitude":25.24979,"longitude":55.370992,"elevation_m":19},{"code":"AUH","name":"Abu Dhabi / Zayed International","latitude":24.440966,"longitude":54.649237,"elevation_m":27}];
 const fields={name:form.elements.namedItem('siteName'),latitude:form.elements.namedItem('siteLat'),longitude:form.elements.namedItem('siteLon'),elevation_m:form.elements.namedItem('observerElevation'),view_heading:form.elements.namedItem('viewHeading')};
 // Keep the existing elevation input, but show all profile fields together.
 if(group&&fields.elevation_m)group.append(fields.elevation_m.closest('label'));
@@ -34,13 +37,18 @@ function options(){
  airportOptions(text('Flughafen-Vorlagen · 150 km','Airport templates · 150 km'), airports, 'a:');
  airportOptions(text('Großflughäfen · 1.000 km ab Zons','Large airports · 1,000 km from Zons'),
    zonsAirports.filter(airport=>!localCodes.has(airport.code)), 'z:');
+ const listedCodes=new Set([...localCodes,...zonsAirports.map(airport=>airport.code)]);
+ airportOptions(text('Weitere Flughäfen','Additional airports'),
+   additionalAirports.filter(airport=>!listedCodes.has(airport.code)), 'x:');
  choose.value='p:'+model.active;sync();
 }
 function airportOptions(label, rows, prefix){
  const group=document.createElement('optgroup');
  group.label=label;
- for(const airport of [...rows].sort((a,b)=>a.distance_km-b.distance_km)){
-  group.append(new Option(airport.name+' ('+airport.code+') · '+airport.distance_km.toFixed(0)+' km',prefix+airport.code));
+ const distance=airport=>Number.isFinite(airport.distance_km)?airport.distance_km:Infinity;
+ for(const airport of [...rows].sort((a,b)=>distance(a)-distance(b)||a.name.localeCompare(b.name))){
+  const suffix=Number.isFinite(airport.distance_km)?' · '+airport.distance_km.toFixed(0)+' km':'';
+  group.append(new Option(airport.name+' ('+airport.code+')'+suffix,prefix+airport.code));
  }
  if(group.children.length)choose.append(group);
 }
@@ -66,7 +74,7 @@ choose.addEventListener('change',()=>{
  if(selected.startsWith('p:'))model.active=Number(selected.slice(2));
  else {
   if(model.profiles.length>=16){hint.textContent=text('Maximal 16 Standorte.','Maximum 16 sites.');choose.value='p:'+model.active;return}
-  const choices=selected.startsWith('z:')?zonsAirports:airports;
+  const choices=selected.startsWith('z:')?zonsAirports:selected.startsWith('x:')?additionalAirports:airports;
   const a=choices.find(airport=>airport.code===selected.slice(2));if(!a)return;
   const previous=model.profiles[model.active];model.profiles.push({name:a.name+' ('+a.code+')',latitude:a.latitude,longitude:a.longitude,elevation_m:a.elevation_m??previous.elevation_m,view_heading:previous.view_heading});model.active=model.profiles.length-1;
  }

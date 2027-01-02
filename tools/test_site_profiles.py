@@ -306,3 +306,16 @@ with tempfile.TemporaryDirectory(prefix='flightwall-profiles-') as folder:
  for matrix,height in ((0,32),(1,32),(1,64)):
   subprocess.run(args+[f'-DFLIGHTWALL_HAS_MATRIX={matrix}',f'-DFLIGHTWALL_MATRIX_HEIGHT={height}'],check=True)
   subprocess.run([str(p/'test')],check=True)
+
+# Keep the optional international templates in sync with the shipped lookup data.
+import re,json
+editor=(root/'src/SiteProfilesUi.cpp').read_text()
+extra=json.loads(re.search(r'const additionalAirports=(\[.*?\]);',editor,re.S)[1])
+coordinates=json.loads((root/'data/airport_coordinates.json').read_text())
+assert {row['code'] for row in extra}=={'DXB','AUH'} and len(extra)==2
+for row in extra:
+ reference=coordinates[row['code']]
+ assert row['latitude']==reference['latitude'] and row['longitude']==reference['longitude']
+ assert row['elevation_m']==round(reference['elevation_ft']*.3048)
+ assert 'distance_km' not in row  # These templates are not within 1,000 km of Zons.
+print('Additional airport templates: DXB/AUH coordinates, heights and separate catalogue validated')

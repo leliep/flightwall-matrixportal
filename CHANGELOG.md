@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.6.1-dual-target.151 – 2027-01-02
+
+- Standortmenü: eigene Gruppe „Weitere Flughäfen“ mit Dubai International (DXB) und Abu Dhabi / Zayed International (AUH), Koordinaten und Platzhöhe aus OurAirports. Blickrichtung wird beim Anlegen aus dem aktiven Profil übernommen.
+- Lokale und regionale Vorlagen behalten ihre Entfernungsangaben; zusätzliche Vorlagen erhalten keine unzutreffende Entfernung. Flughäfen werden gruppenübergreifend nicht doppelt angeboten.
+- Die Auswahl legt wie bisher ein eigenes Standortprofil an; Aktivierung erst nach Speichern. Keine automatische Änderung vorhandener Standorte, Konfigurationen, Betriebsprofile oder Lookups.
+
 ## 3.6.1-dual-target.150 – 2026-12-31
 
 - Windwarnung für beide Matrixgrößen und Webdisplay um die aktuelle Windrichtung ergänzt: meteorologisch „aus“, mit Kompasskürzel und auf 128×64/Web zusätzlich echtem Gradzeichen. Null Grad wird als Nord erkannt; Rundung am Nordübergang zeigt 0° statt 360°.

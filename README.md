@@ -5,7 +5,7 @@ Der ESP32-S3 übernimmt Auswahl, CPA-Berechnung, Routenauflösung, Radar,
 Wetterdaten und Webbedienung selbstständig. Ein zusätzlicher FlightWall-Server
 ist nicht erforderlich.
 
-**Firmware: `3.6.1-dual-target.150` · Dokumentation: 31. Dezember 2026**
+**Firmware: `3.6.1-dual-target.151` · Dokumentation: 2. Januar 2027**
 
 Drei Builds werden gemeinsam gepflegt:
 
@@ -579,6 +579,14 @@ IATA-Code und Luftlinienentfernung ab Zons. Flughäfen, die bereits in der
 lokalen Gruppe stehen, sind dort auswählbar. Die Zons-Vorlagen enthalten
 Koordinaten und Platzhöhe aus dem [OurAirports-Datensatz](https://ourairports.com/data/).
 
+Die separate Gruppe **Weitere Flughäfen** enthält außerdem
+[Dubai International (DXB)](https://ourairports.com/airports/OMDB/) und
+[Abu Dhabi / Zayed International (AUH)](https://ourairports.com/airports/OMAA/).
+Die Vorlagen übernehmen Flughafenkoordinaten und Platzhöhe (19 bzw. 27 m);
+die bisherige Blickrichtung bleibt erhalten. Ist ein solcher Flughafen bereits
+unter den lokalen Vorlagen verfügbar, wird er nicht doppelt angeboten.
+Bestehende gespeicherte Standorte werden durch ein Update nicht verändert.
+
 Flughafen-Vorlagen aus den vorhandenen Lookups stehen innerhalb von **150 km**
 zur Verfügung und erzeugen eigene Profile. Sie sind kein vollständiges
 Flugplatzverzeichnis; Höhe und Blickrichtung für den tatsächlichen Aufstellort prüfen.
@@ -657,7 +665,7 @@ oder in zusammengefassten Auswahlen angeordnet.
 | Option | Auswahl / Eingabe | Variante |
 |---|---|---|
 | Standortprofil | Pulldown mit bis zu 16 eigenen Profilen | Alle |
-| Flughafen-Vorlage | Lokale Flughäfen bis 150 km und Großflughäfen bis 1.000 km ab Zons, jeweils nach Entfernung sortiert. Die Auswahl legt ein Standortprofil an. | Alle |
+| Flughafen-Vorlage | Lokale Flughäfen bis 150 km und Großflughäfen bis 1.000 km ab Zons, jeweils nach Entfernung sortiert; zusätzlich Dubai (DXB) und Abu Dhabi (AUH). Die Auswahl legt ein Standortprofil an. | Alle |
 | Standort bearbeiten | Neuer Standort, Änderungen übernehmen, Standort löschen; mindestens ein Profil bleibt erhalten | Alle |
 | Standortbezeichnung | Optional, bis zu 48 Unicode-Zeichen | Alle |
 | Breitengrad | −90 bis +90°, Schritt 0,000001° | Alle |
