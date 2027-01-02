@@ -46,7 +46,7 @@ RouteMemorySnapshot routeMemorySnapshot(){return {};}
 uint32_t clockMs=100;
 uint32_t millis(){return clockMs;}
 constexpr uint32_t primaryBatchWindowMs=30000;
-const char *routeUserAgent="FlightWall-MatrixPortal/3.6.1-dual-target.56 (+https://github.com/leliep/flightwall-matrixportal/issues)";
+const char *routeUserAgent="FlightWall-MatrixPortal/3.6.1.152 (+https://github.com/leliep/flightwall-matrixportal/issues)";
 struct Reply {int status;std::string json;};
 std::vector<Reply> replies;size_t nextReply=0;
 struct Stream {

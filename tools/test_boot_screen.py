@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check actual boot timing, interruptions and rendered information without hardware."""
 from pathlib import Path
-import subprocess,tempfile
+import subprocess,tempfile,re
 root=Path(__file__).resolve().parents[1];source=(root/'src/main.cpp').read_text()
 def function(signature):
  a=source.index(signature+' {');return source[a:source.index('\n}\n',a)+3]
@@ -100,8 +100,11 @@ int main(){states();
 }
 '''
 with tempfile.TemporaryDirectory(prefix='flightwall-boot-') as folder:
- p=Path(folder);(p/'test.cpp').write_text(code)
- for variant,height in [(0,32),(1,32),(1,64)]:
-  binary=p/str(variant)
-  subprocess.run(['c++','-std=c++11','-Wall','-Wextra','-pedantic','-fsanitize=address,undefined','-DFLIGHTWALL_HAS_MATRIX='+str(variant),'-DFLIGHTWALL_MATRIX_HEIGHT='+str(height),'-I'+str(root/'include'),'-I'+str(root/'tools/test_support'),str(p/'test.cpp'),'-o',str(binary)],check=True)
-  subprocess.run([str(binary)],check=True)
+ p=Path(folder)
+ current=re.search(r'constexpr char APP_VERSION\[\] = "([^"]*)";',source)[1]
+ for version in ['3.6.1-dual-target.54',current]:
+  (p/'test.cpp').write_text(code.replace('3.6.1-dual-target.54',version))
+  for variant,height in [(0,32),(1,32),(1,64)]:
+   binary=p/(str(variant)+'-'+str(height))
+   subprocess.run(['c++','-std=c++11','-Wall','-Wextra','-pedantic','-fsanitize=address,undefined','-DFLIGHTWALL_HAS_MATRIX='+str(variant),'-DFLIGHTWALL_MATRIX_HEIGHT='+str(height),'-I'+str(root/'include'),'-I'+str(root/'tools/test_support'),str(p/'test.cpp'),'-o',str(binary)],check=True)
+   subprocess.run([str(binary)],check=True)

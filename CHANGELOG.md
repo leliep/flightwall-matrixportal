@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.6.1.152 – 2027-01-02
+
+- Reguläre Firmwarekennung ohne historischen Plattformzusatz: alle drei Buildziele verwenden `3.6.1.152`. Hardwarevarianten und die Auswahlprüfung bleiben separat und unverändert.
+- Routendienst-User-Agent von der fest eingetragenen `.56` auf dieselbe aktuelle Versionskennung aktualisiert; Kontaktadresse und Abrufverhalten unverändert. Prüfung verhindert künftig eine abweichende Dienstkennung.
+- Startanzeige, aktuelle Anleitungen und Browser-Testwerkzeuge berücksichtigen das neue Format. Release-Tag-Prüfung mit `v3.6.1.152` getestet. Historische Versionskennungen, Git-Tags und explizite alte Diagnose-Builds bleiben erhalten.
+- Keine neuen gespeicherten Einstellungen und keine Änderungen an Konfigurationen, Profilen oder Lookups.
+
 ## 3.6.1-dual-target.151 – 2027-01-02
 
 - Standortmenü: eigene Gruppe „Weitere Flughäfen“ mit Dubai International (DXB) und Abu Dhabi / Zayed International (AUH), Koordinaten und Platzhöhe aus OurAirports. Blickrichtung wird beim Anlegen aus dem aktiven Profil übernommen.

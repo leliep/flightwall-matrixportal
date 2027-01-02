@@ -1,6 +1,6 @@
 # PlatformIO und VS Code
 
-Stand: **Firmware `3.6.1-dual-target.113` · 15. Dezember 2026**.
+Stand: **Firmware `3.6.1.152` · 2. Januar 2027**.
 Für Hardwareaufbau und erste Einrichtung siehe [Getting Started](GETTING_STARTED.md),
 für alle Optionen die [README](README.md#liste-der-konfigurationsoptionen).
 
@@ -11,6 +11,11 @@ für alle Optionen die [README](README.md#liste-der-konfigurationsoptionen).
 | MatrixPortal S3, 128×32 (2 × 64×32, 1/16-Scan) | `adafruit_matrixportal_esp32s3` | `adafruit_matrixportal_esp32s3_ota` |
 | MatrixPortal S3, 128×64 (HUB75E, binärer 1/32-Scan) | `adafruit_matrixportal_esp32s3_128x64` | `adafruit_matrixportal_esp32s3_128x64_ota` |
 | ESP32-S3 DevKitC-1 N16R8, Headless | `esp32s3_n16r8_headless` | `esp32s3_n16r8_headless_ota` |
+
+Alle drei Ziele verwenden seit `3.6.1.152` eine gemeinsame Versionskennung
+ohne `dual-target`. Die Hardwarevariante bleibt über Build-Environment,
+`device_variant` und Release-Manifest eindeutig. Release-Tags heißen künftig
+beispielsweise `v3.6.1.152`; bestehende Tags bleiben unverändert.
 
 Das Standardziel von `pio run` ist **128×32**. Für 128×64 oder Headless das
 Environment ausdrücklich angeben. Die Images sind nicht austauschbar.

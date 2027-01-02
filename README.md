@@ -5,7 +5,7 @@ Der ESP32-S3 übernimmt Auswahl, CPA-Berechnung, Routenauflösung, Radar,
 Wetterdaten und Webbedienung selbstständig. Ein zusätzlicher FlightWall-Server
 ist nicht erforderlich.
 
-**Firmware: `3.6.1-dual-target.151` · Dokumentation: 2. Januar 2027**
+**Firmware: `3.6.1.152` · Dokumentation: 2. Januar 2027**
 
 Drei Builds werden gemeinsam gepflegt:
 
@@ -14,6 +14,11 @@ Drei Builds werden gemeinsam gepflegt:
 | MatrixPortal S3, zwei verkettete 64×32-Panels | 128×32 Pixel und Webdisplay | `adafruit_matrixportal_esp32s3` |
 | MatrixPortal S3, unterstütztes 128×64-Panel | 128×64 Pixel und Webdisplay | `adafruit_matrixportal_esp32s3_128x64` |
 | ESP32-S3-DevKitC-1 N16R8 | Webdisplay, ohne LED-Matrix | `esp32s3_n16r8_headless` |
+
+Ab `3.6.1.152` verwenden alle drei Ziele dieselbe Versionskennung ohne
+`dual-target`. Der frühere Zusatz bezeichnete die zwei Hardwareplattformen;
+die konkrete Hardwarevariante bleibt separat in Status, OTA und Release-Manifest
+angegeben. Historische Kennungen und Git-Tags behalten ihre Namen.
 
 Die Images sind **nicht austauschbar**. Beide Matrixgrößen verwenden vier Bit
 Farbtiefe je Farbkanal (4096 RGB-Farben), einen vorbereiteten DMA-Transfer

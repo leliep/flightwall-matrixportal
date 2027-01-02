@@ -99,7 +99,7 @@ bool isManagedPrimaryUrl(const String &url) {
 }
 
 constexpr char routeUserAgent[] =
-    "FlightWall-MatrixPortal/3.6.1-dual-target.56 "
+    "FlightWall-MatrixPortal/3.6.1.152 "
     "(+https://github.com/leliep/flightwall-matrixportal/issues)";
 constexpr uint32_t primaryBatchWindowMs = 30000;
 

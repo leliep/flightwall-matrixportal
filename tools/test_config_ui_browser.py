@@ -82,7 +82,7 @@ checks=r'''<script>
 for file in sorted(a.fixtures.glob('*.html')):
  base=file.read_text();key=file.stem
  version=re.search(r'APP_VERSION\[\] = "([^"]+)"',(root/'src/main.cpp').read_text())[1]
- base=re.sub(r'3\.6\.1-dual-target\.\d+',version,base)
+ base=re.sub(r'3\.6\.1(?:-dual-target)?\.\d+',version,base)
  values=json.loads((a.profile_fixtures/(key+'.json')).read_text())
  stub='''<script>
 window.requests=[];window.confirm=()=>true;console.error=(e)=>{window.uiError=e.stack||String(e)};
